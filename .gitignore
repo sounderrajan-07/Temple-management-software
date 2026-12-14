@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+server/node_modules/
+client/node_modules/
+
+# Environment & Local DB Data
+.env
+server/.env
+server/data/
+
+# Build outputs
+client/dist/
+dist/
+
+# Logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
