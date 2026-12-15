@@ -1,0 +1,201 @@
+import React, { useEffect, useState } from 'react';
+import { api, formatINR } from '../../api';
+
+const CATEGORIES = ['All', 'Abhishekam', 'Archana', 'Homam', 'Annadhanam', 'Festival Seva'];
+
+export default function ServicesPage() {
+  const [services, setServices] = useState([]);
+  const [category, setCategory] = useState('All');
+  const [form, setForm] = useState({
+    name: '',
+    category: 'Archana',
+    deity: 'Lord Kapaleeshwarar',
+    duration_mins: 30,
+    price: 351,
+    description: '',
+  });
+  const [saving, setSaving] = useState(false);
+
+  function loadServices(cat = category) {
+    api.get(`/services?category=${encodeURIComponent(cat)}`).then(setServices);
+  }
+
+  useEffect(() => {
+    loadServices(category);
+  }, [category]);
+
+  async function handleCreate(e) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await api.post('/services', { ...form, duration_mins: Number(form.duration_mins), price: Number(form.price) });
+      setForm({ name: '', category: 'Archana', deity: 'Lord Kapaleeshwarar', duration_mins: 30, price: 351, description: '' });
+      loadServices();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function toggleActive(service) {
+    await api.patch(`/services/${service.id}`, { is_active: !service.is_active });
+    loadServices();
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="font-display text-headline-lg text-on-surface">Poojas &amp; Services Catalog</h1>
+        <p className="text-body-md text-on-surface-variant">
+          Manage sanctum rituals, durations, dakshina tariffs, and online availability
+        </p>
+      </div>
+
+      {/* Category Tabs */}
+      <div className="flex flex-wrap gap-2">
+        {CATEGORIES.map((cat) => (
+          <button
+            key={cat}
+            onClick={() => setCategory(cat)}
+            className={`px-3.5 py-1.5 rounded-full text-label-md transition ${
+              category === cat
+                ? 'bg-primary text-on-primary'
+                : 'bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container-low'
+            }`}
+          >
+            {cat}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        {/* Services Table */}
+        <section className="xl:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
+          <div className="px-5 py-4 border-b border-outline-variant flex items-center justify-between">
+            <h2 className="font-title text-title-lg text-on-surface">Active Sevas ({services.length})</h2>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-body-md">
+              <thead className="bg-surface-container-low text-label-md text-on-surface-variant">
+                <tr>
+                  <th className="px-5 py-3">Service</th>
+                  <th className="px-5 py-3">Category</th>
+                  <th className="px-5 py-3">Duration</th>
+                  <th className="px-5 py-3">Tariff</th>
+                  <th className="px-5 py-3 text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-outline-variant">
+                {services.map((s) => (
+                  <tr key={s.id}>
+                    <td className="px-5 py-3.5">
+                      <div className="font-medium text-on-surface">{s.name}</div>
+                      <div className="text-label-sm text-on-surface-variant">{s.deity}</div>
+                    </td>
+                    <td className="px-5 py-3.5">{s.category}</td>
+                    <td className="px-5 py-3.5 font-mono text-label-md">{s.duration_mins}m</td>
+                    <td className="px-5 py-3.5 font-mono font-semibold">{formatINR(s.price)}</td>
+                    <td className="px-5 py-3.5 text-right">
+                      <button
+                        onClick={() => toggleActive(s)}
+                        className={`px-2.5 py-1 rounded-full text-label-sm ${
+                          s.is_active
+                            ? 'bg-status-confirmed-bg text-status-confirmed'
+                            : 'bg-status-neutral-bg text-status-neutral'
+                        }`}
+                      >
+                        {s.is_active ? 'Active' : 'Paused'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* Add Service Drawer */}
+        <section className="xl:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm p-5">
+          <h2 className="font-display text-title-lg text-on-surface mb-4">Add New Service</h2>
+          <form onSubmit={handleCreate} className="flex flex-col gap-3.5">
+            <div>
+              <label className="block text-label-md text-on-surface-variant mb-1">Pooja / Seva Name</label>
+              <input
+                type="text"
+                placeholder="e.g. Sahasranama Archana"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                className="w-full px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                required
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-label-md text-on-surface-variant mb-1">Category</label>
+                <select
+                  value={form.category}
+                  onChange={(e) => setForm({ ...form, category: e.target.value })}
+                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                >
+                  {CATEGORIES.filter((c) => c !== 'All').map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-label-md text-on-surface-variant mb-1">Deity / Sannidhi</label>
+                <input
+                  type="text"
+                  value={form.deity}
+                  onChange={(e) => setForm({ ...form, deity: e.target.value })}
+                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-label-md text-on-surface-variant mb-1">Duration (mins)</label>
+                <input
+                  type="number"
+                  min="5"
+                  value={form.duration_mins}
+                  onChange={(e) => setForm({ ...form, duration_mins: e.target.value })}
+                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                />
+              </div>
+              <div>
+                <label className="block text-label-md text-on-surface-variant mb-1">Tariff (₹ INR)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={form.price}
+                  onChange={(e) => setForm({ ...form, price: e.target.value })}
+                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                  required
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-label-md text-on-surface-variant mb-1">Description</label>
+              <textarea
+                rows={2}
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                className="w-full px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                placeholder="Ritual details & prasadam included"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={saving}
+              className="mt-1 py-2.5 rounded-DEFAULT bg-primary text-on-primary font-label text-label-lg hover:opacity-90 disabled:opacity-50"
+            >
+              {saving ? 'Saving...' : 'Save Service to Catalog'}
+            </button>
+          </form>
+        </section>
+      </div>
+    </div>
+  );
+}

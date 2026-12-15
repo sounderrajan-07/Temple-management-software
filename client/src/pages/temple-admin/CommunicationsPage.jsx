@@ -1,0 +1,439 @@
+import React, { useEffect, useState } from 'react';
+import { api } from '../../api';
+
+const TEMPLATES = [
+  {
+    label: 'Festival Reminder (EN)',
+    lang: 'en',
+    priority: 'festival',
+    title: 'Karthigai Deepam — Sacred Lamp Lighting at 06:00 PM',
+    body: 'Namaste! Join us at Sri Kapaleeshwarar Temple for Karthigai Deepam Mahotsavam. East Gopuram senior citizen queue is open. Prasadam will be distributed after Maha Deeparadhana.',
+  },
+  {
+    label: 'Pradosham Timing (TA)',
+    lang: 'ta',
+    priority: 'urgent',
+    title: 'பிரதோஷ அபிஷேகம் — மாலை 04:30 மணி',
+    body: 'வணக்கம்! இன்று பிரதோஷ சிறப்பு அபிஷேகம் மாலை 04:30 மணிக்கு தொடங்கும். முன்பதிவு செய்த பக்தர்கள் 20 நிமிடங்களுக்கு முன் சன்னதிக்கு வரவும்.',
+  },
+  {
+    label: 'Annadhanam Update (HI)',
+    lang: 'hi',
+    priority: 'normal',
+    title: 'दैनिक अन्नदानम एवं प्रसाद सेवा सूचना',
+    body: 'नमस्ते! आज दोपहर 12:00 बजे से अन्नकूडम में महाप्रसाद एवं अन्नदानम सेवा उपलब्ध है। आप ऑनलाइन 80G दान रसीद भी प्राप्त कर सकते हैं।',
+  },
+];
+
+export default function CommunicationsPage({ onDarshanUpdated }) {
+  const [tab, setTab] = useState('helpdesk');
+  const [darshan, setDarshan] = useState({
+    darshan_status: 'Sarva Darshan Open',
+    queue_wait_mins: 15,
+    next_aarti_name: 'Sayarakshai Deeparadhana',
+    next_aarti_time: '06:30 PM',
+    prasad_status: 'Annadhanam & Laddu Prasadam Available',
+    advisory_note: '',
+  });
+  const [announcements, setAnnouncements] = useState([]);
+  const [messages, setMessages] = useState([]);
+  const [logs, setLogs] = useState([]);
+  const [broadcastForm, setBroadcastForm] = useState({
+    title: '',
+    body: '',
+    audience: 'all_devotees',
+    channel: 'whatsapp_template',
+    language: 'en',
+    priority: 'normal',
+  });
+  const [replyDrafts, setReplyDrafts] = useState({});
+  const [toast, setToast] = useState('');
+  const [listeningId, setListeningId] = useState(null);
+
+  function showToast(msg) {
+    setToast(msg);
+    setTimeout(() => setToast(''), 3500);
+  }
+
+  function loadAll() {
+    api.get('/communications/darshan').then((d) => d && setDarshan(d));
+    api.get('/communications/announcements').then(setAnnouncements);
+    api.get('/communications/messages').then(setMessages);
+    api.get('/communications/logs').then(setLogs);
+  }
+
+  useEffect(() => {
+    loadAll();
+  }, []);
+
+  async function saveDarshan(e) {
+    e.preventDefault();
+    const updated = await api.put('/communications/darshan', {
+      ...darshan,
+      queue_wait_mins: Number(darshan.queue_wait_mins),
+    });
+    setDarshan(updated);
+    if (onDarshanUpdated) onDarshanUpdated(updated);
+    showToast('Live Darshan & Queue Status published to Website & Mobile App!');
+  }
+
+  async function sendBroadcast(e) {
+    e.preventDefault();
+    await api.post('/communications/announcements', broadcastForm);
+    setBroadcastForm({ title: '', body: '', audience: 'all_devotees', channel: 'whatsapp_template', language: 'en', priority: 'normal' });
+    loadAll();
+    showToast('Broadcast sent & logged in Notification Audit!');
+  }
+
+  async function sendReply(msg) {
+    const reply_text = replyDrafts[msg.id];
+    if (!reply_text) return;
+    await api.patch(`/communications/messages/${msg.id}/reply`, {
+      reply_text,
+      replied_by: 'Pt. Subramanian Shastri',
+      status: 'replied',
+    });
+    setReplyDrafts({ ...replyDrafts, [msg.id]: '' });
+    loadAll();
+    showToast(`Reply sent to ${msg.devotee_name}!`);
+  }
+
+  function startVoiceDictation(msgId) {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      showToast('Voice dictation requires Chrome/Edge Web Speech API.');
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'en-IN';
+    recognition.interimResults = false;
+    setListeningId(msgId);
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript;
+      setReplyDrafts((prev) => ({
+        ...prev,
+        [msgId]: ((prev[msgId] || '') + ' ' + transcript).trim(),
+      }));
+      setListeningId(null);
+    };
+    recognition.onerror = () => setListeningId(null);
+    recognition.onend = () => setListeningId(null);
+    recognition.start();
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-headline-lg text-on-surface">Devotee Communication Hub</h1>
+          <p className="text-body-md text-on-surface-variant">
+            Live Darshan status board, multi-lingual broadcasts, two-way priest helpdesk &amp; automated alerts
+          </p>
+        </div>
+        {toast && (
+          <div className="px-4 py-2 rounded-DEFAULT bg-status-confirmed-bg text-status-confirmed border border-status-confirmed/30 text-label-md">
+            {toast}
+          </div>
+        )}
+      </div>
+
+      {/* Tabs */}
+      <div className="flex flex-wrap gap-2">
+        {[
+          { id: 'helpdesk', icon: 'support_agent', label: `Seva Helpdesk (${messages.filter((m) => m.status === 'open').length} Open)` },
+          { id: 'darshan', icon: 'sensors', label: 'Live Darshan & Queue Board' },
+          { id: 'broadcast', icon: 'campaign', label: 'Multi-Lingual Broadcasts' },
+          { id: 'logs', icon: 'history', label: `Delivery Logs (${logs.length})` },
+        ].map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setTab(t.id)}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-DEFAULT font-label text-label-md transition ${
+              tab === t.id
+                ? 'bg-primary text-on-primary'
+                : 'bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container-low'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]">{t.icon}</span>
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab 1: Two-way Seva Helpdesk */}
+      {tab === 'helpdesk' && (
+        <div className="flex flex-col gap-4">
+          {messages.map((m) => (
+            <div key={m.id} className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded bg-tertiary-container text-on-tertiary-container text-label-sm">
+                      {m.category}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-label-sm capitalize ${
+                        m.status === 'open'
+                          ? 'bg-status-pending-bg text-status-pending'
+                          : 'bg-status-confirmed-bg text-status-confirmed'
+                      }`}
+                    >
+                      {m.status}
+                    </span>
+                  </div>
+                  <h3 className="font-title text-title-lg text-on-surface mt-1.5">{m.subject}</h3>
+                  <div className="text-label-md text-on-surface-variant">
+                    From <strong>{m.devotee_name}</strong> ({m.devotee_phone || m.devotee_email || 'Portal'})
+                  </div>
+                </div>
+                <div className="text-label-sm text-on-surface-variant font-mono">
+                  {new Date(m.created_at).toLocaleString('en-IN')}
+                </div>
+              </div>
+
+              <p className="mt-3 p-3.5 rounded-DEFAULT bg-surface-container-low text-body-md text-on-surface">
+                {m.message}
+              </p>
+
+              {m.reply_text && (
+                <div className="mt-3 p-3.5 rounded-DEFAULT bg-status-confirmed-bg/50 border border-status-confirmed/20">
+                  <div className="text-label-sm text-status-confirmed font-semibold">
+                    Replied by {m.replied_by}
+                  </div>
+                  <p className="text-body-md text-on-surface mt-1">{m.reply_text}</p>
+                </div>
+              )}
+
+              <div className="mt-4 flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  placeholder="Write a clear, warm reply to devotee..."
+                  value={replyDrafts[m.id] || ''}
+                  onChange={(e) => setReplyDrafts({ ...replyDrafts, [m.id]: e.target.value })}
+                  className="flex-1 px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                />
+                <button
+                  type="button"
+                  onClick={() => startVoiceDictation(m.id)}
+                  className={`px-3 py-2 rounded-DEFAULT border border-outline inline-flex items-center gap-1.5 text-label-md ${
+                    listeningId === m.id ? 'bg-error text-white border-error' : 'hover:bg-surface-container-low'
+                  }`}
+                  title="Dictate reply using microphone"
+                >
+                  <span className="material-symbols-outlined text-[18px]">mic</span>
+                  {listeningId === m.id ? 'Listening...' : 'Voice'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => sendReply(m)}
+                  className="px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md"
+                >
+                  Send Reply
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Tab 2: Live Darshan & Queue Status Board */}
+      {tab === 'darshan' && (
+        <form onSubmit={saveDarshan} className="bg-surface-container-lowest border border-outline-variant rounded-md p-6 shadow-sm max-w-3xl flex flex-col gap-4">
+          <h2 className="font-title text-title-lg text-on-surface">Broadcast Live Sanctum &amp; Queue Status</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-label-md text-on-surface-variant mb-1">Darshan Status</label>
+              <select
+                value={darshan.darshan_status}
+                onChange={(e) => setDarshan({ ...darshan, darshan_status: e.target.value })}
+                className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+              >
+                <option>Sarva Darshan Open</option>
+                <option>Abhishekam Break (Sanctum Curtains Closed)</option>
+                <option>Special Festival Darshan</option>
+                <option>Sanctum Closed for Night</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-label-md text-on-surface-variant mb-1">Estimated Queue Wait (mins)</label>
+              <input
+                type="number"
+                min="0"
+                value={darshan.queue_wait_mins}
+                onChange={(e) => setDarshan({ ...darshan, queue_wait_mins: e.target.value })}
+                className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+              />
+            </div>
+            <div>
+              <label className="block text-label-md text-on-surface-variant mb-1">Next Aarti / Deeparadhana</label>
+              <input
+                type="text"
+                value={darshan.next_aarti_name}
+                onChange={(e) => setDarshan({ ...darshan, next_aarti_name: e.target.value })}
+                className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+              />
+            </div>
+            <div>
+              <label className="block text-label-md text-on-surface-variant mb-1">Next Aarti Time</label>
+              <input
+                type="text"
+                value={darshan.next_aarti_time}
+                onChange={(e) => setDarshan({ ...darshan, next_aarti_time: e.target.value })}
+                className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-label-md text-on-surface-variant mb-1">Prasadam &amp; Annadhanam Availability</label>
+            <input
+              type="text"
+              value={darshan.prasad_status}
+              onChange={(e) => setDarshan({ ...darshan, prasad_status: e.target.value })}
+              className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+            />
+          </div>
+          <div>
+            <label className="block text-label-md text-on-surface-variant mb-1">Devotee Advisory Note</label>
+            <textarea
+              rows={2}
+              value={darshan.advisory_note}
+              onChange={(e) => setDarshan({ ...darshan, advisory_note: e.target.value })}
+              className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+            />
+          </div>
+          <div>
+            <button type="submit" className="px-5 py-2.5 rounded-DEFAULT bg-primary text-on-primary font-label text-label-lg">
+              Publish Live Status Now
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Tab 3: Multi-Lingual Broadcast Composer */}
+      {tab === 'broadcast' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <form onSubmit={sendBroadcast} className="lg:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm flex flex-col gap-3.5">
+            <h2 className="font-title text-title-lg">Compose Multi-Lingual Announcement</h2>
+            <div className="flex flex-wrap gap-2">
+              {TEMPLATES.map((tpl) => (
+                <button
+                  type="button"
+                  key={tpl.label}
+                  onClick={() =>
+                    setBroadcastForm({
+                      ...broadcastForm,
+                      title: tpl.title,
+                      body: tpl.body,
+                      language: tpl.lang,
+                      priority: tpl.priority,
+                    })
+                  }
+                  className="px-2.5 py-1 rounded bg-tertiary-container text-on-tertiary-container text-label-sm hover:opacity-80"
+                >
+                  Use: {tpl.label}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <select
+                value={broadcastForm.language}
+                onChange={(e) => setBroadcastForm({ ...broadcastForm, language: e.target.value })}
+                className="px-3 py-2 rounded-DEFAULT border border-outline"
+              >
+                <option value="en">English</option>
+                <option value="ta">Tamil (தமிழ்)</option>
+                <option value="hi">Hindi (हिन्दी)</option>
+                <option value="te">Telugu (తెలుగు)</option>
+              </select>
+              <select
+                value={broadcastForm.audience}
+                onChange={(e) => setBroadcastForm({ ...broadcastForm, audience: e.target.value })}
+                className="px-3 py-2 rounded-DEFAULT border border-outline"
+              >
+                <option value="all_devotees">All Devotees</option>
+                <option value="booked_today">Booked Today</option>
+                <option value="donors">80G Donors</option>
+              </select>
+              <select
+                value={broadcastForm.channel}
+                onChange={(e) => setBroadcastForm({ ...broadcastForm, channel: e.target.value })}
+                className="px-3 py-2 rounded-DEFAULT border border-outline"
+              >
+                <option value="whatsapp_template">WhatsApp</option>
+                <option value="in_app">In-App Banner</option>
+                <option value="sms">SMS Alert</option>
+              </select>
+            </div>
+            <input
+              type="text"
+              placeholder="Announcement Title *"
+              value={broadcastForm.title}
+              onChange={(e) => setBroadcastForm({ ...broadcastForm, title: e.target.value })}
+              className="px-3.5 py-2 rounded-DEFAULT border border-outline"
+              required
+            />
+            <textarea
+              rows={4}
+              placeholder="Message body..."
+              value={broadcastForm.body}
+              onChange={(e) => setBroadcastForm({ ...broadcastForm, body: e.target.value })}
+              className="px-3.5 py-2 rounded-DEFAULT border border-outline"
+              required
+            />
+            <button type="submit" className="py-2.5 rounded-DEFAULT bg-primary text-on-primary font-label text-label-lg">
+              Publish Broadcast
+            </button>
+          </form>
+
+          <section className="lg:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm flex flex-col gap-3">
+            <h2 className="font-title text-title-lg">Recent Broadcasts</h2>
+            {announcements.map((a) => (
+              <div key={a.id} className="p-3.5 rounded-DEFAULT bg-surface-container-low border border-outline-variant">
+                <div className="flex justify-between items-center text-label-sm text-on-surface-variant">
+                  <span className="uppercase font-mono">{a.language} • {a.channel}</span>
+                  <span>Reach: {a.sent_count}</span>
+                </div>
+                <div className="font-title text-title-md text-on-surface mt-1">{a.title}</div>
+                <p className="text-body-md text-on-surface-variant mt-1">{a.body}</p>
+              </div>
+            ))}
+          </section>
+        </div>
+      )}
+
+      {/* Tab 4: Delivery Logs */}
+      {tab === 'logs' && (
+        <section className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-body-md">
+              <thead className="bg-surface-container-low text-label-md text-on-surface-variant">
+                <tr>
+                  <th className="px-5 py-3">Time</th>
+                  <th className="px-5 py-3">Recipient</th>
+                  <th className="px-5 py-3">Channel</th>
+                  <th className="px-5 py-3">Message Preview</th>
+                  <th className="px-5 py-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-outline-variant">
+                {logs.map((l) => (
+                  <tr key={l.id}>
+                    <td className="px-5 py-3 font-mono text-label-sm">{new Date(l.created_at).toLocaleString('en-IN')}</td>
+                    <td className="px-5 py-3 font-medium">{l.recipient_name}</td>
+                    <td className="px-5 py-3">{l.channel}</td>
+                    <td className="px-5 py-3 text-on-surface-variant">{l.message_preview}</td>
+                    <td className="px-5 py-3">
+                      <span className="px-2 py-0.5 rounded-full bg-status-confirmed-bg text-status-confirmed text-label-sm">
+                        {l.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
