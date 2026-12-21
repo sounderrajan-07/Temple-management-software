@@ -1,0 +1,337 @@
+import express from 'express';
+import { query } from '../db/pool.js';
+import { requireAuth, enforceTenantScope, requireModule, requireAdminPermission } from '../middleware/auth.js';
+
+const router = express.Router();
+
+// Festivals with live collected donations + expenses + registration count
+router.get('/ops/festivals', requireAuth, enforceTenantScope, requireModule('festivals'), async (req, res, next) => {
+  try {
+    const templeId = req.templeId;
+    const { rows } = await query(
+      `SELECT f.*,
+              COALESCE((
+                SELECT SUM(d.amount) FROM donations d
+                WHERE d.temple_id = f.temple_id
+                  AND (d.festival_id = f.id OR LOWER(d.cause) LIKE '%' || LOWER(SPLIT_PART(f.title, ' ', 1)) || '%')
+              ), 0)::numeric AS collected,
+              COALESCE((
+                SELECT SUM(l.amount) FROM ledger_entries l
+                WHERE l.temple_id = f.temple_id AND l.entry_type = 'expense'
+                  AND l.status NOT IN ('pending_approval', 'rejected', 'reversed')
+                  AND (l.festival_id = f.id OR LOWER(l.description) LIKE '%' || LOWER(SPLIT_PART(f.title, ' ', 1)) || '%')
+              ), 0)::numeric AS expenses
+       FROM festivals f
+       WHERE f.temple_id = $1
+       ORDER BY f.festival_date ASC`,
+      [templeId]
+    );
+    res.json(rows);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/ops/festivals/:id', requireAuth, enforceTenantScope, requireModule('festivals'), async (req, res, next) => {
+  try {
+    const { title, budget, capacity, poster_url, published, status, schedule, sponsorships, volunteer_duties } = req.body || {};
+    const { rows } = await query(
+      `UPDATE festivals SET
+        title = COALESCE($1, title),
+        budget = COALESCE($2, budget),
+        capacity = COALESCE($3, capacity),
+        poster_url = COALESCE($4, poster_url),
+        published = COALESCE($5, published),
+        status = COALESCE($6, status),
+        schedule = COALESCE($7::jsonb, schedule),
+        sponsorships = COALESCE($8::jsonb, sponsorships),
+        volunteer_duties = COALESCE($9::jsonb, volunteer_duties)
+       WHERE id = $10 AND temple_id = $11 RETURNING *`,
+      [
+        title ?? null,
+        budget !== undefined ? Number(budget) : null,
+        capacity !== undefined ? Number(capacity) : null,
+        poster_url ?? null,
+        typeof published === 'boolean' ? published : null,
+        status ?? null,
+        schedule ? JSON.stringify(schedule) : null,
+        sponsorships ? JSON.stringify(sponsorships) : null,
+        volunteer_duties ? JSON.stringify(volunteer_duties) : null,
+        req.params.id,
+        req.templeId,
+      ]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Festival not found' });
+    res.json(rows[0]);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/ops/festivals/:id/register', async (req, res, next) => {
+  try {
+    const { temple_id = 1, devotee_name, devotee_phone, members_count = 1 } = req.body || {};
+    if (!devotee_name || !devotee_phone) return res.status(400).json({ error: 'Devotee name and phone required' });
+
+    const fRes = await query(`SELECT * FROM festivals WHERE id = $1 AND temple_id = $2`, [req.params.id, temple_id]);
+    const fest = fRes.rows[0];
+    if (!fest) return res.status(404).json({ error: 'Festival not found' });
+
+    const count = Math.max(1, Number(members_count || 1));
+    if (Number(fest.registered_count || 0) + count > Number(fest.capacity || 500)) {
+      return res.status(409).json({ error: 'Festival registration capacity reached.' });
+    }
+
+    const { rows } = await query(
+      `INSERT INTO festival_registrations (temple_id, festival_id, devotee_name, devotee_phone, members_count)
+       VALUES ($1,$2,$3,$4,$5) RETURNING *`,
+      [temple_id, fest.id, devotee_name, devotee_phone, count]
+    );
+    await query(`UPDATE festivals SET registered_count = COALESCE(registered_count,0) + $1 WHERE id = $2`, [count, fest.id]);
+    res.status(201).json(rows[0]);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Priests & Staff Roster / Attendance / Leave
+router.get('/ops/staff-roster', requireAuth, enforceTenantScope, async (req, res, next) => {
+  try {
+    const templeId = req.templeId;
+    const [usersRes, rosterRes, assignedBookings] = await Promise.all([
+      query(`SELECT id, full_name, email, phone, role, is_active FROM users WHERE temple_id = $1 AND role != 'devotee' ORDER BY id ASC`, [templeId]),
+      query(`SELECT * FROM staff_schedules_leaves WHERE temple_id = $1 ORDER BY shift_date DESC, id DESC LIMIT 40`, [templeId]),
+      query(`SELECT id, booking_code, service_name, booking_date, time_slot, priest_name, status FROM bookings WHERE temple_id = $1 AND status != 'cancelled' ORDER BY booking_date DESC, id DESC LIMIT 20`, [templeId]),
+    ]);
+    res.json({
+      staff: usersRes.rows,
+      roster: rosterRes.rows,
+      assignedBookings: assignedBookings.rows,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/ops/staff-roster', requireAuth, enforceTenantScope, async (req, res, next) => {
+  try {
+    const { staff_name, role_type = 'priest', department = 'Sanctum', specialization = '', shift_date, shift_slot, duty_note = '', leave_status = 'on_duty', attendance = 'present' } = req.body || {};
+    if (!staff_name) return res.status(400).json({ error: 'Staff name is required' });
+    const { rows } = await query(
+      `INSERT INTO staff_schedules_leaves (temple_id, staff_name, role_type, department, specialization, shift_date, shift_slot, duty_note, leave_status, attendance)
+       VALUES ($1,$2,$3,$4,$5,COALESCE($6::date, CURRENT_DATE),$7,$8,$9,$10) RETURNING *`,
+      [req.templeId, staff_name, role_type, department, specialization, shift_date || null, shift_slot || 'Morning (06:00 - 12:30)', duty_note, leave_status, attendance]
+    );
+    res.status(201).json(rows[0]);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/ops/staff-roster/:id/leave', requireAuth, enforceTenantScope, requireAdminPermission('Bookings', 'approve'), async (req, res, next) => {
+  try {
+    const { leave_status } = req.body || {};
+    const { rows } = await query(
+      `UPDATE staff_schedules_leaves SET leave_status = $1 WHERE id = $2 AND temple_id = $3 RETURNING *`,
+      [leave_status, req.params.id, req.templeId]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Roster entry not found' });
+    res.json(rows[0]);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Annadhanam Operations
+router.get('/ops/annadhanam', requireAuth, enforceTenantScope, async (req, res, next) => {
+  try {
+    const templeId = req.templeId;
+    const [logsRes, sponsorsRes] = await Promise.all([
+      query(`SELECT * FROM annadhanam_logs WHERE temple_id = $1 ORDER BY service_date DESC, id DESC`, [templeId]),
+      query(
+        `SELECT id, receipt_no, donor_name, amount, sponsor_date FROM donations
+         WHERE temple_id = $1 AND LOWER(cause) LIKE '%annadhanam%' ORDER BY created_at DESC LIMIT 15`,
+        [templeId]
+      ),
+    ]);
+    const totalMeals = logsRes.rows.reduce((s, r) => s + Number(r.meal_count || 0), 0);
+    res.json({ logs: logsRes.rows, sponsors: sponsorsRes.rows, totalMeals });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/ops/annadhanam', requireAuth, enforceTenantScope, async (req, res, next) => {
+  try {
+    const { service_date, session_name = 'Midday Annadhanam', meal_count = 100, sponsor_name = '', volunteers = '', inventory_used = '', notes = '' } = req.body || {};
+    const { rows } = await query(
+      `INSERT INTO annadhanam_logs (temple_id, service_date, session_name, meal_count, sponsor_name, volunteers, inventory_used, notes)
+       VALUES ($1, COALESCE($2::date, CURRENT_DATE), $3, $4, $5, $6, $7, $8) RETURNING *`,
+      [req.templeId, service_date || null, session_name, Number(meal_count || 0), sponsor_name, volunteers, inventory_used, notes]
+    );
+    res.status(201).json(rows[0]);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Inventory & Assets
+router.get('/ops/inventory', requireAuth, enforceTenantScope, async (req, res, next) => {
+  try {
+    const templeId = req.templeId;
+    const [itemsRes, movRes] = await Promise.all([
+      query(`SELECT * FROM inventory_items WHERE temple_id = $1 ORDER BY (quantity <= min_threshold) DESC, id ASC`, [templeId]),
+      query(
+        `SELECT m.*, i.name AS item_name, i.unit
+         FROM inventory_movements m
+         JOIN inventory_items i ON i.id = m.item_id
+         WHERE m.temple_id = $1 ORDER BY m.id DESC LIMIT 30`,
+        [templeId]
+      ),
+    ]);
+    const lowStockCount = itemsRes.rows.filter((i) => i.item_type === 'consumable' && Number(i.quantity) <= Number(i.min_threshold)).length;
+    res.json({ items: itemsRes.rows, movements: movRes.rows, lowStockCount });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/ops/inventory', requireAuth, enforceTenantScope, async (req, res, next) => {
+  try {
+    const { name, category = 'Pooja Samagri', unit = 'kg', quantity = 0, min_threshold = 10, vendor_name = '', item_type = 'consumable', next_maintenance_date = null } = req.body || {};
+    if (!name) return res.status(400).json({ error: 'Item name is required' });
+    const { rows } = await query(
+      `INSERT INTO inventory_items (temple_id, name, category, unit, quantity, min_threshold, vendor_name, item_type, next_maintenance_date)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      [req.templeId, name, category, unit, Number(quantity || 0), Number(min_threshold || 10), vendor_name, item_type, next_maintenance_date || null]
+    );
+    res.status(201).json(rows[0]);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/ops/inventory/:id/move', requireAuth, enforceTenantScope, async (req, res, next) => {
+  try {
+    const { movement_type = 'out', quantity, reason = '' } = req.body || {};
+    const qty = Number(quantity || 0);
+    if (!qty || qty < 0) return res.status(400).json({ error: 'Valid positive quantity required' });
+
+    const itemRes = await query(`SELECT * FROM inventory_items WHERE id = $1 AND temple_id = $2`, [req.params.id, req.templeId]);
+    const item = itemRes.rows[0];
+    if (!item) return res.status(404).json({ error: 'Item not found' });
+
+    let nextQty = Number(item.quantity);
+    if (movement_type === 'in') nextQty += qty;
+    else if (movement_type === 'out') nextQty = Math.max(0, nextQty - qty);
+    else nextQty = qty;
+
+    const updatedRes = await query(
+      `UPDATE inventory_items SET quantity = $1 WHERE id = $2 RETURNING *`,
+      [nextQty, item.id]
+    );
+    await query(
+      `INSERT INTO inventory_movements (temple_id, item_id, movement_type, quantity, reason, actor_email)
+       VALUES ($1,$2,$3,$4,$5,$6)`,
+      [req.templeId, item.id, movement_type, qty, reason, req.user.email]
+    );
+
+    const updated = updatedRes.rows[0];
+    const isLowStock = updated.item_type === 'consumable' && Number(updated.quantity) <= Number(updated.min_threshold);
+    if (isLowStock) {
+      await query(
+        `INSERT INTO admin_notifications (temple_id, type, title, body, link)
+         VALUES ($1, 'low_stock', $2, $3, '/admin/inventory')`,
+        [req.templeId, `Low Stock: ${updated.name}`, `Remaining ${updated.quantity} ${updated.unit} (threshold ${updated.min_threshold})`]
+      );
+    }
+
+    res.json({ item: updated, isLowStock });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Unified Reports Centre & Saved Presets / Scheduled Email Reports
+router.get('/reports/centre', requireAuth, enforceTenantScope, async (req, res, next) => {
+  try {
+    const templeId = req.templeId;
+    const from = req.query.from || new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+    const to = req.query.to || new Date().toISOString().slice(0, 10);
+
+    const [bookingsRes, donationsRes, ledgerRes, annadhanamRes, invRes] = await Promise.all([
+      query(
+        `SELECT COUNT(*)::int AS count, COALESCE(SUM(amount),0)::numeric AS total
+         FROM bookings WHERE temple_id = $1 AND booking_date BETWEEN $2::date AND $3::date AND status != 'cancelled'`,
+        [templeId, from, to]
+      ),
+      query(
+        `SELECT COUNT(*)::int AS count, COALESCE(SUM(amount),0)::numeric AS total
+         FROM donations WHERE temple_id = $1 AND created_at::date BETWEEN $2::date AND $3::date`,
+        [templeId, from, to]
+      ),
+      query(
+        `SELECT entry_type, COALESCE(SUM(amount),0)::numeric AS total
+         FROM ledger_entries WHERE temple_id = $1 AND entry_date BETWEEN $2::date AND $3::date AND status NOT IN ('pending_approval','rejected','reversed')
+         GROUP BY entry_type`,
+        [templeId, from, to]
+      ),
+      query(
+        `SELECT COALESCE(SUM(meal_count),0)::int AS meals, COUNT(*)::int AS sessions
+         FROM annadhanam_logs WHERE temple_id = $1 AND service_date BETWEEN $2::date AND $3::date`,
+        [templeId, from, to]
+      ),
+      query(
+        `SELECT COUNT(*)::int AS total_items,
+                SUM(CASE WHEN item_type = 'consumable' AND quantity <= min_threshold THEN 1 ELSE 0 END)::int AS low_stock
+         FROM inventory_items WHERE temple_id = $1`,
+        [templeId]
+      ),
+    ]);
+
+    let income = 0;
+    let expense = 0;
+    for (const r of ledgerRes.rows) {
+      if (r.entry_type === 'income') income += Number(r.total);
+      else expense += Number(r.total);
+    }
+
+    res.json({
+      from,
+      to,
+      bookings: bookingsRes.rows[0],
+      donations: donationsRes.rows[0],
+      finance: { income, expense, net: income - expense },
+      annadhanam: annadhanamRes.rows[0],
+      inventory: invRes.rows[0],
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/reports/presets', requireAuth, enforceTenantScope, async (req, res, next) => {
+  try {
+    const { rows } = await query(`SELECT * FROM saved_report_schedules WHERE temple_id = $1 ORDER BY id DESC`, [req.templeId]);
+    res.json(rows);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/reports/presets', requireAuth, enforceTenantScope, async (req, res, next) => {
+  try {
+    const { name, report_type = 'daily_collection', filters = {}, schedule_cron = 'none', recipient_email = '' } = req.body || {};
+    if (!name) return res.status(400).json({ error: 'Preset name required' });
+    const { rows } = await query(
+      `INSERT INTO saved_report_schedules (temple_id, name, report_type, filters, schedule_cron, recipient_email)
+       VALUES ($1,$2,$3,$4::jsonb,$5,$6) RETURNING *`,
+      [req.templeId, name, report_type, JSON.stringify(filters), schedule_cron, recipient_email || null]
+    );
+    res.status(201).json(rows[0]);
+  } catch (err) {
+    next(err);
+  }
+});
+
+export default router;

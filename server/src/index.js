@@ -4,11 +4,17 @@ import morgan from 'morgan';
 import dotenv from 'dotenv';
 import { initDatabase } from './db/init.js';
 import { optionalAuth } from './middleware/auth.js';
+import { runSubscriptionLifecycle } from './utils/lifecycle.js';
 import authRoutes from './routes/auth.js';
 import templeRoutes from './routes/temples.js';
 import operationRoutes from './routes/operations.js';
 import communicationRoutes from './routes/communications.js';
 import rbacRoutes from './routes/rbac.js';
+import superAdminRoutes from './routes/superAdmin.js';
+import adminSettingsRoutes from './routes/adminSettings.js';
+import devoteesDonationsRoutes from './routes/devoteesDonations.js';
+import financeRoutes from './routes/finance.js';
+import templeOpsRoutes from './routes/templeOps.js';
 
 dotenv.config();
 
@@ -29,6 +35,11 @@ app.use('/api', templeRoutes);
 app.use('/api', operationRoutes);
 app.use('/api/communications', communicationRoutes);
 app.use('/api/rbac', rbacRoutes);
+app.use('/api/super', superAdminRoutes);
+app.use('/api', adminSettingsRoutes);
+app.use('/api', devoteesDonationsRoutes);
+app.use('/api/finance', financeRoutes);
+app.use('/api', templeOpsRoutes);
 
 app.use((err, _req, res, _next) => {
   console.error('API Error:', err);
@@ -38,6 +49,10 @@ app.use((err, _req, res, _next) => {
 initDatabase()
   .then((res) => {
     console.log('Database ready:', res);
+    runSubscriptionLifecycle().catch((e) => console.error('Initial lifecycle check error:', e.message));
+    setInterval(() => {
+      runSubscriptionLifecycle().catch((e) => console.error('Scheduled lifecycle check error:', e.message));
+    }, 6 * 60 * 60 * 1000);
     app.listen(PORT, () => {
       console.log(`🚀 TempleOS Express server listening on http://localhost:${PORT}`);
     });

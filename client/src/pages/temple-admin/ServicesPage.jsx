@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { api, formatINR } from '../../api';
+import { useToast } from '../../context/ToastContext';
+import { Button, FormField, StatusBadge } from '../../components/ui';
 
 const CATEGORIES = ['All', 'Abhishekam', 'Archana', 'Homam', 'Annadhanam', 'Festival Seva'];
 
 export default function ServicesPage() {
+  const toast = useToast();
   const [services, setServices] = useState([]);
   const [category, setCategory] = useState('All');
   const [form, setForm] = useState({
@@ -30,6 +33,7 @@ export default function ServicesPage() {
     try {
       await api.post('/services', { ...form, duration_mins: Number(form.duration_mins), price: Number(form.price) });
       setForm({ name: '', category: 'Archana', deity: 'Lord Kapaleeshwarar', duration_mins: 30, price: 351, description: '' });
+      toast.push('Pooja / Service added', { tone: 'success' });
       loadServices();
     } finally {
       setSaving(false);
@@ -69,7 +73,7 @@ export default function ServicesPage() {
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Services Table */}
-        <section className="xl:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
+        <section className="xl:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md shadow-card overflow-hidden">
           <div className="px-5 py-4 border-b border-outline-variant flex items-center justify-between">
             <h2 className="font-title text-title-lg text-on-surface">Active Sevas ({services.length})</h2>
           </div>

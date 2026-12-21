@@ -11,6 +11,205 @@ export async function initDatabase({ forceReseed = false } = {}) {
   const schemaSql = fs.readFileSync(schemaPath, 'utf8');
   await execSql(schemaSql);
 
+  // Idempotent migrations for existing databases
+  await execSql(`
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS name_local VARCHAR(160);
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS category VARCHAR(80) DEFAULT 'Shiva';
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS management_type VARCHAR(80) DEFAULT 'Private Trust';
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS address TEXT;
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS country VARCHAR(80) DEFAULT 'India';
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS pincode VARCHAR(20);
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS website_url VARCHAR(200);
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS verification_status VARCHAR(30) DEFAULT 'pending';
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS suspended_reason TEXT;
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS suspended_at TIMESTAMPTZ;
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS trustee_name VARCHAR(140);
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS trustee_phone VARCHAR(30);
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS trustee_email VARCHAR(140);
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS documents JSONB NOT NULL DEFAULT '[]'::jsonb;
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS enabled_modules JSONB NOT NULL DEFAULT '["overview","devotees","services","counter","bookings","finance","festivals","communications","roles"]'::jsonb;
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS limit_overrides JSONB NOT NULL DEFAULT '{}'::jsonb;
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS branding JSONB NOT NULL DEFAULT '{"primary_color":"#E8751A","logo_url":"/images/asset_1.png","language":"en","currency":"INR","timezone":"Asia/Kolkata","date_format":"DD/MM/YYYY"}'::jsonb;
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS last_activity_at TIMESTAMPTZ;
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS archived_reason TEXT;
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS receipt_tax_settings JSONB NOT NULL DEFAULT '{"receipt_prefix":"TMP","next_receipt_number":1001,"enable_80g":true,"reg_80g_number":"","enable_gst":false,"gstin":"","default_tax_pct":0,"enable_fcra":false,"donation_categories":["Daily Annadhanam","Goshala & Cow Care","Gopuram Heritage Restoration"]}'::jsonb;
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS payment_settings JSONB NOT NULL DEFAULT '{"provider":"manual","mode":"test","key_id":"","secret_encrypted":"","upi_id":"","display_upi":true}'::jsonb;
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS communication_settings JSONB NOT NULL DEFAULT '{"sender_name":"","sender_email":"","whatsapp_number":"","templates":{"booking_confirm":"Namaste {{devotee_name}}! Your {{service_name}} ({{booking_code}}) on {{date}} at {{time_slot}} is confirmed.","receipt":"Thank you {{devotee_name}} for your {{amount}} offering ({{receipt_no}}).","reminder":"Reminder: {{service_name}} tomorrow at {{time_slot}}."}}'::jsonb;
+    ALTER TABLE temples DROP CONSTRAINT IF EXISTS temples_status_check;
+    ALTER TABLE temples ADD CONSTRAINT temples_status_check CHECK (status IN ('verified', 'pending', 'rejected', 'suspended', 'inactive', 'changes_requested', 'archived'));
+
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS two_fa_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS two_fa_secret VARCHAR(120);
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ;
+    ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+    ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('super_admin', 'platform_admin', 'support_executive', 'platform_finance', 'read_only_auditor', 'temple_admin', 'priest', 'accountant', 'counter_staff', 'devotee'));
+
+    ALTER TABLE subscription_plans ADD COLUMN IF NOT EXISTS description TEXT;
+    ALTER TABLE subscription_plans ADD COLUMN IF NOT EXISTS prices_by_currency JSONB NOT NULL DEFAULT '{"INR":{"monthly":0,"yearly":0},"USD":{"monthly":0,"yearly":0}}'::jsonb;
+    ALTER TABLE subscription_plans ADD COLUMN IF NOT EXISTS trial_days INTEGER NOT NULL DEFAULT 14;
+    ALTER TABLE subscription_plans ADD COLUMN IF NOT EXISTS grace_days INTEGER NOT NULL DEFAULT 7;
+    ALTER TABLE subscription_plans ADD COLUMN IF NOT EXISTS setup_fee NUMERIC(10, 2) NOT NULL DEFAULT 0;
+    ALTER TABLE subscription_plans ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'active';
+    ALTER TABLE subscription_plans ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE subscription_plans ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT TRUE;
+    ALTER TABLE subscription_plans ADD COLUMN IF NOT EXISTS custom_temple_id INTEGER;
+    ALTER TABLE subscription_plans ADD COLUMN IF NOT EXISTS default_modules JSONB NOT NULL DEFAULT '["overview","devotees","services","counter","bookings","donations","finance","festivals","priest_staff","annadhanam","inventory","website","communications","reports_basic","reports_advanced","online_payments","whatsapp","sms","roles"]'::jsonb;
+    ALTER TABLE subscription_plans ADD COLUMN IF NOT EXISTS default_limits JSONB NOT NULL DEFAULT '{}'::jsonb;
+    ALTER TABLE subscription_plans ADD COLUMN IF NOT EXISTS feature_bullets_override JSONB;
+
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS suspension_type VARCHAR(30);
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS modules_overridden BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE temples ADD COLUMN IF NOT EXISTS temple_settings JSONB NOT NULL DEFAULT '{}'::jsonb;
+    ALTER TABLE temple_subscriptions ADD COLUMN IF NOT EXISTS grace_days INTEGER NOT NULL DEFAULT 7;
+    ALTER TABLE temple_subscriptions ADD COLUMN IF NOT EXISTS payment_failed BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE temple_subscriptions ADD COLUMN IF NOT EXISTS cancel_reason TEXT;
+    ALTER TABLE temple_subscriptions ADD COLUMN IF NOT EXISTS cancel_at_period_end BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE temple_subscriptions ADD COLUMN IF NOT EXISTS last_payment_at TIMESTAMPTZ;
+    ALTER TABLE temple_subscriptions ADD COLUMN IF NOT EXISTS last_payment_mode VARCHAR(40);
+    ALTER TABLE temple_subscriptions ADD COLUMN IF NOT EXISTS last_payment_ref VARCHAR(100);
+    ALTER TABLE temple_subscriptions DROP CONSTRAINT IF EXISTS temple_subscriptions_status_check;
+    ALTER TABLE temple_subscriptions ADD CONSTRAINT temple_subscriptions_status_check CHECK (status IN ('trial', 'active', 'grace', 'expired', 'suspended', 'paused', 'cancelled', 'pilot'));
+
+    ALTER TABLE platform_invoices ADD COLUMN IF NOT EXISTS gst_pct NUMERIC(5, 2) NOT NULL DEFAULT 0;
+    ALTER TABLE platform_invoices ADD COLUMN IF NOT EXISTS gst_amount NUMERIC(10, 2) NOT NULL DEFAULT 0;
+    ALTER TABLE platform_invoices ADD COLUMN IF NOT EXISTS payment_mode VARCHAR(40);
+    ALTER TABLE platform_invoices ADD COLUMN IF NOT EXISTS payment_ref VARCHAR(100);
+    ALTER TABLE platform_invoices ADD COLUMN IF NOT EXISTS refund_amount NUMERIC(10, 2) NOT NULL DEFAULT 0;
+    ALTER TABLE platform_invoices ADD COLUMN IF NOT EXISTS refund_reason TEXT;
+    ALTER TABLE platform_invoices ADD COLUMN IF NOT EXISTS refunded_at TIMESTAMPTZ;
+    ALTER TABLE platform_invoices DROP CONSTRAINT IF EXISTS platform_invoices_status_check;
+    ALTER TABLE platform_invoices ADD CONSTRAINT platform_invoices_status_check CHECK (status IN ('paid', 'pending', 'unpaid', 'refunded', 'void'));
+
+    INSERT INTO platform_settings (key, value, updated_by)
+    VALUES ('billing_settings', '{"invoice_prefix":"INV","next_invoice_number":1001,"reminder_days_before":7,"show_maintenance_on_suspended_site":false,"maintenance_message":"Temple portal is temporarily paused for billing renewal."}'::jsonb, 'system')
+    ON CONFLICT (key) DO NOTHING;
+
+    UPDATE role_permissions
+    SET can_view = FALSE, can_create = FALSE, can_edit = FALSE, can_delete = FALSE, can_approve = FALSE
+    WHERE role_name = 'counter_staff' AND module IN ('Settings & RBAC', 'Finance Ledger');
+
+    ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_split JSONB;
+    ALTER TABLE bookings ADD COLUMN IF NOT EXISTS quantity INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE bookings ADD COLUMN IF NOT EXISTS family_members JSONB NOT NULL DEFAULT '[]'::jsonb;
+    ALTER TABLE bookings ADD COLUMN IF NOT EXISTS discount_amount NUMERIC(10, 2) NOT NULL DEFAULT 0;
+    ALTER TABLE bookings ADD COLUMN IF NOT EXISTS discount_reason TEXT;
+    ALTER TABLE bookings ADD COLUMN IF NOT EXISTS channel VARCHAR(30) NOT NULL DEFAULT 'counter';
+    ALTER TABLE bookings ADD COLUMN IF NOT EXISTS created_by_user_id INTEGER;
+    ALTER TABLE bookings ADD COLUMN IF NOT EXISTS refund_amount NUMERIC(10, 2) NOT NULL DEFAULT 0;
+    ALTER TABLE bookings ADD COLUMN IF NOT EXISTS refund_reason TEXT;
+    ALTER TABLE bookings ADD COLUMN IF NOT EXISTS rescheduled_from JSONB;
+    ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_expires_at TIMESTAMPTZ;
+    ALTER TABLE bookings DROP CONSTRAINT IF EXISTS bookings_status_check;
+    ALTER TABLE bookings ADD CONSTRAINT bookings_status_check CHECK (status IN ('confirmed', 'pending', 'completed', 'cancelled', 'no_show', 'waitlist'));
+
+    ALTER TABLE devotees ADD COLUMN IF NOT EXISTS area VARCHAR(100);
+    ALTER TABLE devotees ADD COLUMN IF NOT EXISTS tags JSONB NOT NULL DEFAULT '[]'::jsonb;
+    ALTER TABLE devotees ADD COLUMN IF NOT EXISTS consent JSONB NOT NULL DEFAULT '{"whatsapp":true,"sms":true,"email":true}'::jsonb;
+    ALTER TABLE devotees ADD COLUMN IF NOT EXISTS family_members JSONB NOT NULL DEFAULT '[]'::jsonb;
+    ALTER TABLE devotees ADD COLUMN IF NOT EXISTS occasions JSONB NOT NULL DEFAULT '[]'::jsonb;
+    ALTER TABLE devotees ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
+    ALTER TABLE devotees ADD COLUMN IF NOT EXISTS last_visit_at DATE;
+
+    ALTER TABLE donations ADD COLUMN IF NOT EXISTS is_anonymous BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE donations ADD COLUMN IF NOT EXISTS sponsor_date DATE;
+
+    ALTER TABLE ledger_entries ADD COLUMN IF NOT EXISTS vendor_name VARCHAR(140);
+    ALTER TABLE ledger_entries ADD COLUMN IF NOT EXISTS attachment_url TEXT;
+    ALTER TABLE ledger_entries ADD COLUMN IF NOT EXISTS source_type VARCHAR(30) DEFAULT 'manual';
+    ALTER TABLE ledger_entries ADD COLUMN IF NOT EXISTS source_id INTEGER;
+    ALTER TABLE ledger_entries ADD COLUMN IF NOT EXISTS created_by_user_id INTEGER;
+    ALTER TABLE ledger_entries ADD COLUMN IF NOT EXISTS created_by_email VARCHAR(140);
+    ALTER TABLE ledger_entries ADD COLUMN IF NOT EXISTS approved_by_email VARCHAR(140);
+    ALTER TABLE ledger_entries ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ;
+    ALTER TABLE ledger_entries ADD COLUMN IF NOT EXISTS reversed_entry_id INTEGER;
+    ALTER TABLE ledger_entries ADD COLUMN IF NOT EXISTS bank_account_id INTEGER;
+    ALTER TABLE ledger_entries ADD COLUMN IF NOT EXISTS is_settled BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE ledger_entries DROP CONSTRAINT IF EXISTS ledger_entries_status_check;
+    ALTER TABLE ledger_entries ADD CONSTRAINT ledger_entries_status_check CHECK (status IN ('reconciled', 'pending', 'pending_approval', 'approved', 'rejected', 'flagged', 'reversed'));
+
+    ALTER TABLE donations ADD COLUMN IF NOT EXISTS festival_id INTEGER;
+    ALTER TABLE ledger_entries ADD COLUMN IF NOT EXISTS festival_id INTEGER;
+
+    ALTER TABLE festivals ADD COLUMN IF NOT EXISTS capacity INTEGER DEFAULT 500;
+    ALTER TABLE festivals ADD COLUMN IF NOT EXISTS registered_count INTEGER DEFAULT 0;
+    ALTER TABLE festivals ADD COLUMN IF NOT EXISTS schedule JSONB NOT NULL DEFAULT '[]'::jsonb;
+    ALTER TABLE festivals ADD COLUMN IF NOT EXISTS sponsorships JSONB NOT NULL DEFAULT '[]'::jsonb;
+    ALTER TABLE festivals ADD COLUMN IF NOT EXISTS volunteer_duties JSONB NOT NULL DEFAULT '[]'::jsonb;
+    ALTER TABLE festivals ADD COLUMN IF NOT EXISTS poster_url TEXT;
+    ALTER TABLE festivals ADD COLUMN IF NOT EXISTS published BOOLEAN NOT NULL DEFAULT TRUE;
+
+    ALTER TABLE seva_messages ADD COLUMN IF NOT EXISTS assigned_to VARCHAR(140);
+    ALTER TABLE announcements ADD COLUMN IF NOT EXISTS scheduled_at TIMESTAMPTZ;
+    ALTER TABLE announcements ADD COLUMN IF NOT EXISTS segment_filter JSONB NOT NULL DEFAULT '{}'::jsonb;
+    ALTER TABLE temple_subscriptions ADD COLUMN IF NOT EXISTS coupon_code VARCHAR(40);
+    ALTER TABLE temple_subscriptions ADD COLUMN IF NOT EXISTS discount_amount NUMERIC(10, 2) NOT NULL DEFAULT 0;
+    ALTER TABLE temple_subscriptions ADD COLUMN IF NOT EXISTS setup_fee NUMERIC(10, 2) NOT NULL DEFAULT 0;
+    ALTER TABLE platform_invoices ADD COLUMN IF NOT EXISTS subtotal NUMERIC(10, 2) NOT NULL DEFAULT 0;
+    ALTER TABLE platform_invoices ADD COLUMN IF NOT EXISTS coupon_code VARCHAR(40);
+    ALTER TABLE platform_invoices ADD COLUMN IF NOT EXISTS discount_amount NUMERIC(10, 2) NOT NULL DEFAULT 0;
+    ALTER TABLE platform_invoices ADD COLUMN IF NOT EXISTS notes TEXT;
+  `);
+
+  const platformAreas = ['Temples', 'Verification', 'Plans', 'Billing', 'Users', 'Tickets', 'Settings', 'Audit'];
+  const platformDefaults = {
+    super_admin: () => ({ v: true, c: true, e: true, d: true, a: true, imp: true }),
+    platform_admin: (area) => ({
+      v: true,
+      c: area !== 'Users',
+      e: area !== 'Users' && area !== 'Settings',
+      d: false,
+      a: area === 'Verification' || area === 'Temples',
+      imp: area === 'Temples',
+    }),
+    support_executive: (area) => ({
+      v: area === 'Temples' || area === 'Tickets',
+      c: area === 'Tickets',
+      e: area === 'Tickets',
+      d: false,
+      a: false,
+      imp: area === 'Temples',
+    }),
+    platform_finance: (area) => ({
+      v: area === 'Billing' || area === 'Plans' || area === 'Temples',
+      c: area === 'Billing',
+      e: area === 'Billing',
+      d: false,
+      a: area === 'Billing',
+      imp: false,
+    }),
+    read_only_auditor: (area) => ({
+      v: area !== 'Settings',
+      c: false,
+      e: false,
+      d: false,
+      a: false,
+      imp: false,
+    }),
+  };
+
+  for (const [role, fn] of Object.entries(platformDefaults)) {
+    for (const area of platformAreas) {
+      const p = fn(area);
+      await query(
+        `INSERT INTO platform_role_permissions (role_name, area, can_view, can_create, can_edit, can_delete, can_approve, can_impersonate)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (role_name, area) DO NOTHING`,
+        [role, area, p.v, p.c, p.e, p.d, p.a, p.imp]
+      );
+    }
+  }
+
+  await query(`
+    UPDATE temples
+    SET verification_status = CASE
+      WHEN status IN ('verified', 'pending', 'rejected', 'changes_requested') THEN status
+      ELSE COALESCE(verification_status, 'verified')
+    END
+    WHERE verification_status IS NULL OR (status = 'verified' AND verification_status = 'pending')
+  `);
+
   const existing = await query('SELECT COUNT(*)::int AS cnt FROM temples');
   if (existing.rows[0].cnt > 0 && !forceReseed) {
     return { seeded: false };
@@ -80,10 +279,11 @@ export async function initDatabase({ forceReseed = false } = {}) {
   };
   for (const [role, perms] of Object.entries(roleDefaults)) {
     for (const mod of modules) {
+      const isRestrictedCounterSettings = role === 'counter_staff' && mod === 'Settings & RBAC';
       await query(`
         INSERT INTO role_permissions (role_name, module, can_view, can_create, can_edit, can_delete, can_approve)
         VALUES ($1, $2, $3, $4, $5, $6, $7)
-      `, [role, mod, perms.view, perms.create, perms.edit, perms.del, perms.approve]);
+      `, [role, mod, isRestrictedCounterSettings ? false : perms.view, isRestrictedCounterSettings ? false : perms.create, perms.edit, perms.del, perms.approve]);
     }
   }
 

@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { api, formatINR } from '../../api';
 
 export default function PublicWebsitePage() {
+  const { slug } = useParams();
+  const [temple, setTemple] = useState(null);
   const [services, setServices] = useState([]);
   const [festivals, setFestivals] = useState([]);
   const [darshan, setDarshan] = useState(null);
@@ -11,19 +13,31 @@ export default function PublicWebsitePage() {
   const [bookForm, setBookForm] = useState({ devotee_name: '', devotee_phone: '', gotra: '', nakshatra: '', booking_date: new Date().toISOString().slice(0, 10), time_slot: '06:30 AM' });
   const [enquiry, setEnquiry] = useState({ devotee_name: '', devotee_phone: '', category: 'Seva Enquiry', subject: '', message: '' });
   const [donationForm, setDonationForm] = useState({ donor_name: '', donor_phone: '', cause: 'Daily Annadhanam', amount: 1100 });
+  const [platformCfg, setPlatformCfg] = useState(null);
+  const [showRegModal, setShowRegModal] = useState(false);
+  const [regForm, setRegForm] = useState({ name: '', deity: '', city: '', state: '', phone: '', email: '' });
   const [bannerMsg, setBannerMsg] = useState('');
 
   useEffect(() => {
-    api.get('/services').then((rows) => setServices(rows.filter((r) => r.is_active)));
-    api.get('/festivals').then(setFestivals);
-    api.get('/communications/darshan').then(setDarshan);
-    api.get('/communications/announcements').then(setAnnouncements);
-  }, []);
+    api.get('/public/platform-config').then(setPlatformCfg).catch(() => {});
+    const targetSlug = slug || 'kapaleeshwarar';
+    api.get(`/temples/by-slug/${encodeURIComponent(targetSlug)}`)
+      .then((t) => {
+        setTemple(t);
+        const tid = t.id;
+        api.get(`/services?templeId=${tid}`).then((rows) => setServices(rows.filter((r) => r.is_active)));
+        api.get(`/festivals?templeId=${tid}`).then(setFestivals);
+        api.get(`/communications/darshan?templeId=${tid}`).then(setDarshan);
+        api.get(`/communications/announcements?templeId=${tid}`).then(setAnnouncements);
+      })
+      .catch(() => {});
+  }, [slug]);
 
   async function submitBooking(e) {
     e.preventDefault();
     const res = await api.post('/bookings', {
       ...bookForm,
+      temple_id: temple?.id || 1,
       service_id: bookingService.id,
       service_name: bookingService.name,
       amount: bookingService.price,
@@ -35,35 +49,75 @@ export default function PublicWebsitePage() {
 
   async function submitDonation(e) {
     e.preventDefault();
-    const res = await api.post('/donations', { ...donationForm, amount: Number(donationForm.amount), payment_method: 'UPI', is_80g: true });
+    const res = await api.post('/donations', { ...donationForm, temple_id: temple?.id || 1, amount: Number(donationForm.amount), payment_method: 'UPI', is_80g: true });
     setDonationForm({ donor_name: '', donor_phone: '', cause: 'Daily Annadhanam', amount: 1100 });
     setBannerMsg(`Thank you! 80G Receipt ${res.donation.receipt_no} generated.`);
   }
 
   async function submitEnquiry(e) {
     e.preventDefault();
-    await api.post('/communications/messages', enquiry);
+    await api.post('/communications/messages', { ...enquiry, temple_id: temple?.id || 1 });
     setEnquiry({ devotee_name: '', devotee_phone: '', category: 'Seva Enquiry', subject: '', message: '' });
     setBannerMsg('Your enquiry has been sent to the Temple Office & Priest Helpdesk!');
   }
 
+  if (temple?.maintenance_note) {
+    return (
+      <div className="min-h-screen bg-surface flex items-center justify-center p-6">
+        <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-8 max-w-md text-center">
+          <h1 className="font-display text-headline-md text-on-surface">{temple.name}</h1>
+          <p className="text-body-md text-on-surface-variant mt-2">{temple.maintenance_note}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (temple && Array.isArray(temple.enabled_modules) && !temple.enabled_modules.includes('website')) {
+    return (
+      <div className="min-h-screen bg-surface flex items-center justify-center p-6">
+        <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-8 max-w-md text-center">
+          <h1 className="font-display text-headline-md text-on-surface">{temple.name}</h1>
+          <p className="text-body-md text-on-surface-variant mt-2">
+            Public Website module is currently disabled for this temple.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const primaryColor = temple?.branding?.primary_color || '#E8751A';
+
   return (
-    <div className="min-h-screen bg-surface text-on-surface">
+    <div className="min-h-screen bg-surface text-on-surface" style={{ '--temple-primary': primaryColor }}>
       {/* Top Navbar */}
       <header className="bg-surface-container-lowest border-b border-outline-variant sticky top-0 z-30">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <img src="/images/asset_1.png" alt="Temple" className="w-10 h-10 rounded-full object-cover border border-outline-variant" />
+            <img src={temple?.branding?.logo_url || '/images/asset_1.png'} alt={temple?.name || 'Temple'} className="w-10 h-10 rounded-full object-cover border border-outline-variant" />
             <div>
-              <div className="font-display text-title-lg">Sri Kapaleeshwarar Temple</div>
-              <div className="text-label-sm text-on-surface-variant">Mylapore, Chennai • Official Portal</div>
+              <div className="font-display text-title-lg">{temple?.name || 'Sri Kapaleeshwarar Temple'}</div>
+              <div className="text-label-sm text-on-surface-variant">
+                {temple ? `${temple.city}, ${temple.state}` : 'Mylapore, Chennai'} • Official Portal • {(temple?.branding?.language || 'en').toUpperCase()}
+              </div>
             </div>
           </div>
           <div className="flex items-center gap-3">
             <Link to="/mobile" className="px-3 py-1.5 rounded-DEFAULT border border-outline text-label-md hover:bg-surface-container-low">
               Mobile App
             </Link>
-            <Link to="/admin/overview" className="px-3.5 py-1.5 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md">
+            {platformCfg?.new_registrations_open && (
+              <button
+                onClick={() => setShowRegModal(true)}
+                className="px-3 py-1.5 rounded-DEFAULT border border-primary text-primary-text text-label-md hover:bg-primary-container/40"
+              >
+                Register Temple
+              </button>
+            )}
+            <Link
+              to="/admin/overview"
+              style={{ backgroundColor: primaryColor, color: '#FFFFFF' }}
+              className="px-3.5 py-1.5 rounded-DEFAULT font-label text-label-md"
+            >
               Admin Portal
             </Link>
           </div>
@@ -103,10 +157,12 @@ export default function PublicWebsitePage() {
               Official Devasthanam Portal
             </span>
             <h1 className="font-display text-display-md text-on-surface">
-              Sacred Heritage, Daily Sevas &amp; Live Darshan
+              {temple?.name || 'Sacred Heritage, Daily Sevas & Live Darshan'}
             </h1>
             <p className="text-body-lg text-on-surface-variant">
-              Book Rudra Abhishekam, Navagraha Archana, or sponsor Daily Annadhanam online with instant Sankalpa confirmation.
+              {temple
+                ? `${temple.deity} • Timings: ${temple.timings || '06:00 AM - 09:00 PM'}${temple.phone ? ` • ${temple.phone}` : ''}`
+                : 'Book Rudra Abhishekam, Navagraha Archana, or sponsor Daily Annadhanam online with instant Sankalpa confirmation.'}
             </p>
             {darshan?.advisory_note && (
               <div className="p-3 rounded-DEFAULT bg-surface-container-low border border-outline-variant text-body-md">
@@ -321,6 +377,40 @@ export default function PublicWebsitePage() {
               <button type="submit" className="px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
                 Confirm Booking
               </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {showRegModal && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                await api.post('/public/temple-registration', regForm);
+                setShowRegModal(false);
+                setRegForm({ name: '', deity: '', city: '', state: '', phone: '', email: '' });
+                setBannerMsg('Temple registration submitted! Super Admin will review your application.');
+              } catch (err) {
+                setBannerMsg(err.message);
+                setShowRegModal(false);
+              }
+            }}
+            className="bg-surface-container-lowest rounded-md p-6 max-w-md w-full flex flex-col gap-3"
+          >
+            <h3 className="font-display text-headline-md">Register Your Temple on TempleOS</h3>
+            <input type="text" placeholder="Temple Name *" value={regForm.name} onChange={(e) => setRegForm({ ...regForm, name: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" required />
+            <input type="text" placeholder="Presiding Deity" value={regForm.deity} onChange={(e) => setRegForm({ ...regForm, deity: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" />
+            <div className="grid grid-cols-2 gap-2">
+              <input type="text" placeholder="City *" value={regForm.city} onChange={(e) => setRegForm({ ...regForm, city: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" required />
+              <input type="text" placeholder="State *" value={regForm.state} onChange={(e) => setRegForm({ ...regForm, state: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" required />
+            </div>
+            <input type="text" placeholder="Phone" value={regForm.phone} onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" />
+            <input type="email" placeholder="Email" value={regForm.email} onChange={(e) => setRegForm({ ...regForm, email: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" />
+            <div className="flex justify-end gap-2 mt-2">
+              <button type="button" onClick={() => setShowRegModal(false)} className="px-4 py-2 rounded-DEFAULT border border-outline">Cancel</button>
+              <button type="submit" className="px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">Submit Application</button>
             </div>
           </form>
         </div>

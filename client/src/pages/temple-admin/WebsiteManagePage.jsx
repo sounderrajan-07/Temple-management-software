@@ -1,0 +1,134 @@
+import React, { useEffect, useState } from 'react';
+import { api } from '../../api';
+import { useToast } from '../../context/ToastContext';
+import { Button, Drawer, FormField, StatusBadge } from '../../components/ui';
+
+export default function WebsiteManagePage() {
+  const toast = useToast();
+  const [settings, setSettings] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  useEffect(() => {
+    api.get('/admin/settings').then((res) => setSettings(res.settings)).catch(() => {});
+    api.get('/communications/messages').then(setMessages).catch(() => {});
+  }, []);
+
+  if (!settings) return <div className="p-8 text-on-surface-variant">Loading website settings...</div>;
+
+  const wm = settings.website_mobile || {};
+  const prof = settings.profile || {};
+  const tim = settings.timings || {};
+
+  async function publishChanges() {
+    try {
+      await Promise.all([
+        api.put('/admin/settings/website_mobile', wm),
+        api.put('/admin/settings/profile', { history_about: prof.history_about }),
+        api.put('/admin/settings/timings', { darshan_sessions: tim.darshan_sessions }),
+      ]);
+      toast.push('Website & Mobile changes published', { tone: 'success' });
+    } catch (err) {
+      toast.push(err.message || 'Publish failed', { tone: 'error' });
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-headline-lg text-on-surface">Public Website &amp; Mobile Management</h1>
+          <p className="text-body-md text-on-surface-variant">
+            Edit homepage content, timings, section visibility, enquiry inbox, and preview before publishing
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" size="md" icon="visibility" onClick={() => setPreviewOpen(true)}>
+            Preview Before Publish
+          </Button>
+          <Button variant="primary" size="md" icon="publish" onClick={publishChanges}>
+            Publish Changes
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <section className="lg:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card flex flex-col gap-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-title text-title-lg">Homepage Content &amp; Sections</h2>
+            <StatusBadge status={wm.published ? 'confirmed' : 'draft'} label={wm.published ? 'Published' : 'Unpublished'} />
+          </div>
+          <FormField label="Temple About / History (Homepage)">
+            <textarea
+              rows={3}
+              value={prof.history_about || ''}
+              onChange={(e) => setSettings({ ...settings, profile: { ...prof, history_about: e.target.value } })}
+              className="px-3 py-2 rounded border border-outline"
+            />
+          </FormField>
+          <FormField label="Darshan Timings Banner">
+            <input
+              type="text"
+              value={tim.darshan_sessions || ''}
+              onChange={(e) => setSettings({ ...settings, timings: { ...tim, darshan_sessions: e.target.value } })}
+              className="min-h-[40px] px-3 py-2 rounded border border-outline"
+            />
+          </FormField>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+            {[
+              ['published', 'Website Live / Published'],
+              ['show_poojas', 'Show Poojas Catalog'],
+              ['show_festivals', 'Show Festivals Section'],
+              ['show_gallery', 'Show Photo Gallery'],
+              ['show_announcements', 'Show Announcements'],
+              ['enquiry_form_enabled', 'Enquiry Form Active'],
+              ['online_booking_visible', 'Online Pooja Booking'],
+              ['online_donation_visible', 'Online 80G Donations'],
+            ].map(([k, lbl]) => (
+              <label key={k} className="flex items-center gap-2 p-2.5 rounded bg-surface-container-low border border-outline-variant cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(wm[k])}
+                  onChange={(e) => setSettings({ ...settings, website_mobile: { ...wm, [k]: e.target.checked } })}
+                  className="w-4 h-4 accent-primary"
+                />
+                <span className="text-body-md">{lbl}</span>
+              </label>
+            ))}
+          </div>
+        </section>
+
+        <section className="lg:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+          <h2 className="font-title text-title-lg mb-3">Website Enquiry Inbox ({messages.length})</h2>
+          <div className="divide-y divide-outline-variant max-h-96 overflow-y-auto">
+            {messages.map((m) => (
+              <div key={m.id} className="py-3 flex flex-col gap-1">
+                <div className="flex justify-between items-center">
+                  <span className="font-medium text-on-surface">{m.subject}</span>
+                  <StatusBadge status={m.status === 'open' ? 'pending' : 'confirmed'} label={m.status} />
+                </div>
+                <div className="text-label-sm text-on-surface-variant">{m.devotee_name} • {m.message}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <Drawer open={previewOpen} onClose={() => setPreviewOpen(false)} title="Public Website Preview">
+        <div className="flex flex-col gap-4 p-4 rounded-md bg-surface border border-outline-variant">
+          <div className="p-4 rounded text-white" style={{ backgroundColor: wm.theme_color || '#7A1F2B' }}>
+            <div className="font-display text-headline-md">{prof.name}</div>
+            <div className="text-label-md opacity-90">{prof.name_local}</div>
+          </div>
+          <div className="text-body-md">{prof.history_about || 'Welcome to our sacred temple portal.'}</div>
+          <div className="text-label-md font-mono text-on-surface-variant">Timings: {tim.darshan_sessions}</div>
+          <div className="flex flex-wrap gap-1.5">
+            {wm.show_poojas && <StatusBadge status="confirmed" label="Poojas Visible" />}
+            {wm.show_festivals && <StatusBadge status="confirmed" label="Festivals Visible" />}
+            {wm.online_donation_visible && <StatusBadge status="confirmed" label="80G Donations Visible" />}
+          </div>
+        </div>
+      </Drawer>
+    </div>
+  );
+}

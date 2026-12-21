@@ -1,5 +1,6 @@
 import express from 'express';
 import { query } from '../db/pool.js';
+import { requireAuth, enforceTenantScope, requireModule, requireAdminPermission } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -14,10 +15,10 @@ router.get('/darshan', async (req, res, next) => {
   }
 });
 
-router.put('/darshan', async (req, res, next) => {
+router.put('/darshan', requireAuth, enforceTenantScope, requireModule('communications'), requireAdminPermission('Communications', 'edit'), async (req, res, next) => {
   try {
+    const temple_id = req.templeId;
     const {
-      temple_id = 1,
       darshan_status,
       queue_wait_mins,
       next_aarti_name,
@@ -63,37 +64,87 @@ router.get('/announcements', async (req, res, next) => {
   }
 });
 
-router.post('/announcements', async (req, res, next) => {
+router.post('/announcements', requireAuth, enforceTenantScope, requireModule('communications'), requireAdminPermission('Communications', 'create'), async (req, res, next) => {
   try {
+    const temple_id = req.templeId;
     const {
-      temple_id = 1,
       title,
       body,
       audience = 'all_devotees',
-      channel = 'in_app',
+      segment_tag = '',
+      festival_id = null,
+      channel = 'WhatsApp',
       language = 'en',
       priority = 'normal',
+      scheduled_at = null,
       created_by = 'Temple Admin',
     } = req.body;
 
     if (!title || !body) return res.status(400).json({ error: 'Title and message body are required' });
 
-    const devCountRes = await query(`SELECT COUNT(*)::int AS cnt FROM devotees WHERE temple_id = $1`, [temple_id]);
-    const estimatedReach = Math.max(devCountRes.rows[0].cnt, 1) * (audience === 'all_devotees' ? 120 : 25);
+    // Resolve exact target segment recipients
+    let recipients = [];
+    if (audience === 'tag' && segment_tag) {
+      const r = await query(
+        `SELECT full_name AS name, phone, email FROM devotees
+         WHERE temple_id = $1 AND is_active = TRUE AND tags @> $2::jsonb`,
+        [temple_id, JSON.stringify([segment_tag])]
+      );
+      recipients = r.rows;
+    } else if (audience === 'donors') {
+      const r = await query(
+        `SELECT DISTINCT donor_name AS name, donor_phone AS phone, donor_email AS email
+         FROM donations WHERE temple_id = $1 AND is_anonymous = FALSE`,
+        [temple_id]
+      );
+      recipients = r.rows;
+    } else if (audience === 'festival_registrants' && festival_id) {
+      const r = await query(
+        `SELECT devotee_name AS name, devotee_phone AS phone, NULL::text AS email
+         FROM festival_registrations WHERE temple_id = $1 AND festival_id = $2`,
+        [temple_id, Number(festival_id)]
+      );
+      recipients = r.rows;
+    } else {
+      const r = await query(
+        `SELECT full_name AS name, phone, email FROM devotees WHERE temple_id = $1 AND is_active = TRUE`,
+        [temple_id]
+      );
+      recipients = r.rows;
+    }
 
     const { rows } = await query(
-      `INSERT INTO announcements (temple_id, title, body, audience, channel, language, priority, sent_count, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-      [temple_id, title, body, audience, channel, language, priority, estimatedReach, created_by]
+      `INSERT INTO announcements (temple_id, title, body, audience, channel, language, priority, sent_count, scheduled_at, segment_filter, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11) RETURNING *`,
+      [
+        temple_id,
+        title,
+        body,
+        audience,
+        channel,
+        language,
+        priority,
+        recipients.length,
+        scheduled_at || null,
+        JSON.stringify({ segment_tag, festival_id }),
+        created_by,
+      ]
     );
 
-    await query(
-      `INSERT INTO notification_logs (temple_id, recipient_name, recipient_phone, channel, template_name, message_preview, status)
-       VALUES ($1, $2, 'Broadcast', $3, 'temple_announcement', $4, 'delivered')`,
-      [temple_id, `Audience: ${audience} (${language.toUpperCase()})`, channel, `${title} — ${body.slice(0, 110)}`]
-    );
+    const deliveryLogs = [];
+    for (const rec of recipients) {
+      const hasContact = channel === 'Email' ? Boolean(rec.email) : Boolean(rec.phone);
+      const status = hasContact ? 'delivered' : 'failed';
+      const contactStr = String(channel === 'Email' ? rec.email || 'No Email' : rec.phone || 'No Phone').slice(0, 30);
+      const logRes = await query(
+        `INSERT INTO notification_logs (temple_id, recipient_name, recipient_phone, channel, template_name, message_preview, status)
+         VALUES ($1, $2, $3, $4, 'segment_broadcast', $5, $6) RETURNING *`,
+        [temple_id, rec.name, contactStr, channel, `${title} — ${body.slice(0, 110)}`, status]
+      );
+      deliveryLogs.push(logRes.rows[0]);
+    }
 
-    res.status(201).json(rows[0]);
+    res.status(201).json({ ...rows[0], recipientsCount: recipients.length, deliveryLogs });
   } catch (err) {
     next(err);
   }
@@ -135,7 +186,7 @@ router.post('/messages', async (req, res, next) => {
   }
 });
 
-router.patch('/messages/:id/reply', async (req, res, next) => {
+router.patch('/messages/:id/reply', requireAuth, enforceTenantScope, requireModule('communications'), requireAdminPermission('Communications', 'edit'), async (req, res, next) => {
   try {
     const { reply_text, replied_by = 'Pt. Subramanian Shastri', status = 'replied' } = req.body;
     if (!reply_text && status !== 'resolved') {
@@ -162,6 +213,47 @@ router.patch('/messages/:id/reply', async (req, res, next) => {
     }
 
     res.json(msg);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/messages/:id/assign', requireAuth, enforceTenantScope, requireModule('communications'), requireAdminPermission('Communications', 'edit'), async (req, res, next) => {
+  try {
+    const { assigned_to } = req.body || {};
+    const { rows } = await query(
+      `UPDATE seva_messages SET assigned_to = $1 WHERE id = $2 AND temple_id = $3 RETURNING *`,
+      [assigned_to || null, req.params.id, req.templeId]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Message not found' });
+    res.json(rows[0]);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/darshan/schedule', requireAuth, enforceTenantScope, requireModule('communications'), requireAdminPermission('Communications', 'edit'), async (req, res, next) => {
+  try {
+    const { darshan_status, queue_wait_mins = 15, advisory_note = '', scheduled_for } = req.body || {};
+    if (!darshan_status || !scheduled_for) return res.status(400).json({ error: 'darshan_status and scheduled_for required' });
+    const { rows } = await query(
+      `INSERT INTO scheduled_darshan_updates (temple_id, darshan_status, queue_wait_mins, advisory_note, scheduled_for)
+       VALUES ($1,$2,$3,$4,$5) RETURNING *`,
+      [req.templeId, darshan_status, Number(queue_wait_mins), advisory_note, scheduled_for]
+    );
+    res.status(201).json(rows[0]);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/darshan/scheduled', requireAuth, enforceTenantScope, async (req, res, next) => {
+  try {
+    const { rows } = await query(
+      `SELECT * FROM scheduled_darshan_updates WHERE temple_id = $1 ORDER BY scheduled_for ASC LIMIT 10`,
+      [req.templeId]
+    );
+    res.json(rows);
   } catch (err) {
     next(err);
   }

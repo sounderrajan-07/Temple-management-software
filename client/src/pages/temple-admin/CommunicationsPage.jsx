@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../../api';
+import { StatusBadge } from '../../components/ui';
 
 const TEMPLATES = [
   {
@@ -26,7 +28,14 @@ const TEMPLATES = [
 ];
 
 export default function CommunicationsPage({ onDarshanUpdated }) {
-  const [tab, setTab] = useState('helpdesk');
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState(() => {
+    const t = searchParams.get('tab');
+    const act = searchParams.get('action');
+    if (act === 'broadcast') return 'broadcast';
+    if (t === 'logs') return 'logs';
+    return 'helpdesk';
+  });
   const [darshan, setDarshan] = useState({
     darshan_status: 'Sarva Darshan Open',
     queue_wait_mins: 15,
@@ -42,9 +51,12 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
     title: '',
     body: '',
     audience: 'all_devotees',
-    channel: 'whatsapp_template',
+    segment_tag: 'VIP',
+    festival_id: '',
+    channel: 'WhatsApp',
     language: 'en',
     priority: 'normal',
+    scheduled_at: '',
   });
   const [replyDrafts, setReplyDrafts] = useState({});
   const [toast, setToast] = useState('');
@@ -167,19 +179,19 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
             <div key={m.id} className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="px-2 py-0.5 rounded bg-tertiary-container text-on-tertiary-container text-label-sm">
                       {m.category}
                     </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-label-sm capitalize ${
-                        m.status === 'open'
-                          ? 'bg-status-pending-bg text-status-pending'
-                          : 'bg-status-confirmed-bg text-status-confirmed'
-                      }`}
-                    >
-                      {m.status}
-                    </span>
+                    <StatusBadge status={m.status === 'open' ? 'pending' : 'confirmed'} label={m.status} />
+                    {m.status === 'open' && Date.now() - new Date(m.created_at).getTime() > 4 * 3600 * 1000 && (
+                      <StatusBadge status="cancelled" label="SLA >4h" />
+                    )}
+                    {m.assigned_to && (
+                      <span className="px-2 py-0.5 rounded bg-surface-container text-label-sm text-on-surface-variant">
+                        Assigned: {m.assigned_to}
+                      </span>
+                    )}
                   </div>
                   <h3 className="font-title text-title-lg text-on-surface mt-1.5">{m.subject}</h3>
                   <div className="text-label-md text-on-surface-variant">
@@ -351,19 +363,30 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
                 className="px-3 py-2 rounded-DEFAULT border border-outline"
               >
                 <option value="all_devotees">All Devotees</option>
-                <option value="booked_today">Booked Today</option>
+                <option value="tag">By Devotee Tag</option>
                 <option value="donors">80G Donors</option>
+                <option value="festival_registrants">Festival Registrants</option>
               </select>
               <select
                 value={broadcastForm.channel}
                 onChange={(e) => setBroadcastForm({ ...broadcastForm, channel: e.target.value })}
                 className="px-3 py-2 rounded-DEFAULT border border-outline"
               >
-                <option value="whatsapp_template">WhatsApp</option>
-                <option value="in_app">In-App Banner</option>
-                <option value="sms">SMS Alert</option>
+                <option value="WhatsApp">WhatsApp</option>
+                <option value="SMS">SMS</option>
+                <option value="Email">Email</option>
+                <option value="Push">Push</option>
               </select>
             </div>
+            {broadcastForm.audience === 'tag' && (
+              <input
+                type="text"
+                placeholder="Tag name (e.g. VIP, donor, volunteer)"
+                value={broadcastForm.segment_tag}
+                onChange={(e) => setBroadcastForm({ ...broadcastForm, segment_tag: e.target.value })}
+                className="px-3.5 py-2 rounded-DEFAULT border border-outline"
+              />
+            )}
             <input
               type="text"
               placeholder="Announcement Title *"

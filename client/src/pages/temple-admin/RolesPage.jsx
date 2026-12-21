@@ -1,7 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../api';
+import { useToast } from '../../context/ToastContext';
+import { useDensity } from '../../context/DensityContext';
 
 export default function RolesPage() {
+  const toast = useToast();
+  const { density } = useDensity();
   const [permissions, setPermissions] = useState([]);
   const [users, setUsers] = useState([]);
 
@@ -16,11 +20,13 @@ export default function RolesPage() {
 
   async function togglePerm(row, field) {
     await api.patch(`/rbac/permissions/${row.id}`, { [field]: !row[field] });
+    toast.push(`Updated ${row.role_name} (${row.module})`, { tone: 'success' });
     load();
   }
 
   async function changeUserRole(userId, role) {
     await api.patch(`/rbac/users/${userId}/role`, { role });
+    toast.push('Staff role updated', { tone: 'success' });
     load();
   }
 

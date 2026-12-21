@@ -1,10 +1,15 @@
 import express from 'express';
 import { query } from '../db/pool.js';
+import { requireAuth, requireSuperAdmin, requirePlatformRole } from '../middleware/auth.js';
+import { writeAuditLog } from '../utils/audit.js';
+import { sanitizePaymentSettings } from '../utils/templeConfig.js';
+import { getBillingSettings } from '../utils/lifecycle.js';
+import { DEFAULT_FEATURE_FLAGS, DEFAULT_PLATFORM_GENERAL, getSetting } from '../utils/platformSettings.js';
 
 const router = express.Router();
 
-// Super Admin Platform Overview
-router.get('/super-admin/overview', async (_req, res, next) => {
+// Super Admin Platform Overview (protected)
+router.get('/super-admin/overview', requireAuth, requirePlatformRole, async (_req, res, next) => {
   try {
     const [templesRes, bookingsRes, donationsRes, plansRes, pendingRes] = await Promise.all([
       query(`SELECT status, COUNT(*)::int AS count FROM temples GROUP BY status`),
@@ -34,7 +39,7 @@ router.get('/super-admin/overview', async (_req, res, next) => {
   }
 });
 
-// List all temples
+// List temples (public-safe for verified filter on mobile/website, full list for Super Admin)
 router.get('/temples', async (req, res, next) => {
   try {
     const { status } = req.query;
@@ -47,62 +52,167 @@ router.get('/temples', async (req, res, next) => {
     }
     sql += ` ORDER BY t.id ASC`;
     const { rows } = await query(sql, params);
-    res.json(rows);
+    res.json(rows.map((r) => ({ ...r, payment_settings: sanitizePaymentSettings(r.payment_settings) })));
   } catch (err) {
     next(err);
   }
 });
 
-// Verify or Reject temple
-router.patch('/temples/:id/verify', async (req, res, next) => {
+// Public lookup by slug for Public Temple Website
+router.get('/temples/by-slug/:slug', async (req, res, next) => {
+  try {
+    const { rows } = await query(
+      `SELECT id, name, name_local, slug, deity, category, management_type, address, country, city, state, pincode,
+              trust_name, reg_number, phone, email, website_url, timings, status, suspension_type, branding, enabled_modules
+       FROM temples WHERE slug = $1`,
+      [req.params.slug]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Temple not found' });
+    const t = rows[0];
+    let maintenance_note = null;
+    if (t.status === 'suspended' && t.suspension_type === 'payment') {
+      const bCfg = await getBillingSettings();
+      if (bCfg.show_maintenance_on_suspended_site) {
+        maintenance_note = bCfg.maintenance_message || 'Temple portal is temporarily paused for billing renewal.';
+      }
+    }
+    res.json({ ...t, maintenance_note });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Verify or Reject temple (Super Admin only + Audit Logged)
+router.patch('/temples/:id/verify', requireAuth, requireSuperAdmin, async (req, res, next) => {
   try {
     const { status, verification_notes } = req.body;
     if (!['verified', 'rejected', 'pending'].includes(status)) {
       return res.status(400).json({ error: 'Invalid status' });
     }
+    const existingRes = await query('SELECT * FROM temples WHERE id = $1', [req.params.id]);
+    const oldTemple = existingRes.rows[0];
+    if (!oldTemple) return res.status(404).json({ error: 'Temple not found' });
+
     const { rows } = await query(
       `UPDATE temples
        SET status = $1,
            verification_notes = COALESCE($2, verification_notes),
-           verified_at = CASE WHEN $1 = 'verified' THEN NOW() ELSE verified_at END
+           verified_at = CASE WHEN $4::boolean THEN NOW() ELSE verified_at END
        WHERE id = $3 RETURNING *`,
-      [status, verification_notes || null, req.params.id]
+      [status, verification_notes || null, Number(req.params.id), status === 'verified']
     );
-    if (!rows[0]) return res.status(404).json({ error: 'Temple not found' });
+
+    await writeAuditLog(req, {
+      action: `temple.${status}`,
+      entityType: 'temple',
+      entityId: rows[0].id,
+      templeId: rows[0].id,
+      oldValue: { status: oldTemple.status, verification_notes: oldTemple.verification_notes },
+      newValue: { status: rows[0].status, verification_notes: rows[0].verification_notes },
+    });
+
     res.json(rows[0]);
   } catch (err) {
     next(err);
   }
 });
 
-// Assign subscription plan to temple
-router.patch('/temples/:id/plan', async (req, res, next) => {
+// Assign subscription plan to temple (Super Admin only + Audit Logged)
+router.patch('/temples/:id/plan', requireAuth, requireSuperAdmin, async (req, res, next) => {
   try {
     const { plan_id } = req.body;
+    const existingRes = await query('SELECT * FROM temples WHERE id = $1', [req.params.id]);
+    const oldTemple = existingRes.rows[0];
+    if (!oldTemple) return res.status(404).json({ error: 'Temple not found' });
+
     const { rows } = await query(
       `UPDATE temples SET plan_id = $1 WHERE id = $2 RETURNING *`,
       [plan_id, req.params.id]
     );
-    if (!rows[0]) return res.status(404).json({ error: 'Temple not found' });
+
+    await writeAuditLog(req, {
+      action: 'temple.plan_changed',
+      entityType: 'temple',
+      entityId: rows[0].id,
+      templeId: rows[0].id,
+      oldValue: { plan_id: oldTemple.plan_id },
+      newValue: { plan_id: rows[0].plan_id },
+    });
+
     res.json(rows[0]);
   } catch (err) {
     next(err);
   }
 });
 
-// Subscription Plans CRUD
-router.get('/plans', async (_req, res, next) => {
+// Public Platform Config (maintenance banner, announcement banner, registration & pricing flags)
+router.get('/public/platform-config', async (_req, res, next) => {
   try {
-    const { rows } = await query(`SELECT * FROM subscription_plans ORDER BY price_monthly ASC`);
+    const [pg, ff] = await Promise.all([
+      getSetting('platform_general', DEFAULT_PLATFORM_GENERAL),
+      getSetting('feature_flags', DEFAULT_FEATURE_FLAGS),
+    ]);
+    res.json({
+      platform_name: pg.platform_name,
+      support_email: pg.support_email,
+      support_phone: pg.support_phone,
+      maintenance_mode: Boolean(pg.maintenance_mode),
+      maintenance_banner: pg.maintenance_banner,
+      maintenance_block_temple_logins: Boolean(pg.maintenance_block_temple_logins),
+      announcement_banner: pg.announcement_banner || { enabled: false },
+      new_registrations_open: ff.new_registrations_open !== false,
+      public_pricing_page: ff.public_pricing_page !== false,
+      disabled_modules_global: ff.disabled_modules_global || [],
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Public Temple Self-Registration (gated by feature_flags.new_registrations_open)
+router.post('/public/temple-registration', async (req, res, next) => {
+  try {
+    const ff = await getSetting('feature_flags', DEFAULT_FEATURE_FLAGS);
+    if (ff.new_registrations_open === false) {
+      return res.status(403).json({ error: 'Public temple registrations are currently closed.' });
+    }
+    const { name, deity = 'Main Deity', city, state, phone, email, trust_name, reg_number } = req.body;
+    if (!name || !city || !state) return res.status(400).json({ error: 'Temple name, city, and state are required.' });
+    const slug = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}-${Math.floor(100 + Math.random() * 899)}`;
+    const { rows } = await query(
+      `INSERT INTO temples (name, slug, deity, city, state, phone, email, trust_name, reg_number, status, verification_status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending', 'pending') RETURNING id, name, slug, status`,
+      [name, slug, deity, city, state, phone || null, email || null, trust_name || name, reg_number || null]
+    );
+    res.status(201).json(rows[0]);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Subscription Plans (publicly visible active plans)
+router.get('/plans', async (req, res, next) => {
+  try {
+    const ff = await getSetting('feature_flags', DEFAULT_FEATURE_FLAGS);
+    if (ff.public_pricing_page === false && (!req.user || req.user.role === 'devotee')) {
+      return res.status(403).json({ error: 'Public pricing page is currently disabled.' });
+    }
+    const { rows } = await query(
+      `SELECT * FROM subscription_plans WHERE is_public = TRUE AND status = 'active' ORDER BY sort_order ASC, price_monthly ASC`
+    );
     res.json(rows);
   } catch (err) {
     next(err);
   }
 });
 
-router.patch('/plans/:id', async (req, res, next) => {
+router.patch('/plans/:id', requireAuth, requireSuperAdmin, async (req, res, next) => {
   try {
     const { price_monthly, price_yearly, tagline, is_popular } = req.body;
+    const existingRes = await query('SELECT * FROM subscription_plans WHERE id = $1', [req.params.id]);
+    const oldPlan = existingRes.rows[0];
+    if (!oldPlan) return res.status(404).json({ error: 'Plan not found' });
+
     const { rows } = await query(
       `UPDATE subscription_plans
        SET price_monthly = COALESCE($1, price_monthly),
@@ -112,7 +222,15 @@ router.patch('/plans/:id', async (req, res, next) => {
        WHERE id = $5 RETURNING *`,
       [price_monthly, price_yearly, tagline, is_popular, req.params.id]
     );
-    if (!rows[0]) return res.status(404).json({ error: 'Plan not found' });
+
+    await writeAuditLog(req, {
+      action: 'plan.updated',
+      entityType: 'subscription_plan',
+      entityId: rows[0].id,
+      oldValue: { price_monthly: oldPlan.price_monthly, price_yearly: oldPlan.price_yearly, tagline: oldPlan.tagline },
+      newValue: { price_monthly: rows[0].price_monthly, price_yearly: rows[0].price_yearly, tagline: rows[0].tagline },
+    });
+
     res.json(rows[0]);
   } catch (err) {
     next(err);
