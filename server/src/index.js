@@ -26,8 +26,38 @@ app.use(express.json({ limit: '2mb' }));
 app.use(morgan('dev'));
 app.use(optionalAuth);
 
+let readyPromise = null;
+
+export function ensureReady() {
+  if (!readyPromise) {
+    readyPromise = initDatabase()
+      .then((res) => {
+        console.log('Database ready:', res);
+        runSubscriptionLifecycle().catch((e) =>
+          console.error('Initial lifecycle check error:', e.message)
+        );
+        return res;
+      })
+      .catch((err) => {
+        readyPromise = null;
+        throw err;
+      });
+  }
+  return readyPromise;
+}
+
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'TempleOS API', timestamp: new Date().toISOString() });
+});
+
+app.use('/api', async (req, _res, next) => {
+  if (req.path === '/health') return next();
+  try {
+    await ensureReady();
+    next();
+  } catch (err) {
+    next(err);
+  }
 });
 
 app.use('/api/auth', authRoutes);
@@ -46,18 +76,22 @@ app.use((err, _req, res, _next) => {
   res.status(err.status || 500).json({ error: err.message || 'Internal Server Error' });
 });
 
-initDatabase()
-  .then((res) => {
-    console.log('Database ready:', res);
-    runSubscriptionLifecycle().catch((e) => console.error('Initial lifecycle check error:', e.message));
-    setInterval(() => {
-      runSubscriptionLifecycle().catch((e) => console.error('Scheduled lifecycle check error:', e.message));
-    }, 6 * 60 * 60 * 1000);
-    app.listen(PORT, () => {
-      console.log(`🚀 TempleOS Express server listening on http://localhost:${PORT}`);
+if (!process.env.VERCEL) {
+  ensureReady()
+    .then(() => {
+      setInterval(() => {
+        runSubscriptionLifecycle().catch((e) =>
+          console.error('Scheduled lifecycle check error:', e.message)
+        );
+      }, 6 * 60 * 60 * 1000);
+      app.listen(PORT, () => {
+        console.log(`🚀 TempleOS Express server listening on http://localhost:${PORT}`);
+      });
+    })
+    .catch((err) => {
+      console.error('Failed to start server:', err);
+      process.exit(1);
     });
-  })
-  .catch((err) => {
-    console.error('Failed to start server:', err);
-    process.exit(1);
-  });
+}
+
+export default app;
