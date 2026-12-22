@@ -7,6 +7,22 @@ import { execSql, query } from './pool.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export async function initDatabase({ forceReseed = false } = {}) {
+  if (!forceReseed) {
+    try {
+      const check = await query(`
+        SELECT
+          (SELECT COUNT(*)::int FROM temples) AS temple_cnt,
+          (SELECT COUNT(*)::int FROM information_schema.columns
+           WHERE table_schema = 'public' AND table_name = 'platform_invoices' AND column_name = 'notes') AS has_latest_col
+      `);
+      if (check.rows[0]?.temple_cnt > 0 && check.rows[0]?.has_latest_col > 0) {
+        return { seeded: false, fastPath: true };
+      }
+    } catch {
+      // Tables or columns not created yet — proceed with full schema & migrations
+    }
+  }
+
   const schemaPath = path.join(__dirname, 'schema.sql');
   const schemaSql = fs.readFileSync(schemaPath, 'utf8');
   await execSql(schemaSql);

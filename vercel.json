@@ -5,11 +5,13 @@
   "buildCommand": "npm --prefix client run build",
   "outputDirectory": "client/dist",
   "functions": {
-    "api/**/*.mjs": {
+    "api/index.mjs": {
       "includeFiles": "server/src/db/schema.sql"
     }
   },
   "rewrites": [
+    { "source": "/api", "destination": "/api/index.mjs" },
+    { "source": "/api/(.*)", "destination": "/api/index.mjs?__path=$1" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }
