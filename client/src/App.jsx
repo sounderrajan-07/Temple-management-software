@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { I18nProvider } from './context/I18nContext';
 import { DensityProvider } from './context/DensityContext';
 import { ToastProvider } from './context/ToastContext';
@@ -9,6 +9,9 @@ import PortalLayout from './components/PortalLayout';
 
 // Temple Admin Pages
 import OverviewPage from './pages/temple-admin/OverviewPage';
+import CounterHomePage from './pages/temple-admin/CounterHomePage';
+import PriestHomePage from './pages/temple-admin/PriestHomePage';
+import AccountantHomePage from './pages/temple-admin/AccountantHomePage';
 import DevoteesPage from './pages/temple-admin/DevoteesPage';
 import ServicesPage from './pages/temple-admin/ServicesPage';
 import CounterBookingPage from './pages/temple-admin/CounterBookingPage';
@@ -43,22 +46,45 @@ import AuditLogsPage from './pages/super-admin/AuditLogsPage';
 import PublicWebsitePage from './pages/public/PublicWebsitePage';
 import DevoteeMobilePage from './pages/public/DevoteeMobilePage';
 
+function RoleHomeRedirect() {
+  const { user } = useAuth();
+  if (!user) return <Navigate to="/website" replace />;
+  if (user.role === 'devotee') return <Navigate to="/mobile" replace />;
+  if (user.role === 'counter_staff') return <Navigate to="/admin/counter-home" replace />;
+  if (user.role === 'priest') return <Navigate to="/admin/priest-home" replace />;
+  if (user.role === 'accountant') return <Navigate to="/admin/accountant-home" replace />;
+  if (['super_admin', 'platform_admin', 'support_executive', 'platform_finance', 'read_only_auditor'].includes(user.role)) {
+    return <Navigate to="/super/overview" replace />;
+  }
+  return <Navigate to="/admin/overview" replace />;
+}
+
 function AppRoutes() {
   const [darshan, setDarshan] = useState(null);
 
   useEffect(() => {
-    api.get('/communications/darshan').then(setDarshan).catch(() => {});
+    const fetchTruth = () => {
+      api.get('/live-truth').then((res) => {
+        if (res?.darshan) setDarshan(res.darshan);
+      }).catch(() => {});
+    };
+    fetchTruth();
+    const timer = setInterval(fetchTruth, 30000);
+    return () => clearInterval(timer);
   }, []);
 
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/admin/overview" replace />} />
+      <Route path="/" element={<RoleHomeRedirect />} />
       <Route path="/website" element={<PublicWebsitePage />} />
       <Route path="/website/:slug" element={<PublicWebsitePage />} />
       <Route path="/mobile" element={<DevoteeMobilePage />} />
 
       {/* Temple Admin Portal */}
       <Route path="/admin/overview" element={<PortalLayout darshan={darshan}><OverviewPage onDarshanUpdated={setDarshan} /></PortalLayout>} />
+      <Route path="/admin/counter-home" element={<PortalLayout darshan={darshan}><CounterHomePage /></PortalLayout>} />
+      <Route path="/admin/priest-home" element={<PortalLayout darshan={darshan}><PriestHomePage /></PortalLayout>} />
+      <Route path="/admin/accountant-home" element={<PortalLayout darshan={darshan}><AccountantHomePage /></PortalLayout>} />
       <Route path="/admin/devotees" element={<PortalLayout darshan={darshan}><DevoteesPage /></PortalLayout>} />
       <Route path="/admin/services" element={<PortalLayout darshan={darshan}><ServicesPage /></PortalLayout>} />
       <Route path="/admin/counter" element={<PortalLayout darshan={darshan}><CounterBookingPage /></PortalLayout>} />
@@ -96,7 +122,7 @@ function AppRoutes() {
       <Route path="/super/settings" element={<PortalLayout darshan={darshan}><PlatformSettingsPage /></PortalLayout>} />
       <Route path="/super/audit" element={<PortalLayout darshan={darshan}><AuditLogsPage /></PortalLayout>} />
 
-      <Route path="*" element={<Navigate to="/admin/overview" replace />} />
+      <Route path="*" element={<RoleHomeRedirect />} />
     </Routes>
   );
 }

@@ -1,8 +1,133 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { STATUS_STYLES, TOKENS } from '../../styles/tokens';
 import { useDensity } from '../../context/DensityContext';
 import { useI18n } from '../../context/I18nContext';
+
+export function AnimatedNumber({ value, formatter }) {
+  const num = Number(value) || 0;
+  const [display, setDisplay] = useState(num);
+
+  useEffect(() => {
+    const start = display;
+    const diff = num - start;
+    if (diff === 0) return;
+    const duration = 380;
+    const startTime = performance.now();
+    let raf = 0;
+    const tick = (now) => {
+      const t = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setDisplay(Math.round(start + diff * eased));
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [num]);
+
+  return <span>{formatter ? formatter(display) : display.toLocaleString('en-IN')}</span>;
+}
+
+export function SkeletonCard({ rows = 3 }) {
+  return (
+    <div className="rounded-md border border-outline-variant bg-surface-container-lowest p-4 flex flex-col gap-3">
+      <div className="h-4 w-1/3 rounded skeleton-shimmer" />
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="h-8 w-full rounded skeleton-shimmer" />
+      ))}
+    </div>
+  );
+}
+
+export function EmptyState({
+  title = 'No records yet',
+  titleTa = 'பதிவுகள் இல்லை',
+  description = 'Get started by adding your first entry.',
+  actionLabel,
+  onAction,
+  icon = 'temple_hindu',
+}) {
+  return (
+    <div className="p-8 text-center flex flex-col items-center gap-3 bg-surface-container-low/50 rounded-md border border-dashed border-outline">
+      <div className="w-14 h-14 rounded-full bg-primary-container text-primary flex items-center justify-center shadow-sm">
+        <span className="material-symbols-outlined text-[28px]">{icon}</span>
+      </div>
+      <div>
+        <div className="font-display text-title-lg text-on-surface">{title}</div>
+        {titleTa && <div className="text-label-sm text-primary-text font-medium">{titleTa}</div>}
+        <p className="text-body-md text-on-surface-variant mt-1 max-w-md mx-auto">{description}</p>
+      </div>
+      {actionLabel && onAction && (
+        <Button variant="primary" size="sm" icon="add" onClick={onAction}>
+          {actionLabel}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function PanchangamCard({ panchangam, compact = false }) {
+  const { lang } = useI18n();
+  if (!panchangam) return null;
+  const pick = (obj) => (lang === 'ta' && obj?.ta ? obj.ta : obj?.en || '');
+  return (
+    <div className="rounded-md border border-tertiary/40 bg-gradient-to-br from-surface-container-lowest to-tertiary-container/35 p-4 shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div className="flex items-center gap-2">
+          <span className="w-8 h-8 rounded-DEFAULT bg-tertiary-container text-on-tertiary-container flex items-center justify-center">
+            <span className="material-symbols-outlined text-[18px]">wb_twilight</span>
+          </span>
+          <div>
+            <div className="font-title text-title-md text-on-surface">
+              {lang === 'ta' ? 'இன்றைய பஞ்சாங்கம்' : "Today's Panchangam"}
+            </div>
+            <div className="text-label-sm text-on-surface-variant">
+              {panchangam.date} • {pick(panchangam.weekday)} • {panchangam.city}
+            </div>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {(panchangam.auspicious || []).slice(0, 2).map((a, i) => (
+            <span key={i} className="px-2 py-0.5 rounded-full bg-primary-container text-on-primary-container text-label-sm font-label">
+              {pick(a)}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className={`grid ${compact ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'} gap-2.5 text-body-md`}>
+        <div className="p-2.5 rounded-DEFAULT bg-surface-container-lowest border border-outline-variant">
+          <div className="text-label-sm text-on-surface-variant">{lang === 'ta' ? 'திதி' : 'Tithi'}</div>
+          <div className="font-semibold text-on-surface text-label-md mt-0.5">{pick(panchangam.tithi)}</div>
+        </div>
+        <div className="p-2.5 rounded-DEFAULT bg-surface-container-lowest border border-outline-variant">
+          <div className="text-label-sm text-on-surface-variant">{lang === 'ta' ? 'நட்சத்திரம்' : 'Nakshatra'}</div>
+          <div className="font-semibold text-on-surface text-label-md mt-0.5">{pick(panchangam.nakshatra)}</div>
+        </div>
+        <div className="p-2.5 rounded-DEFAULT bg-surface-container-lowest border border-outline-variant">
+          <div className="text-label-sm text-on-surface-variant">{lang === 'ta' ? 'ராகு காலம்' : 'Rahu Kalam'}</div>
+          <div className="font-mono text-label-md text-error font-semibold mt-0.5">{panchangam.rahu_kalam}</div>
+        </div>
+        <div className="p-2.5 rounded-DEFAULT bg-surface-container-lowest border border-outline-variant">
+          <div className="text-label-sm text-on-surface-variant">{lang === 'ta' ? 'சூரிய உதயம் / அஸ்தமனம்' : 'Sun Rise / Set'}</div>
+          <div className="font-mono text-label-sm text-on-surface mt-0.5">{panchangam.sunrise} / {panchangam.sunset}</div>
+        </div>
+        {!compact && (
+          <>
+            <div className="p-2.5 rounded-DEFAULT bg-surface-container-lowest border border-outline-variant">
+              <div className="text-label-sm text-on-surface-variant">{lang === 'ta' ? 'எமகண்டம்' : 'Yamagandam'}</div>
+              <div className="font-mono text-label-sm text-on-surface mt-0.5">{panchangam.yamagandam}</div>
+            </div>
+            <div className="p-2.5 rounded-DEFAULT bg-surface-container-lowest border border-outline-variant">
+              <div className="text-label-sm text-on-surface-variant">{lang === 'ta' ? 'குளிகை' : 'Kuligai'}</div>
+              <div className="font-mono text-label-sm text-on-surface mt-0.5">{panchangam.kuligai}</div>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
 
 const BUTTON_VARIANTS = {
   primary: 'bg-primary text-on-primary border-primary hover:bg-primary/90 shadow-sm',
@@ -71,6 +196,7 @@ export function KpiCard({
   onClick,
   accent = 'default',
   subtext,
+  info,
 }) {
   const accentStyles = {
     default: 'bg-surface-container-lowest border-outline-variant',
@@ -93,8 +219,17 @@ export function KpiCard({
       } ${to || onClick ? 'hover:shadow-card-hover hover:border-primary/40 cursor-pointer' : ''}`}
     >
       <div className="flex items-start justify-between gap-2">
-        <span className="text-label-md font-label text-on-surface-variant leading-snug break-words">
-          {label}
+        <span className="text-label-md font-label text-on-surface-variant leading-snug break-words flex items-center gap-1">
+          <span>{label}</span>
+          {info && (
+            <span
+              title={info}
+              aria-label={info}
+              className="material-symbols-outlined text-[15px] text-on-surface-variant/70 hover:text-primary cursor-help"
+            >
+              info
+            </span>
+          )}
         </span>
         {icon && (
           <span className="w-8 h-8 rounded-DEFAULT bg-surface-container-low text-primary flex items-center justify-center shrink-0">
@@ -186,16 +321,44 @@ export function DataTable({
 
   if (!rows.length) {
     return (
-      <div className="p-8 text-center text-body-md text-on-surface-variant flex flex-col items-center gap-2">
-        <span className="material-symbols-outlined text-[28px] opacity-60">inbox</span>
-        <span>{emptyMessage}</span>
+      <div className="p-4">
+        <EmptyState
+          title={emptyMessage}
+          titleTa="பதிவுகள் இல்லை"
+          description="Use the primary action button above or adjust your filters."
+        />
       </div>
     );
   }
 
   return (
     <div>
-      <div className="overflow-x-auto max-h-[460px]">
+      {/* Mobile Card View (<768px) — prevents horizontal clipping */}
+      <div className="md:hidden divide-y divide-outline-variant">
+        {pagedRows.map((row, idx) => (
+          <div key={row[keyField] ?? idx} className="p-3.5 bg-surface-container-lowest flex flex-col gap-2">
+            <div className="flex items-start justify-between gap-2">
+              <div className="font-medium text-on-surface">
+                {columns[0]?.render ? columns[0].render(row) : row[columns[0]?.key]}
+              </div>
+              {renderRowActions && <div className="shrink-0">{renderRowActions(row)}</div>}
+            </div>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-label-sm">
+              {columns.slice(1).map((col) => (
+                <div key={col.key} className="min-w-0">
+                  <span className="text-on-surface-variant block">{col.label}</span>
+                  <span className="text-on-surface font-medium break-words">
+                    {col.render ? col.render(row) : row[col.key]}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop / Tablet Table View (>=768px) with sticky first + sticky actions column */}
+      <div className="hidden md:block overflow-x-auto max-h-[460px]">
         <table className="w-full text-left border-collapse">
           <thead className="sticky top-0 z-10 bg-surface-container text-label-md font-label text-on-surface-variant border-b border-outline-variant">
             <tr>
@@ -209,7 +372,11 @@ export function DataTable({
                   {col.label}
                 </th>
               ))}
-              {renderRowActions && <th className={`${cellPad} text-right font-semibold`}>Actions</th>}
+              {renderRowActions && (
+                <th className={`${cellPad} text-right font-semibold sticky right-0 z-20 bg-surface-container border-l border-outline-variant/60`}>
+                  Actions
+                </th>
+              )}
             </tr>
           </thead>
           <tbody className="divide-y divide-outline-variant">
@@ -229,7 +396,9 @@ export function DataTable({
                   </td>
                 ))}
                 {renderRowActions && (
-                  <td className={`${cellPad} text-right whitespace-nowrap`}>{renderRowActions(row)}</td>
+                  <td className={`${cellPad} text-right whitespace-nowrap sticky right-0 z-[6] bg-surface-container-lowest border-l border-outline-variant/60`}>
+                    {renderRowActions(row)}
+                  </td>
                 )}
               </tr>
             ))}

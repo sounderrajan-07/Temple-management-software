@@ -15,11 +15,11 @@ const TEMPLE_ADMIN_NAV = [
   { to: '/admin/priests-staff', icon: 'badge', label: 'Priests & Staff', group: 'manage', moduleKey: 'priest_staff' },
   { to: '/admin/annadhanam', icon: 'restaurant', label: 'Annadhanam', group: 'manage', moduleKey: 'annadhanam' },
   { to: '/admin/inventory', icon: 'inventory_2', label: 'Inventory & Assets', group: 'manage', moduleKey: 'inventory' },
-  { to: '/admin/donations', icon: 'volunteer_activism', label: 'Donations', labelKey: 'nav.donations', group: 'finance', moduleKey: 'donations' },
-  { to: '/admin/finance', icon: 'account_balance_wallet', label: 'Finance & Ledger', labelKey: 'nav.finance_ledger', group: 'finance', moduleKey: 'finance' },
-  { to: '/admin/communications', icon: 'forum', label: 'Communication Hub', labelKey: 'nav.communications', group: 'communicate', moduleKey: 'communications' },
+  { to: '/admin/donations', icon: 'volunteer_activism', label: 'Donations', labelKey: 'nav.donations', group: 'finance', moduleKey: 'donations', permModule: 'Donations' },
+  { to: '/admin/finance', icon: 'account_balance_wallet', label: 'Finance & Ledger', labelKey: 'nav.finance_ledger', group: 'finance', moduleKey: 'finance', permModule: 'Finance Ledger' },
+  { to: '/admin/communications', icon: 'forum', label: 'Communication Hub', labelKey: 'nav.communications', group: 'communicate', moduleKey: 'communications', permModule: 'Communications' },
   { to: '/admin/website-manage', icon: 'language', label: 'Website & Mobile', group: 'communicate', moduleKey: 'website' },
-  { to: '/admin/reports', icon: 'monitoring', label: 'Reports Centre', group: 'finance', moduleKey: null },
+  { to: '/admin/reports', icon: 'monitoring', label: 'Reports Centre', group: 'finance', moduleKey: null, permModule: 'Finance Ledger' },
   { to: '/admin/support', icon: 'support_agent', label: 'Platform Support', labelKey: 'nav.support', group: 'communicate', moduleKey: null },
   { to: '/admin/roles', icon: 'admin_panel_settings', label: 'Roles & RBAC', labelKey: 'nav.roles_permissions', group: 'settings', moduleKey: 'priest_staff', permModule: 'Settings & RBAC' },
   { to: '/admin/settings', icon: 'settings', label: 'Settings', labelKey: 'nav.settings', group: 'settings', moduleKey: null, permModule: 'Settings & RBAC' },
@@ -80,8 +80,8 @@ export default function PortalLayout({ children, darshan }) {
   const [notifTab, setNotifTab] = useState('alerts');
   const [notifData, setNotifData] = useState({ notifications: [], unreadCount: 0, prefs: null });
   const [showAuthModal, setShowAuthModal] = useState(false);
-  const [email, setEmail] = useState('admin@kapaleeshwarar.org');
-  const [password, setPassword] = useState('Temple@123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [totpCode, setTotpCode] = useState('');
   const [needs2Fa, setNeeds2Fa] = useState(false);
   const [authError, setAuthError] = useState('');
@@ -91,6 +91,10 @@ export default function PortalLayout({ children, darshan }) {
   const [dismissedAnn, setDismissedAnn] = useState(() => localStorage.getItem('templeos_ann_dismissed') || '');
 
   const isSuper = location.pathname.startsWith('/super');
+  const demoEnabled = platformCfg?.demo_mode_enabled !== false;
+  const canAccessPortal = Boolean(
+    user && (isSuper ? PLATFORM_ROLES.includes(user.role) : user.role !== 'devotee')
+  );
 
   useEffect(() => {
     api.get('/public/platform-config').then(setPlatformCfg).catch(() => {});
@@ -245,7 +249,14 @@ export default function PortalLayout({ children, darshan }) {
   const totalAlerts = notifData.unreadCount || 0;
 
   const enabledMods = templeCfg?.enabled_modules;
-  const filteredAdminNav = TEMPLE_ADMIN_NAV.filter((item) => {
+  const filteredAdminNav = TEMPLE_ADMIN_NAV.map((item) => {
+    if (item.to === '/admin/overview') {
+      if (user?.role === 'counter_staff') return { ...item, to: '/admin/counter-home', label: 'Counter Home' };
+      if (user?.role === 'priest') return { ...item, to: '/admin/priest-home', label: 'Sanctum Home' };
+      if (user?.role === 'accountant') return { ...item, to: '/admin/accountant-home', label: 'Treasury Home' };
+    }
+    return item;
+  }).filter((item) => {
     if (item.permModule && rolePerms && rolePerms[item.permModule] && !rolePerms[item.permModule].can_view) {
       return false;
     }
@@ -259,6 +270,15 @@ export default function PortalLayout({ children, darshan }) {
   });
   const navItems = isSuper ? SUPER_ADMIN_NAV : filteredAdminNav;
 
+  function routeForRole(role) {
+    if (role === 'devotee') return '/mobile';
+    if (role === 'counter_staff') return '/admin/counter-home';
+    if (role === 'priest') return '/admin/priest-home';
+    if (role === 'accountant') return '/admin/accountant-home';
+    if (PLATFORM_ROLES.includes(role)) return '/super/overview';
+    return '/admin/overview';
+  }
+
   async function handleLogin(e) {
     e.preventDefault();
     setAuthError('');
@@ -271,6 +291,7 @@ export default function PortalLayout({ children, darshan }) {
       setNeeds2Fa(false);
       setTotpCode('');
       setShowAuthModal(false);
+      navigate(routeForRole(res.role));
     } catch (err) {
       setAuthError(err.message);
     }
@@ -283,6 +304,148 @@ export default function PortalLayout({ children, darshan }) {
     } catch {
       if (targetPath) navigate(targetPath);
     }
+  }
+
+  if (!canAccessPortal) {
+    return (
+      <div className="min-h-screen bg-surface flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-surface-container-lowest border border-outline-variant rounded-md p-7 shadow-md flex flex-col gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-DEFAULT bg-primary flex items-center justify-center text-on-primary shadow-sm">
+              <span className="material-symbols-outlined text-[24px]">temple_hindu</span>
+            </div>
+            <div>
+              <h1 className="font-display text-headline-md text-on-surface leading-tight">
+                {isSuper ? 'Super Admin Sign In' : 'TempleOS Staff Sign In'}
+              </h1>
+              <p className="text-label-sm text-on-surface-variant">
+                {user
+                  ? `Signed in as ${user.full_name} (${user.role.replace('_', ' ')}). Authorized role required.`
+                  : 'Authorized account required to continue.'}
+              </p>
+            </div>
+          </div>
+
+          {authError && (
+            <div className="p-2.5 rounded bg-error-container text-on-error-container text-body-md">
+              {authError}
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} className="flex flex-col gap-3">
+            <div>
+              <label className="block text-label-md text-on-surface-variant mb-1">Email</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Enter your email"
+                className="w-full px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-label-md text-on-surface-variant mb-1">Password</label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                className="w-full px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                required
+              />
+            </div>
+            {needs2Fa && (
+              <div>
+                <label className="block text-label-md text-on-surface-variant mb-1">2FA Authenticator Code</label>
+                <input
+                  type="text"
+                  placeholder="6-digit TOTP"
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value)}
+                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline font-mono bg-surface-container-lowest"
+                  required
+                />
+              </div>
+            )}
+            <button
+              type="submit"
+              className="mt-1 py-2.5 rounded-DEFAULT bg-primary text-on-primary font-label text-label-lg"
+            >
+              Sign In
+            </button>
+          </form>
+
+          {user && (
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-outline-variant text-label-md">
+              <button
+                type="button"
+                onClick={() => navigate(user.role === 'devotee' ? '/mobile' : '/admin/overview')}
+                className="text-primary-text hover:underline"
+              >
+                Go to My Portal
+              </button>
+              <button type="button" onClick={logout} className="text-error hover:underline">
+                Sign Out
+              </button>
+            </div>
+          )}
+
+          {demoEnabled && (
+            <div className="pt-3 border-t border-outline-variant">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-label-sm text-on-surface-variant">Quick Demo Login (Testing Mode)</span>
+                <span className="px-2 py-0.5 rounded bg-status-pending-bg text-status-pending text-label-sm">Demo ON</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => quickSwitch('admin@kapaleeshwarar.org', '/admin/overview')}
+                  className="px-2.5 py-1 rounded bg-primary-container text-on-primary-container text-label-sm"
+                >
+                  Temple Admin
+                </button>
+                <button
+                  type="button"
+                  onClick={() => quickSwitch('counter@kapaleeshwarar.org', '/admin/counter-home')}
+                  className="px-2.5 py-1 rounded bg-primary-container text-on-primary-container text-label-sm"
+                >
+                  Counter
+                </button>
+                <button
+                  type="button"
+                  onClick={() => quickSwitch('priest@kapaleeshwarar.org', '/admin/priest-home')}
+                  className="px-2.5 py-1 rounded bg-primary-container text-on-primary-container text-label-sm"
+                >
+                  Priest
+                </button>
+                <button
+                  type="button"
+                  onClick={() => quickSwitch('finance@kapaleeshwarar.org', '/admin/accountant-home')}
+                  className="px-2.5 py-1 rounded bg-primary-container text-on-primary-container text-label-sm"
+                >
+                  Accountant
+                </button>
+                <button
+                  type="button"
+                  onClick={() => quickSwitch('superadmin@templeos.in', '/super/overview')}
+                  className="px-2.5 py-1 rounded bg-secondary-container text-on-secondary-container text-label-sm"
+                >
+                  Super Admin
+                </button>
+                <button
+                  type="button"
+                  onClick={() => quickSwitch('devotee@templeos.in', '/mobile')}
+                  className="px-2.5 py-1 rounded bg-tertiary-container text-on-tertiary-container text-label-sm"
+                >
+                  Devotee
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -886,32 +1049,34 @@ export default function PortalLayout({ children, darshan }) {
                 Sign In
               </button>
             </form>
-            <div className="mt-4 pt-4 border-t border-outline-variant">
-              <div className="text-label-sm text-on-surface-variant mb-2">Quick Demo Login (Password: Temple@123)</div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => { quickSwitch('admin@kapaleeshwarar.org', '/admin/overview'); setShowAuthModal(false); }}
-                  className="px-2.5 py-1 rounded bg-primary-container text-on-primary-container text-label-sm"
-                >
-                  Temple Admin
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { quickSwitch('superadmin@templeos.in', '/super/overview'); setShowAuthModal(false); }}
-                  className="px-2.5 py-1 rounded bg-secondary-container text-on-secondary-container text-label-sm"
-                >
-                  Super Admin
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { quickSwitch('devotee@templeos.in', '/mobile'); setShowAuthModal(false); }}
-                  className="px-2.5 py-1 rounded bg-tertiary-container text-on-tertiary-container text-label-sm"
-                >
-                  Devotee
-                </button>
+            {demoEnabled && (
+              <div className="mt-4 pt-4 border-t border-outline-variant">
+                <div className="text-label-sm text-on-surface-variant mb-2">Quick Demo Login (Testing Mode)</div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { quickSwitch('admin@kapaleeshwarar.org', '/admin/overview'); setShowAuthModal(false); }}
+                    className="px-2.5 py-1 rounded bg-primary-container text-on-primary-container text-label-sm"
+                  >
+                    Temple Admin
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { quickSwitch('superadmin@templeos.in', '/super/overview'); setShowAuthModal(false); }}
+                    className="px-2.5 py-1 rounded bg-secondary-container text-on-secondary-container text-label-sm"
+                  >
+                    Super Admin
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { quickSwitch('devotee@templeos.in', '/mobile'); setShowAuthModal(false); }}
+                    className="px-2.5 py-1 rounded bg-tertiary-container text-on-tertiary-container text-label-sm"
+                  >
+                    Devotee
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       )}

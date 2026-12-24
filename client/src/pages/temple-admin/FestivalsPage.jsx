@@ -2,11 +2,20 @@ import React, { useEffect, useState } from 'react';
 import { api, formatINR } from '../../api';
 import { useToast } from '../../context/ToastContext';
 import { Button, Drawer, FormField, IstDateInput, StatusBadge } from '../../components/ui';
+import SacredArtefactEngine from '../../components/SacredArtefactEngine';
+
+const THEME_PRESETS = {
+  default: { label: 'Sacred Ivory (Default)', primary: '#7A1F2B', accent: '#E8751A', surface: '#FFF9F0', banner_en: '', banner_ta: '' },
+  margazhi: { label: 'Margazhi Kolam Dawn', primary: '#6B1839', accent: '#D97706', surface: '#FFFBF2', banner_en: 'Margazhi Thiruppavai & Suprabhatham Special Darshan', banner_ta: 'மார்கழி திருப்பாவை & சுப்ரபாத சிறப்பு தரிசனம்' },
+  deepam: { label: 'Karthigai Deepam Glow', primary: '#7A1F2B', accent: '#EA580C', surface: '#FFF7ED', banner_en: 'Karthigai Deepam — 1,008 Sacred Ghee Lamps Festival', banner_ta: 'கார்த்திகை தீபம் — 1,008 நெய் தீபப் பெருவிழா' },
+  brahmotsavam: { label: 'Brahmotsavam Utsav', primary: '#881337', accent: '#CA8A04', surface: '#FEFCE8', banner_en: 'Annual Brahmotsavam & Therottam Procession', banner_ta: 'வருடாந்திர பிரம்மோற்சவம் & தேரோட்டம்' },
+};
 
 export default function FestivalsPage() {
   const toast = useToast();
   const [festivals, setFestivals] = useState([]);
   const [selected, setSelected] = useState(null);
+  const [themeCfg, setThemeCfg] = useState({ preset: 'default', ...THEME_PRESETS.default, scheduled_for: '', published: true });
   const [form, setForm] = useState({
     title: '',
     festival_date: '',
@@ -18,6 +27,17 @@ export default function FestivalsPage() {
 
   function load() {
     api.get('/ops/festivals').then(setFestivals).catch(() => {});
+    api.get('/public/festival-theme').then((t) => { if (t) setThemeCfg((prev) => ({ ...prev, ...t })); }).catch(() => {});
+  }
+
+  async function saveFestivalTheme(e) {
+    e.preventDefault();
+    try {
+      await api.put('/admin/festival-theme', themeCfg);
+      toast.push('Festival Theme published across Website & Mobile', { tone: 'success' });
+    } catch (err) {
+      toast.push(err.message || 'Theme update failed', { tone: 'error' });
+    }
   }
 
   useEffect(() => {
@@ -135,6 +155,52 @@ export default function FestivalsPage() {
           </form>
         </section>
       </div>
+
+      {/* Festival Theme Engine */}
+      <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-title text-title-lg">Festival Theme Engine (Website, Mobile &amp; Admin Accents)</h2>
+            <p className="text-label-sm text-on-surface-variant">High-contrast maroon + saffron + cream presets with preview &amp; scheduled publish</p>
+          </div>
+          <span className="px-2.5 py-1 rounded-full text-label-sm font-semibold text-white" style={{ backgroundColor: themeCfg.primary }}>
+            Active: {THEME_PRESETS[themeCfg.preset]?.label || 'Custom'}
+          </span>
+        </div>
+        <form onSubmit={saveFestivalTheme} className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+          <div className="md:col-span-3">
+            <label className="block text-label-sm text-on-surface-variant mb-1">Preset</label>
+            <select
+              value={themeCfg.preset}
+              onChange={(e) => {
+                const p = e.target.value;
+                const base = THEME_PRESETS[p] || THEME_PRESETS.default;
+                setThemeCfg({ ...themeCfg, preset: p, ...base });
+              }}
+              className="w-full px-3 py-2 rounded border border-outline bg-surface-container-lowest"
+            >
+              {Object.entries(THEME_PRESETS).map(([k, v]) => (
+                <option key={k} value={k}>{v.label}</option>
+              ))}
+              <option value="custom">Custom Theme</option>
+            </select>
+          </div>
+          <div className="md:col-span-3">
+            <label className="block text-label-sm text-on-surface-variant mb-1">Banner (English)</label>
+            <input type="text" value={themeCfg.banner_en || ''} onChange={(e) => setThemeCfg({ ...themeCfg, banner_en: e.target.value })} className="w-full px-3 py-2 rounded border border-outline" />
+          </div>
+          <div className="md:col-span-3">
+            <label className="block text-label-sm text-on-surface-variant mb-1">Banner (Tamil / தமிழ்)</label>
+            <input type="text" value={themeCfg.banner_ta || ''} onChange={(e) => setThemeCfg({ ...themeCfg, banner_ta: e.target.value })} className="w-full px-3 py-2 rounded border border-outline" />
+          </div>
+          <div className="md:col-span-3 flex gap-2">
+            <Button type="submit" variant="primary" size="md" icon="palette">Publish Theme</Button>
+          </div>
+        </form>
+      </section>
+
+      {/* 5-in-1 Sacred Artefact Engine */}
+      <SacredArtefactEngine festival={selected || festivals[0]} />
 
       <Drawer open={Boolean(selected)} onClose={() => setSelected(null)} title={selected ? `${selected.title} — Event Report & Registrations` : ''}>
         {selected && (

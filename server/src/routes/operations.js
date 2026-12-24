@@ -5,8 +5,187 @@ import { checkQuota, getGlobalDisabledModules, getTempleUsageAndLimits } from '.
 import { computeSlaDue } from './superAdminTickets.js';
 import { writeAuditLog } from '../utils/audit.js';
 import { buildMergedTempleSettings } from './adminSettings.js';
+import { getPublicLiveTruth, getTempleLiveTruth } from '../utils/liveTruth.js';
+import { computePanchangam } from '../utils/panchangam.js';
 
 const router = express.Router();
+
+// Panchangam Engine (Public-safe by temple location/timezone)
+router.get('/panchangam', async (req, res, next) => {
+  try {
+    const templeId = Number(req.query.templeId || 1);
+    const { rows } = await query(`SELECT city, branding FROM temples WHERE id = $1`, [templeId]);
+    const t = rows[0];
+    const data = computePanchangam({
+      dateStr: req.query.date || undefined,
+      city: req.query.city || t?.city || 'Chennai',
+      timezone: t?.branding?.timezone || 'Asia/Kolkata',
+    });
+    res.json(data);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Media Library (Public-safe read for Website/Mobile, Admin CRUD)
+router.get('/media', async (req, res, next) => {
+  try {
+    const templeId = Number(req.query.templeId || 1);
+    const { category } = req.query;
+    let sql = `SELECT * FROM temple_media WHERE temple_id = $1`;
+    const params = [templeId];
+    if (category && category !== 'all') {
+      params.push(category);
+      sql += ` AND category = $2`;
+    }
+    sql += ` ORDER BY is_hero DESC, id DESC`;
+    const { rows } = await query(sql, params);
+    res.json(rows);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/admin/media', requireAuth, enforceTenantScope, requireAdminPermission('Website & Mobile', 'edit'), async (req, res, next) => {
+  try {
+    const { category = 'temple', url, title_en, title_ta = '', alt_en = '', alt_ta = '', crop_focus = 'center', is_hero = false, is_gallery = true } = req.body || {};
+    if (!url || !title_en) return res.status(400).json({ error: 'url and title_en are required' });
+    if (is_hero) {
+      await query(`UPDATE temple_media SET is_hero = FALSE WHERE temple_id = $1`, [req.templeId]);
+    }
+    const { rows } = await query(
+      `INSERT INTO temple_media (temple_id, category, url, title_en, title_ta, alt_en, alt_ta, crop_focus, is_hero, is_gallery)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+      [req.templeId, category, url, title_en, title_ta, alt_en || title_en, alt_ta || title_ta, crop_focus, Boolean(is_hero), Boolean(is_gallery)]
+    );
+    res.status(201).json(rows[0]);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/admin/media/:id', requireAuth, enforceTenantScope, requireAdminPermission('Website & Mobile', 'edit'), async (req, res, next) => {
+  try {
+    const { category, url, title_en, title_ta, alt_en, alt_ta, crop_focus, is_hero, is_gallery } = req.body || {};
+    if (is_hero) {
+      await query(`UPDATE temple_media SET is_hero = FALSE WHERE temple_id = $1`, [req.templeId]);
+    }
+    const { rows } = await query(
+      `UPDATE temple_media
+       SET category = COALESCE($1, category),
+           url = COALESCE($2, url),
+           title_en = COALESCE($3, title_en),
+           title_ta = COALESCE($4, title_ta),
+           alt_en = COALESCE($5, alt_en),
+           alt_ta = COALESCE($6, alt_ta),
+           crop_focus = COALESCE($7, crop_focus),
+           is_hero = COALESCE($8, is_hero),
+           is_gallery = COALESCE($9, is_gallery)
+       WHERE id = $10 AND temple_id = $11 RETURNING *`,
+      [category, url, title_en, title_ta, alt_en, alt_ta, crop_focus, is_hero, is_gallery, req.params.id, req.templeId]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Media item not found' });
+    res.json(rows[0]);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/admin/media/:id', requireAuth, enforceTenantScope, requireAdminPermission('Website & Mobile', 'edit'), async (req, res, next) => {
+  try {
+    await query(`DELETE FROM temple_media WHERE id = $1 AND temple_id = $2`, [req.params.id, req.templeId]);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Festival Theme Engine (Public read + Admin scheduled publish)
+router.get('/public/festival-theme', async (req, res, next) => {
+  try {
+    const templeId = Number(req.query.templeId || 1);
+    const { rows } = await query(`SELECT temple_settings FROM temples WHERE id = $1`, [templeId]);
+    const ft = rows[0]?.temple_settings?.festival_theme || {
+      preset: 'default',
+      primary: '#7A1F2B',
+      accent: '#E8751A',
+      surface: '#FFF9F0',
+      banner_en: '',
+      banner_ta: '',
+      scheduled_for: null,
+      published: false,
+    };
+    res.json(ft);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/admin/festival-theme', requireAuth, enforceTenantScope, requireAdminPermission('Website & Mobile', 'edit'), async (req, res, next) => {
+  try {
+    const { preset = 'default', primary = '#7A1F2B', accent = '#E8751A', surface = '#FFF9F0', banner_en = '', banner_ta = '', scheduled_for = null, published = true } = req.body || {};
+    const tRes = await query(`SELECT temple_settings FROM temples WHERE id = $1`, [req.templeId]);
+    const nextTheme = { preset, primary, accent, surface, banner_en, banner_ta, scheduled_for, published: Boolean(published), updated_at: new Date().toISOString() };
+    const nextSettings = { ...(tRes.rows[0]?.temple_settings || {}), festival_theme: nextTheme };
+    await query(`UPDATE temples SET temple_settings = $1::jsonb WHERE id = $2`, [JSON.stringify(nextSettings), req.templeId]);
+    await writeAuditLog(req, {
+      action: 'festival_theme.updated',
+      entityType: 'temple_settings',
+      entityId: String(req.templeId),
+      templeId: req.templeId,
+      newValue: nextTheme,
+    });
+    res.json(nextTheme);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Public-safe Temple Details (priest names/languages, timings, stream_url — NO personal phones/emails)
+router.get('/public/temple-details', async (req, res, next) => {
+  try {
+    const templeId = Number(req.query.templeId || 1);
+    const [priestsRes, templeRes] = await Promise.all([
+      query(
+        `SELECT id, full_name, role, preferred_language
+         FROM users
+         WHERE temple_id = $1 AND role = 'priest' AND is_active = TRUE
+         ORDER BY id ASC`,
+        [templeId]
+      ),
+      query(`SELECT id, name, address, city, state, pincode, timings, temple_settings FROM temples WHERE id = $1`, [templeId]),
+    ]);
+    const t = templeRes.rows[0];
+    const wm = t?.temple_settings?.website_mobile || {};
+    res.json({
+      priests: priestsRes.rows,
+      live_stream_url: wm.live_stream_url || '',
+      hero_video_url: wm.hero_video_url || '',
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// One Live Truth (Public-safe for Website & Mobile)
+router.get('/live-truth', async (req, res, next) => {
+  try {
+    const truth = await getPublicLiveTruth(req.query.templeId || 1);
+    res.json(truth);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// One Live Truth (Authenticated Temple Staff)
+router.get('/admin/live-truth', requireAuth, enforceTenantScope, async (req, res, next) => {
+  try {
+    const truth = await getTempleLiveTruth(req.templeId);
+    res.json(truth);
+  } catch (err) {
+    next(err);
+  }
+});
 
 // Tenant Configuration for Temple Admin Sidebar, Branding & Localization
 router.get('/admin/config', requireAuth, enforceTenantScope, async (req, res, next) => {
@@ -49,20 +228,63 @@ router.get('/admin/config', requireAuth, enforceTenantScope, async (req, res, ne
   }
 });
 
+// Admin Command Extras (Hourly Bookings, Devotee Growth, Annadhanam Today, Virtual Queue, Morning Briefing)
+router.get('/admin/command-extras', requireAuth, enforceTenantScope, requireAdminPermission('Overview', 'view'), async (req, res, next) => {
+  try {
+    const templeId = req.templeId;
+    const [hourlyRes, growthRes, annRes, vqRes] = await Promise.all([
+      query(
+        `SELECT COALESCE(NULLIF(TRIM(time_slot), ''), '08:00 AM') AS slot,
+                COUNT(*)::int AS bookings,
+                COALESCE(SUM(quantity), 0)::int AS devotees
+         FROM bookings
+         WHERE temple_id = $1 AND booking_date = CURRENT_DATE AND status != 'cancelled'
+         GROUP BY COALESCE(NULLIF(TRIM(time_slot), ''), '08:00 AM')
+         ORDER BY slot ASC`,
+        [templeId]
+      ),
+      query(
+        `SELECT TO_CHAR(created_at::date, 'YYYY-MM-DD') AS day, COUNT(*)::int AS count
+         FROM devotees
+         WHERE temple_id = $1 AND created_at >= CURRENT_DATE - INTERVAL '14 days'
+         GROUP BY created_at::date
+         ORDER BY day ASC`,
+        [templeId]
+      ),
+      query(
+        `SELECT COALESCE(SUM(meals_served), 0)::int AS served,
+                COALESCE(SUM(meals_planned), 0)::int AS planned
+         FROM annadhanam_batches
+         WHERE temple_id = $1 AND batch_date = CURRENT_DATE`,
+        [templeId]
+      ).catch(() => ({ rows: [{ served: 0, planned: 0 }] })),
+      query(
+        `SELECT COUNT(*)::int AS waiting
+         FROM virtual_queue_tokens
+         WHERE temple_id = $1 AND status = 'waiting'`,
+        [templeId]
+      ).catch(() => ({ rows: [{ waiting: 0 }] })),
+    ]);
+
+    res.json({
+      bookingsByHour: hourlyRes.rows,
+      devoteeGrowth: growthRes.rows,
+      annadhanamToday: annRes.rows[0] || { served: 0, planned: 0 },
+      virtualQueueWaiting: vqRes.rows[0]?.waiting || 0,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Temple Admin Overview Dashboard (Morning Command Centre)
 router.get('/admin/overview', requireAuth, enforceTenantScope, requireAdminPermission('Overview', 'view'), async (req, res, next) => {
   try {
     const templeId = req.templeId;
     const [
-      todayBookings,
-      yesterdayBookings,
+      liveTruth,
       totalDevotees,
       recentDevotees,
-      todayIncomeRes,
-      donationsTodayRes,
-      incomeRes,
-      yesterdayIncomeRes,
-      expenseRes,
       openMsgs,
       overdueMsgsRes,
       pendingBookingsRes,
@@ -74,18 +296,11 @@ router.get('/admin/overview', requireAuth, enforceTenantScope, requireAdminPermi
       upcomingFestivals,
       recentLedger,
       staffRes,
-      darshanRes,
       lowInvRes,
     ] = await Promise.all([
-      query(`SELECT COUNT(*)::int AS count FROM bookings WHERE temple_id = $1 AND booking_date = CURRENT_DATE`, [templeId]),
-      query(`SELECT COUNT(*)::int AS count FROM bookings WHERE temple_id = $1 AND booking_date = CURRENT_DATE - INTERVAL '1 day'`, [templeId]),
+      getTempleLiveTruth(templeId),
       query(`SELECT COUNT(*)::int AS count FROM devotees WHERE temple_id = $1`, [templeId]),
       query(`SELECT COUNT(*)::int AS count FROM devotees WHERE temple_id = $1 AND created_at >= CURRENT_DATE - INTERVAL '7 days'`, [templeId]),
-      query(`SELECT COALESCE(SUM(amount),0)::numeric AS total FROM ledger_entries WHERE temple_id = $1 AND entry_type = 'income' AND entry_date = CURRENT_DATE`, [templeId]),
-      query(`SELECT COALESCE(SUM(amount),0)::numeric AS total FROM donations WHERE temple_id = $1 AND created_at::date = CURRENT_DATE`, [templeId]),
-      query(`SELECT COALESCE(SUM(amount),0)::numeric AS total FROM ledger_entries WHERE temple_id = $1 AND entry_type = 'income'`, [templeId]),
-      query(`SELECT COALESCE(SUM(amount),0)::numeric AS total FROM ledger_entries WHERE temple_id = $1 AND entry_type = 'income' AND entry_date = CURRENT_DATE - INTERVAL '1 day'`, [templeId]),
-      query(`SELECT COALESCE(SUM(amount),0)::numeric AS total FROM ledger_entries WHERE temple_id = $1 AND entry_type = 'expense'`, [templeId]),
       query(`SELECT COUNT(*)::int AS count FROM seva_messages WHERE temple_id = $1 AND status = 'open'`, [templeId]),
       query(`SELECT COUNT(*)::int AS count FROM seva_messages WHERE temple_id = $1 AND status = 'open' AND created_at < NOW() - INTERVAL '4 hours'`, [templeId]),
       query(`SELECT COUNT(*)::int AS count FROM bookings WHERE temple_id = $1 AND status = 'pending'`, [templeId]),
@@ -114,27 +329,25 @@ router.get('/admin/overview', requireAuth, enforceTenantScope, requireAdminPermi
       ),
       query(`SELECT * FROM ledger_entries WHERE temple_id = $1 ORDER BY entry_date DESC, id DESC LIMIT 6`, [templeId]),
       query(`SELECT id, full_name, role, phone, preferred_language FROM users WHERE temple_id = $1 AND role != 'devotee'`, [templeId]),
-      query(`SELECT * FROM live_darshan_updates WHERE temple_id = $1 LIMIT 1`, [templeId]),
       query(`SELECT COUNT(*)::int AS count FROM inventory_items WHERE temple_id = $1 AND item_type = 'consumable' AND quantity <= min_threshold`, [templeId]),
     ]);
 
-    const totalIncome = Number(incomeRes.rows[0].total);
-    const totalExpense = Number(expenseRes.rows[0].total);
-    const todayBookingsCount = todayBookings.rows[0].count;
-    const yesterdayBookingsCount = yesterdayBookings.rows[0].count;
-
     res.json({
+      computed_at: liveTruth.computed_at,
+      demo_mode_enabled: liveTruth.demo_mode_enabled,
+      definitions: liveTruth.definitions,
       kpis: {
-        todayBookings: todayBookingsCount,
-        bookingsDelta: todayBookingsCount - yesterdayBookingsCount,
-        todayIncome: Number(todayIncomeRes.rows[0].total),
-        donationsToday: Number(donationsTodayRes.rows[0].total),
+        todayBookings: liveTruth.counts.todayBookings,
+        todaySevaDevotees: liveTruth.counts.todaySevaDevotees,
+        bookingsDelta: liveTruth.counts.bookingsDelta,
+        todayIncome: liveTruth.money.todayIncome,
+        donationsToday: liveTruth.money.donationsToday,
         totalDevotees: totalDevotees.rows[0].count,
         recentDevotees7d: recentDevotees.rows[0].count,
-        totalIncome,
-        yesterdayIncome: Number(yesterdayIncomeRes.rows[0].total),
-        totalExpense,
-        netBalance: totalIncome - totalExpense,
+        totalIncome: liveTruth.money.totalIncome,
+        yesterdayIncome: liveTruth.money.yesterdayIncome,
+        totalExpense: liveTruth.money.totalExpense,
+        netBalance: liveTruth.money.netBalance,
         openMessages: openMsgs.rows[0].count,
         pendingBookings: pendingBookingsRes.rows[0].count,
       },
@@ -151,7 +364,7 @@ router.get('/admin/overview', requireAuth, enforceTenantScope, requireAdminPermi
       upcomingFestivals: upcomingFestivals.rows,
       recentLedger: recentLedger.rows,
       staff: staffRes.rows,
-      darshan: darshanRes.rows[0] || null,
+      darshan: liveTruth.darshan,
     });
   } catch (err) {
     next(err);
@@ -981,7 +1194,7 @@ router.get('/donations', requireAuth, enforceTenantScope, requireAdminPermission
 
 router.post('/donations', async (req, res, next) => {
   try {
-    const { temple_id = 1, devotee_id = null, festival_id = null, donor_name, donor_phone, donor_email, cause = 'Daily Annadhanam', amount, payment_method = 'UPI', is_80g = true, is_anonymous = false, sponsor_date = null, message } = req.body;
+    const { temple_id = 1, devotee_id = null, festival_id = null, donor_name, donor_phone, donor_email, cause = 'Daily Annadhanam', amount, payment_method = 'UPI', is_80g = true, is_anonymous = false, show_on_donor_wall = false, sponsor_date = null, message } = req.body;
     if ((!donor_name && !is_anonymous) || !amount || Number(amount) <= 0) {
       return res.status(400).json({ error: 'Donor name and valid amount are required' });
     }
@@ -1006,9 +1219,9 @@ router.post('/donations', async (req, res, next) => {
     }
 
     const { rows } = await query(
-      `INSERT INTO donations (temple_id, receipt_no, devotee_id, festival_id, donor_name, donor_phone, donor_email, cause, amount, payment_method, is_80g, is_anonymous, sponsor_date, message)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
-      [temple_id, receiptNo, devotee_id || null, festival_id || null, finalDonorName, donor_phone || null, donor_email || null, cause, amount, payment_method, is_80g, Boolean(is_anonymous), sponsor_date || null, message || null]
+      `INSERT INTO donations (temple_id, receipt_no, devotee_id, festival_id, donor_name, donor_phone, donor_email, cause, amount, payment_method, is_80g, is_anonymous, show_on_donor_wall, sponsor_date, message)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
+      [temple_id, receiptNo, devotee_id || null, festival_id || null, finalDonorName, donor_phone || null, donor_email || null, cause, amount, payment_method, is_80g, Boolean(is_anonymous), Boolean(show_on_donor_wall), sponsor_date || null, message || null]
     );
     const donation = rows[0];
 

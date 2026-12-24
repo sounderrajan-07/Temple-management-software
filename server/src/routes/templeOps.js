@@ -95,7 +95,7 @@ router.post('/ops/festivals/:id/register', async (req, res, next) => {
 });
 
 // Priests & Staff Roster / Attendance / Leave
-router.get('/ops/staff-roster', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.get('/ops/staff-roster', requireAuth, enforceTenantScope, requireModule('priest_staff'), requireAdminPermission('Settings & RBAC', 'view'), async (req, res, next) => {
   try {
     const templeId = req.templeId;
     const [usersRes, rosterRes, assignedBookings] = await Promise.all([
@@ -113,7 +113,7 @@ router.get('/ops/staff-roster', requireAuth, enforceTenantScope, async (req, res
   }
 });
 
-router.post('/ops/staff-roster', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.post('/ops/staff-roster', requireAuth, enforceTenantScope, requireModule('priest_staff'), requireAdminPermission('Settings & RBAC', 'edit'), async (req, res, next) => {
   try {
     const { staff_name, role_type = 'priest', department = 'Sanctum', specialization = '', shift_date, shift_slot, duty_note = '', leave_status = 'on_duty', attendance = 'present' } = req.body || {};
     if (!staff_name) return res.status(400).json({ error: 'Staff name is required' });
@@ -143,7 +143,7 @@ router.patch('/ops/staff-roster/:id/leave', requireAuth, enforceTenantScope, req
 });
 
 // Annadhanam Operations
-router.get('/ops/annadhanam', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.get('/ops/annadhanam', requireAuth, enforceTenantScope, requireModule('annadhanam'), requireAdminPermission('Overview', 'view'), async (req, res, next) => {
   try {
     const templeId = req.templeId;
     const [logsRes, sponsorsRes] = await Promise.all([
@@ -161,7 +161,7 @@ router.get('/ops/annadhanam', requireAuth, enforceTenantScope, async (req, res, 
   }
 });
 
-router.post('/ops/annadhanam', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.post('/ops/annadhanam', requireAuth, enforceTenantScope, requireModule('annadhanam'), requireAdminPermission('Donations', 'create'), async (req, res, next) => {
   try {
     const { service_date, session_name = 'Midday Annadhanam', meal_count = 100, sponsor_name = '', volunteers = '', inventory_used = '', notes = '' } = req.body || {};
     const { rows } = await query(
@@ -176,7 +176,7 @@ router.post('/ops/annadhanam', requireAuth, enforceTenantScope, async (req, res,
 });
 
 // Inventory & Assets
-router.get('/ops/inventory', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.get('/ops/inventory', requireAuth, enforceTenantScope, requireModule('inventory'), requireAdminPermission('Overview', 'view'), async (req, res, next) => {
   try {
     const templeId = req.templeId;
     const [itemsRes, movRes] = await Promise.all([
@@ -196,7 +196,7 @@ router.get('/ops/inventory', requireAuth, enforceTenantScope, async (req, res, n
   }
 });
 
-router.post('/ops/inventory', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.post('/ops/inventory', requireAuth, enforceTenantScope, requireModule('inventory'), requireAdminPermission('Settings & RBAC', 'edit'), async (req, res, next) => {
   try {
     const { name, category = 'Pooja Samagri', unit = 'kg', quantity = 0, min_threshold = 10, vendor_name = '', item_type = 'consumable', next_maintenance_date = null } = req.body || {};
     if (!name) return res.status(400).json({ error: 'Item name is required' });
@@ -211,7 +211,7 @@ router.post('/ops/inventory', requireAuth, enforceTenantScope, async (req, res, 
   }
 });
 
-router.post('/ops/inventory/:id/move', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.post('/ops/inventory/:id/move', requireAuth, enforceTenantScope, requireModule('inventory'), requireAdminPermission('Settings & RBAC', 'edit'), async (req, res, next) => {
   try {
     const { movement_type = 'out', quantity, reason = '' } = req.body || {};
     const qty = Number(quantity || 0);
@@ -253,7 +253,7 @@ router.post('/ops/inventory/:id/move', requireAuth, enforceTenantScope, async (r
 });
 
 // Unified Reports Centre & Saved Presets / Scheduled Email Reports
-router.get('/reports/centre', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.get('/reports/centre', requireAuth, enforceTenantScope, requireAdminPermission('Finance Ledger', 'view'), async (req, res, next) => {
   try {
     const templeId = req.templeId;
     const from = req.query.from || new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);

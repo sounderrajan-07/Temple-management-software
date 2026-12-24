@@ -53,6 +53,7 @@ export const DEFAULT_FEATURE_FLAGS = {
   disabled_modules_global: [],
   new_registrations_open: true,
   public_pricing_page: true,
+  demo_mode_enabled: true,
 };
 
 export const DEFAULT_TEMPLATES = {

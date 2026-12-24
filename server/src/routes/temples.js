@@ -1,22 +1,22 @@
 import express from 'express';
 import { query } from '../db/pool.js';
-import { requireAuth, requireSuperAdmin, requirePlatformRole } from '../middleware/auth.js';
+import { requireAuth, requireSuperAdmin, requirePlatformRole, PLATFORM_ROLES } from '../middleware/auth.js';
 import { writeAuditLog } from '../utils/audit.js';
 import { sanitizePaymentSettings } from '../utils/templeConfig.js';
 import { getBillingSettings } from '../utils/lifecycle.js';
 import { DEFAULT_FEATURE_FLAGS, DEFAULT_PLATFORM_GENERAL, getSetting } from '../utils/platformSettings.js';
+import { getPlatformLiveTruth } from '../utils/liveTruth.js';
 
 const router = express.Router();
 
 // Super Admin Platform Overview (protected)
 router.get('/super-admin/overview', requireAuth, requirePlatformRole, async (_req, res, next) => {
   try {
-    const [templesRes, bookingsRes, donationsRes, plansRes, pendingRes] = await Promise.all([
+    const [templesRes, plansRes, pendingRes, platformTruth] = await Promise.all([
       query(`SELECT status, COUNT(*)::int AS count FROM temples GROUP BY status`),
-      query(`SELECT COUNT(*)::int AS count, COALESCE(SUM(amount),0)::numeric AS total FROM bookings`),
-      query(`SELECT COUNT(*)::int AS count, COALESCE(SUM(amount),0)::numeric AS total FROM donations`),
       query(`SELECT COUNT(*)::int AS count FROM subscription_plans`),
       query(`SELECT t.*, sp.name AS plan_name FROM temples t LEFT JOIN subscription_plans sp ON sp.id = t.plan_id WHERE t.status = 'pending' ORDER BY t.created_at DESC`),
+      getPlatformLiveTruth(),
     ]);
 
     const statusMap = {};
@@ -27,11 +27,15 @@ router.get('/super-admin/overview', requireAuth, requirePlatformRole, async (_re
         totalTemples: Object.values(statusMap).reduce((a, b) => a + b, 0),
         verifiedTemples: statusMap.verified || 0,
         pendingVerification: statusMap.pending || 0,
-        totalBookings: bookingsRes.rows[0].count,
-        bookingVolume: Number(bookingsRes.rows[0].total),
-        donationVolume: Number(donationsRes.rows[0].total),
+        totalBookings: platformTruth.totalBookings,
+        bookingVolume: platformTruth.bookingVolume,
+        donationVolume: platformTruth.donationVolume,
+        mrr: platformTruth.mrr,
+        collectionsThisMonth: platformTruth.collectionsThisMonth,
         activePlans: plansRes.rows[0].count,
       },
+      definitions: platformTruth.definitions,
+      computed_at: platformTruth.computed_at,
       pendingTemples: pendingRes.rows,
     });
   } catch (err) {
@@ -39,9 +43,19 @@ router.get('/super-admin/overview', requireAuth, requirePlatformRole, async (_re
   }
 });
 
-// List temples (public-safe for verified filter on mobile/website, full list for Super Admin)
+// List temples (public-safe verified directory when logged out; full list for Platform Staff)
 router.get('/temples', async (req, res, next) => {
   try {
+    const isPlatformUser = req.user && PLATFORM_ROLES.includes(req.user.role);
+    if (!isPlatformUser) {
+      const { rows } = await query(
+        `SELECT id, name, name_local, slug, deity, category, city, state, country, timings, status, branding
+         FROM temples
+         WHERE status = 'verified'
+         ORDER BY id ASC`
+      );
+      return res.json(rows);
+    }
     const { status } = req.query;
     let sql = `SELECT t.*, sp.name AS plan_name, sp.price_monthly
                FROM temples t LEFT JOIN subscription_plans sp ON sp.id = t.plan_id`;
@@ -162,6 +176,7 @@ router.get('/public/platform-config', async (_req, res, next) => {
       announcement_banner: pg.announcement_banner || { enabled: false },
       new_registrations_open: ff.new_registrations_open !== false,
       public_pricing_page: ff.public_pricing_page !== false,
+      demo_mode_enabled: ff.demo_mode_enabled !== false,
       disabled_modules_global: ff.disabled_modules_global || [],
     });
   } catch (err) {

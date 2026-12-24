@@ -77,6 +77,7 @@ export function AuthProvider({ children }) {
   }
 
   function exitImpersonation() {
+    api.post('/auth/logout', {}).catch(() => {});
     const saved = localStorage.getItem('templeos_parent_session');
     if (saved) {
       const { token, refreshToken, user: parentUser } = JSON.parse(saved);

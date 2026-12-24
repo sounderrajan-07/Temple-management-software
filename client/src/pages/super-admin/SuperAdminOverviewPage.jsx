@@ -8,18 +8,31 @@ export default function SuperAdminOverviewPage() {
   const [from, setFrom] = useState(() => new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10));
   const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10));
   const [data, setData] = useState(null);
+  const [radar, setRadar] = useState(null);
+  const [loadError, setLoadError] = useState('');
 
   function load() {
-    api.get(`/super/dashboard?from=${from}&to=${to}`).then(setData).catch(() => {});
+    setLoadError('');
+    api.get(`/super/dashboard?from=${from}&to=${to}`).then(setData).catch((err) => setLoadError(err.message || 'Failed to load Platform Action Centre'));
+    api.get('/super/command-radar').then(setRadar).catch(() => {});
   }
 
   useEffect(() => {
     load();
   }, []);
 
+  if (loadError && !data) {
+    return (
+      <div className="p-6 rounded-md bg-status-cancelled-bg border border-status-cancelled/30 text-status-cancelled flex items-center justify-between gap-4">
+        <span>{loadError}</span>
+        <button onClick={load} className="px-3 py-1.5 rounded-DEFAULT border border-current text-label-md">Retry</button>
+      </div>
+    );
+  }
+
   if (!data) return <div className="p-8 text-on-surface-variant">Loading Platform Action Centre...</div>;
 
-  const { kpis, definitions, actionQueue, charts, health } = data;
+  const { kpis, definitions, computed_at, actionQueue, charts, health } = data;
   const maxReg = Math.max(...(charts.registrationsSeries || []).map((r) => r.count), 1);
   const maxColl = Math.max(...(charts.collectionsSeries || []).map((c) => c.total), 1);
   const maxPlan = Math.max(...(charts.planDistribution || []).map((p) => p.count), 1);
@@ -53,7 +66,14 @@ export default function SuperAdminOverviewPage() {
       {/* Header Strip */}
       <section className="relative overflow-hidden rounded-md bg-surface-container-lowest border border-outline-variant px-6 py-5 flex flex-wrap items-center justify-between gap-4 shadow-sm">
         <div>
-          <div className="text-label-sm font-label text-primary-text uppercase tracking-wider">Global Trust Network</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-label-sm font-label text-primary-text uppercase tracking-wider">Global Trust Network</span>
+            {computed_at && (
+              <span className="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-label-sm font-mono">
+                Live Truth • {new Date(computed_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+              </span>
+            )}
+          </div>
           <h1 className="font-display text-headline-lg text-on-surface mt-0.5">
             Namaste, {user?.full_name || 'Platform Admin'} — Action Centre
           </h1>
@@ -97,8 +117,11 @@ export default function SuperAdminOverviewPage() {
           <div className="text-label-sm text-on-surface-variant mt-1">{definitions.pendingVerifications}</div>
         </Link>
 
-        <Link to="/super/revenue" className="bg-surface-container-lowest border border-outline-variant rounded-md p-4 shadow-sm hover:border-primary transition">
-          <div className="text-label-md text-on-surface-variant">MRR &amp; Collections (This Month)</div>
+        <Link to="/super/revenue" title={definitions.mrr} className="bg-surface-container-lowest border border-outline-variant rounded-md p-4 shadow-sm hover:border-primary transition">
+          <div className="text-label-md text-on-surface-variant flex items-center gap-1">
+            <span>MRR &amp; Collections (This Month)</span>
+            <span className="material-symbols-outlined text-[15px] opacity-70" title={definitions.mrr}>info</span>
+          </div>
           <div className="font-display text-headline-md text-primary-text mt-1 tabular-nums">
             {formatINR(kpis.mrr)} <span className="text-label-md text-on-surface-variant">/ mo</span>
           </div>
@@ -254,6 +277,103 @@ export default function SuperAdminOverviewPage() {
           </div>
         </div>
       </section>
+
+      {/* Phase 8: Temple Health Radar, Onboarding Concierge, Dunning & Safety Centre */}
+      {radar && (
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Temple Health Radar */}
+          <div className="lg:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
+            <h3 className="font-title text-title-lg mb-3">Temple Health Radar (Active / Dormant / At-Risk)</h3>
+            <div className="divide-y divide-outline-variant">
+              {radar.healthRadar.map((t) => (
+                <div key={t.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <Link to={`/super/temples/${t.id}`} className="font-medium text-primary-text hover:underline">{t.name}</Link>
+                    <div className="text-label-sm text-on-surface-variant">{t.city} • {t.plan_name} • {t.reason}</div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-label-sm">Usage {t.usagePct}%</span>
+                    {t.upsellFlag && <span className="px-2 py-0.5 rounded bg-tertiary-container text-on-tertiary-container text-label-sm">Upsell</span>}
+                    <span className={`px-2 py-0.5 rounded-full text-label-sm font-semibold uppercase ${
+                      t.healthStatus === 'active' ? 'bg-status-confirmed-bg text-status-confirmed' :
+                      t.healthStatus === 'at_risk' ? 'bg-status-cancelled-bg text-status-cancelled' :
+                      'bg-status-pending-bg text-status-pending'
+                    }`}>
+                      {t.healthStatus.replace('_', ' ')}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Safety Centre + Dunning + Onboarding */}
+          <div className="lg:col-span-5 flex flex-col gap-5">
+            <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="font-title text-title-lg">Safety Centre &amp; Impersonation Audit</h3>
+                <Link to="/super/audit" className="text-label-sm text-primary-text hover:underline">Full Audit →</Link>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-label-sm mb-3">
+                <div className="p-2.5 rounded bg-surface-container-low border border-outline-variant">
+                  <div className="text-on-surface-variant">Platform 2FA</div>
+                  <div className="font-mono font-bold text-title-md">
+                    {radar.safetyCentre.twoFaStats.with_2fa} / {radar.safetyCentre.twoFaStats.total}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded bg-surface-container-low border border-outline-variant">
+                  <div className="text-on-surface-variant">Secrets Encrypted</div>
+                  <div className="font-mono font-bold text-title-md">
+                    {Object.values(radar.safetyCentre.secretsStatus).filter(Boolean).length} / 4
+                  </div>
+                </div>
+              </div>
+              <div className="text-label-sm font-semibold text-on-surface-variant mb-1">
+                Recent Impersonations ({radar.safetyCentre.recentImpersonations.length})
+              </div>
+              {radar.safetyCentre.recentImpersonations.length === 0 ? (
+                <div className="text-label-sm text-on-surface-variant">No impersonation sessions recorded yet.</div>
+              ) : (
+                <div className="flex flex-col gap-1.5 max-h-36 overflow-y-auto">
+                  {radar.safetyCentre.recentImpersonations.slice(0, 4).map((imp) => (
+                    <div key={imp.id} className="p-2 rounded bg-surface-container-low text-label-sm">
+                      <strong>{imp.actor_email}</strong> → {imp.action} ({imp.new_value?.reason || 'Support'})
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
+              <h3 className="font-title text-title-lg mb-2">Dunning Queue ({radar.dunningQueue.length})</h3>
+              {radar.dunningQueue.length === 0 ? (
+                <div className="text-label-sm text-status-confirmed">No failed or grace subscriptions.</div>
+              ) : (
+                <div className="flex flex-col gap-1.5">
+                  {radar.dunningQueue.map((d) => (
+                    <div key={d.id} className="p-2 rounded bg-status-cancelled-bg/30 text-label-sm flex justify-between">
+                      <span>{d.temple_name} ({d.plan_name})</span>
+                      <span className="font-mono uppercase">{d.status}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
+              <h3 className="font-title text-title-lg mb-2">Onboarding Concierge ({radar.onboardingChecklist.length})</h3>
+              {radar.onboardingChecklist.map((o) => (
+                <div key={o.id} className="py-1.5 border-b border-outline-variant last:border-0 text-label-sm flex justify-between">
+                  <Link to={`/super/temples/${o.id}`} className="font-medium text-primary-text hover:underline">{o.name}</Link>
+                  <span>
+                    {o.steps.trustDeed ? '✅ Docs' : '⏳ Docs'} • {o.steps.planAssigned ? '✅ Plan' : '⏳ Plan'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

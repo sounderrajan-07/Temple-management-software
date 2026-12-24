@@ -6,6 +6,7 @@ import { signToken, requireAuth, PLATFORM_ROLES } from '../middleware/auth.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
 import { verifyTotp } from '../utils/totp.js';
 import { DEFAULT_PLATFORM_GENERAL, getSetting } from '../utils/platformSettings.js';
+import { writeAuditLog } from '../utils/audit.js';
 
 const router = express.Router();
 const authLimiter = createRateLimiter({ windowMs: 60_000, max: 35, message: 'Too many authentication attempts. Please try again in a minute.' });
@@ -87,6 +88,17 @@ router.post('/login', authLimiter, async (req, res, next) => {
       [hashRefreshToken(refreshToken), user.id, jti, refreshExpires]
     );
 
+    await writeAuditLog(
+      { user, headers: req.headers, ip: req.ip },
+      {
+        action: 'auth.login',
+        entityType: 'user_session',
+        entityId: jti,
+        templeId: user.temple_id || null,
+        newValue: { email: user.email, role: user.role },
+      }
+    );
+
     res.json({
       token,
       refreshToken,
@@ -149,6 +161,13 @@ router.post('/logout', requireAuth, async (req, res, next) => {
       await query(`UPDATE user_sessions SET revoked_at = NOW() WHERE jti = $1`, [req.user.jti]);
       await query(`UPDATE refresh_tokens SET revoked_at = NOW() WHERE jti = $1`, [req.user.jti]);
     }
+    await writeAuditLog(req, {
+      action: req.user?.impersonated_by ? 'support.impersonation_ended' : 'auth.logout',
+      entityType: 'user_session',
+      entityId: req.user?.jti || String(req.user?.id || ''),
+      templeId: req.user?.temple_id || null,
+      newValue: { email: req.user?.email, role: req.user?.role },
+    });
     res.json({ ok: true });
   } catch (err) {
     next(err);

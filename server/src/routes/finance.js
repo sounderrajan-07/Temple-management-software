@@ -304,4 +304,285 @@ router.get('/audit', requireAdminPermission('Finance Ledger', 'view'), async (re
   }
 });
 
+// Reconciliation Inbox with Rule-Based Near-Match Suggestions (no AI)
+router.get('/reconciliation-inbox', requireAdminPermission('Finance Ledger', 'view'), async (req, res, next) => {
+  try {
+    const templeId = req.templeId;
+    const [settlementsRes, ledgerRes] = await Promise.all([
+      query(`SELECT * FROM gateway_settlements WHERE temple_id = $1 ORDER BY settlement_date DESC, id DESC LIMIT 50`, [templeId]),
+      query(
+        `SELECT id, entry_date, category, description, reference_code, amount, payment_mode, status
+         FROM ledger_entries
+         WHERE temple_id = $1 AND entry_type = 'income' AND status NOT IN ('reversed', 'rejected')
+         ORDER BY entry_date DESC, id DESC LIMIT 100`,
+        [templeId]
+      ),
+    ]);
+
+    const settlements = settlementsRes.rows;
+    const ledger = ledgerRes.rows;
+
+    const enriched = settlements.map((s) => {
+      if (s.status === 'matched') return { ...s, suggestions: [] };
+      const sAmt = Number(s.amount || 0);
+      const sDate = new Date(s.settlement_date).getTime();
+      const sRef = String(s.utr_ref || '').toLowerCase();
+
+      const suggestions = ledger
+        .map((l) => {
+          const lAmt = Number(l.amount || 0);
+          const lDate = new Date(l.entry_date).getTime();
+          const dayDiff = Math.abs(sDate - lDate) / 86400000;
+          const amtDiffPct = sAmt > 0 ? Math.abs(sAmt - lAmt) / sAmt : 1;
+          const refHit = sRef && l.reference_code && String(l.reference_code).toLowerCase().includes(sRef);
+
+          let score = 0;
+          const reasons = [];
+          if (sAmt === lAmt) { score += 60; reasons.push('Exact amount'); }
+          else if (amtDiffPct <= 0.03) { score += 35; reasons.push('Within 3% amount'); }
+          if (dayDiff <= 2) { score += 25; reasons.push('Within 2 days'); }
+          if (refHit) { score += 30; reasons.push('Reference match'); }
+          return { ...l, score, reasons };
+        })
+        .filter((x) => x.score >= 35)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3);
+
+      return { ...s, suggestions };
+    });
+
+    res.json({
+      unmatched: enriched.filter((s) => s.status !== 'matched'),
+      matched: enriched.filter((s) => s.status === 'matched'),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Exact-Match Auto-Reconcile
+router.post('/settlements/auto-reconcile', blockFinanceDuringImpersonation, requireAdminPermission('Finance Ledger', 'edit'), async (req, res, next) => {
+  try {
+    const templeId = req.templeId;
+    const unmatchedRes = await query(
+      `SELECT * FROM gateway_settlements WHERE temple_id = $1 AND status = 'unmatched'`,
+      [templeId]
+    );
+    let matchedCount = 0;
+    for (const s of unmatchedRes.rows) {
+      const m = await query(
+        `SELECT id FROM ledger_entries
+         WHERE temple_id = $1 AND entry_type = 'income' AND amount = $2
+           AND status NOT IN ('pending_approval', 'rejected', 'reversed')
+         ORDER BY id DESC LIMIT 1`,
+        [templeId, Number(s.amount)]
+      );
+      if (m.rows[0]) {
+        await query(
+          `UPDATE gateway_settlements SET matched_ledger_id = $1, status = 'matched' WHERE id = $2`,
+          [m.rows[0].id, s.id]
+        );
+        matchedCount++;
+      }
+    }
+    res.json({ matchedCount, totalChecked: unmatchedRes.rows.length });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Accountant Home: Template Morning Briefing, Daily Collection Story, Approval Queue & Rule-Based Anomaly Alerts
+router.get('/accountant-home', requireAdminPermission('Finance Ledger', 'view'), async (req, res, next) => {
+  try {
+    const templeId = req.templeId;
+    const [pendingRes, unmatchedRes, dayCloseRes, dupRes, refundRes, todayStoryRes, totalsRes] = await Promise.all([
+      query(
+        `SELECT * FROM ledger_entries WHERE temple_id = $1 AND status = 'pending_approval' ORDER BY entry_date DESC, id DESC`,
+        [templeId]
+      ),
+      query(`SELECT COUNT(*)::int AS cnt, COALESCE(SUM(amount),0)::numeric AS total FROM gateway_settlements WHERE temple_id = $1 AND status = 'unmatched'`, [templeId]),
+      query(`SELECT * FROM counter_day_closes WHERE temple_id = $1 ORDER BY close_date DESC, id DESC LIMIT 5`, [templeId]),
+      query(
+        `SELECT entry_date, category, amount, COUNT(*)::int AS dup_count
+         FROM ledger_entries
+         WHERE temple_id = $1 AND status NOT IN ('reversed', 'rejected')
+         GROUP BY entry_date, category, amount
+         HAVING COUNT(*) > 1
+         ORDER BY entry_date DESC LIMIT 5`,
+        [templeId]
+      ),
+      query(
+        `SELECT id, booking_code, service_name, refund_amount, refund_reason
+         FROM bookings
+         WHERE temple_id = $1 AND status = 'cancelled' AND COALESCE(refund_amount, 0) >= 500
+         ORDER BY id DESC LIMIT 5`,
+        [templeId]
+      ),
+      query(
+        `SELECT payment_mode, COALESCE(SUM(amount),0)::numeric AS total, COUNT(*)::int AS count
+         FROM ledger_entries
+         WHERE temple_id = $1 AND entry_type = 'income' AND entry_date = CURRENT_DATE
+           AND status NOT IN ('pending_approval', 'rejected', 'reversed')
+         GROUP BY payment_mode`,
+        [templeId]
+      ),
+      query(
+        `SELECT entry_type, COALESCE(SUM(amount),0)::numeric AS total
+         FROM ledger_entries
+         WHERE temple_id = $1 AND status NOT IN ('pending_approval', 'rejected', 'reversed')
+         GROUP BY entry_type`,
+        [templeId]
+      ),
+    ]);
+
+    const anomalies = [];
+    for (const dc of dayCloseRes.rows) {
+      const variance = Number(dc.actual_cash || 0) - Number(dc.expected_cash || 0);
+      if (Math.abs(variance) > 0) {
+        anomalies.push({
+          id: `dc-${dc.id}`,
+          severity: Math.abs(variance) >= 500 ? 'high' : 'medium',
+          type: 'Cash Variance',
+          message: `Day-close ${String(dc.close_date).slice(0, 10)} variance of ₹${variance}`,
+          to: '/admin/counter',
+        });
+      }
+    }
+    for (const d of dupRes.rows) {
+      anomalies.push({
+        id: `dup-${d.category}-${d.amount}`,
+        severity: 'medium',
+        type: 'Possible Duplicate',
+        message: `${d.dup_count} entries of ₹${d.amount} in ${d.category} on ${String(d.entry_date).slice(0, 10)}`,
+        to: '/admin/finance',
+      });
+    }
+    for (const r of refundRes.rows) {
+      anomalies.push({
+        id: `ref-${r.id}`,
+        severity: 'low',
+        type: 'High-Value Refund',
+        message: `${r.booking_code} (${r.service_name}) refunded ₹${r.refund_amount}`,
+        to: '/admin/bookings',
+      });
+    }
+
+    let totalIncome = 0;
+    let totalExpense = 0;
+    for (const t of totalsRes.rows) {
+      if (t.entry_type === 'income') totalIncome = Number(t.total);
+      else totalExpense = Number(t.total);
+    }
+
+    const todayTotal = todayStoryRes.rows.reduce((s, r) => s + Number(r.total || 0), 0);
+    const pendingCount = pendingRes.rows.length;
+    const unmatchedCount = unmatchedRes.rows[0]?.cnt || 0;
+
+    res.json({
+      briefing: {
+        en: `Morning Treasury Briefing: Today's posted collection is ₹${todayTotal.toLocaleString('en-IN')}. ${pendingCount} approvals pending, ${unmatchedCount} unmatched settlements, and ${anomalies.length} rule-based alerts.`,
+        ta: `காலை கருவூல அறிக்கை: இன்றைய வசூல் ₹${todayTotal.toLocaleString('en-IN')}. ${pendingCount} ஒப்புதல்கள், ${unmatchedCount} பொருந்தாத தீர்வுகள், ${anomalies.length} எச்சரிக்கைகள்.`,
+      },
+      totals: { totalIncome, totalExpense, netBalance: totalIncome - totalExpense, todayTotal },
+      dailyStory: todayStoryRes.rows,
+      approvalQueue: pendingRes.rows,
+      unmatchedCount,
+      unmatchedTotal: Number(unmatchedRes.rows[0]?.total || 0),
+      anomalies,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// One-Click Trustee Report Pack (totals match ledger_entries exactly)
+router.get('/trustee-pack', requireAdminPermission('Finance Ledger', 'view'), async (req, res, next) => {
+  try {
+    const templeId = req.templeId;
+    const month = req.query.month || new Date().toISOString().slice(0, 7);
+
+    const [monthlyLedger, don80g, festivalsRes, catBudgetRes, templeRes] = await Promise.all([
+      query(
+        `SELECT entry_type, COALESCE(SUM(amount),0)::numeric AS total, COUNT(*)::int AS count
+         FROM ledger_entries
+         WHERE temple_id = $1 AND TO_CHAR(entry_date, 'YYYY-MM') = $2
+           AND status NOT IN ('pending_approval', 'rejected', 'reversed')
+         GROUP BY entry_type`,
+        [templeId, month]
+      ),
+      query(
+        `SELECT COUNT(*)::int AS count, COALESCE(SUM(amount),0)::numeric AS total
+         FROM donations
+         WHERE temple_id = $1 AND is_80g = TRUE AND TO_CHAR(created_at, 'YYYY-MM') = $2`,
+        [templeId, month]
+      ),
+      query(
+        `SELECT id, title, festival_date, budget FROM festivals WHERE temple_id = $1 ORDER BY festival_date ASC`,
+        [templeId]
+      ),
+      query(
+        `SELECT category, entry_type, COALESCE(SUM(amount),0)::numeric AS actual
+         FROM ledger_entries
+         WHERE temple_id = $1 AND TO_CHAR(entry_date, 'YYYY-MM') = $2
+           AND status NOT IN ('pending_approval', 'rejected', 'reversed')
+         GROUP BY category, entry_type ORDER BY actual DESC`,
+        [templeId, month]
+      ),
+      query(`SELECT name, temple_settings FROM temples WHERE id = $1`, [templeId]),
+    ]);
+
+    let monthIncome = 0;
+    let monthExpense = 0;
+    for (const r of monthlyLedger.rows) {
+      if (r.entry_type === 'income') monthIncome = Number(r.total);
+      else monthExpense = Number(r.total);
+    }
+
+    res.json({
+      month,
+      templeName: templeRes.rows[0]?.name || 'Temple',
+      monthlySummary: {
+        income: monthIncome,
+        expense: monthExpense,
+        netSurplus: monthIncome - monthExpense,
+      },
+      donations80g: {
+        count: don80g.rows[0]?.count || 0,
+        total: Number(don80g.rows[0]?.total || 0),
+      },
+      festivalPnL: festivalsRes.rows.map((f) => ({
+        title: f.title,
+        festival_date: f.festival_date,
+        budget: Number(f.budget || 0),
+      })),
+      budgetVsActual: catBudgetRes.rows,
+      schedule: templeRes.rows[0]?.temple_settings?.trustee_pack_schedule || { enabled: false, email: '', frequency: 'monthly' },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/trustee-pack/schedule', blockFinanceDuringImpersonation, requireAdminPermission('Finance Ledger', 'edit'), async (req, res, next) => {
+  try {
+    const { enabled = true, email = '', frequency = 'monthly' } = req.body || {};
+    const tRes = await query(`SELECT temple_settings FROM temples WHERE id = $1`, [req.templeId]);
+    const nextSettings = {
+      ...(tRes.rows[0]?.temple_settings || {}),
+      trustee_pack_schedule: { enabled: Boolean(enabled), email, frequency },
+    };
+    await query(`UPDATE temples SET temple_settings = $1::jsonb WHERE id = $2`, [JSON.stringify(nextSettings), req.templeId]);
+    await writeAuditLog(req, {
+      action: 'finance.trustee_pack_scheduled',
+      entityType: 'temple_settings',
+      entityId: String(req.templeId),
+      templeId: req.templeId,
+      newValue: nextSettings.trustee_pack_schedule,
+    });
+    res.json(nextSettings.trustee_pack_schedule);
+  } catch (err) {
+    next(err);
+  }
+});
+
 export default router;

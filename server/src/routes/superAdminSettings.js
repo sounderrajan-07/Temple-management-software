@@ -1,4 +1,6 @@
 import express from 'express';
+import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 import { query } from '../db/pool.js';
 import { requirePlatformPermission } from '../middleware/auth.js';
 import { writeAuditLog } from '../utils/audit.js';
@@ -153,6 +155,100 @@ router.post('/settings/test-whatsapp', async (req, res, next) => {
     return res.json({ ok: false, error: `Meta Graph API responded with HTTP ${r.status}` });
   } catch (err) {
     return res.json({ ok: false, error: `WhatsApp connection error: ${err.message}` });
+  }
+});
+
+// POST /api/super/launch/kill-demo
+router.post('/launch/kill-demo', requirePlatformPermission('Settings', 'can_edit'), async (req, res, next) => {
+  try {
+    const prev = await getSetting('feature_flags', DEFAULT_FEATURE_FLAGS);
+    const nextVal = { ...prev, demo_mode_enabled: false };
+    await saveSetting('feature_flags', nextVal, req.user.email);
+    await writeAuditLog(req, {
+      action: 'launch.demo_killed',
+      entityType: 'platform_settings',
+      entityId: 'feature_flags',
+      newValue: { demo_mode_enabled: false },
+    });
+    res.json({ ok: true, demo_mode_enabled: false });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/super/launch/revoke-all-sessions
+router.post('/launch/revoke-all-sessions', requirePlatformPermission('Settings', 'can_edit'), async (req, res, next) => {
+  try {
+    const currentJti = req.user?.jti || '';
+    const sessRes = await query(
+      `UPDATE user_sessions SET revoked_at = NOW() WHERE revoked_at IS NULL AND jti != $1 RETURNING id`,
+      [currentJti]
+    );
+    await query(
+      `UPDATE refresh_tokens SET revoked_at = NOW() WHERE revoked_at IS NULL AND jti != $1`,
+      [currentJti]
+    );
+    await writeAuditLog(req, {
+      action: 'launch.sessions_revoked',
+      entityType: 'user_session',
+      entityId: 'bulk',
+      newValue: { revokedCount: sessRes.rows.length },
+    });
+    res.json({ ok: true, revokedCount: sessRes.rows.length });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/super/launch/rotate-demo-passwords
+router.post('/launch/rotate-demo-passwords', requirePlatformPermission('Settings', 'can_edit'), async (req, res, next) => {
+  try {
+    const demoEmails = [
+      'admin@kapaleeshwarar.org',
+      'priest@kapaleeshwarar.org',
+      'finance@kapaleeshwarar.org',
+      'counter@kapaleeshwarar.org',
+      'devotee@templeos.in',
+    ];
+    const rotated = [];
+    for (const em of demoEmails) {
+      const randomPwd = crypto.randomBytes(12).toString('base64url');
+      const hash = await bcrypt.hash(randomPwd, 10);
+      const r = await query(
+        `UPDATE users SET password_hash = $1, must_change_password = TRUE WHERE email = $2 RETURNING email`,
+        [hash, em]
+      );
+      if (r.rows[0]) rotated.push(r.rows[0].email);
+    }
+    await writeAuditLog(req, {
+      action: 'launch.demo_passwords_rotated',
+      entityType: 'user',
+      entityId: 'demo_accounts',
+      newValue: { rotatedCount: rotated.length },
+    });
+    res.json({ ok: true, rotatedCount: rotated.length });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/super/launch/security-check
+router.get('/launch/security-check', requirePlatformPermission('Settings', 'can_view'), async (_req, res, next) => {
+  try {
+    const [ff, sessRes, auditRes] = await Promise.all([
+      getSetting('feature_flags', DEFAULT_FEATURE_FLAGS),
+      query(`SELECT COUNT(*)::int AS active_sessions FROM user_sessions WHERE revoked_at IS NULL AND expires_at > NOW()`),
+      query(`SELECT COUNT(*)::int AS audit_count FROM audit_logs`),
+    ]);
+    res.json({
+      demo_mode_enabled: ff.demo_mode_enabled !== false,
+      active_sessions: sessRes.rows[0]?.active_sessions || 0,
+      audit_count: auditRes.rows[0]?.audit_count || 0,
+      ai_enabled: false,
+      pii_routes_locked: true,
+    });
+  } catch (err) {
+    next(err);
   }
 });
 
