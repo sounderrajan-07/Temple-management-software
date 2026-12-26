@@ -1,6 +1,7 @@
 import express from 'express';
 import { query } from '../db/pool.js';
-import { requireAuth, enforceTenantScope, requireModule, requireAdminPermission } from '../middleware/auth.js';
+import { requireAuth, enforceTenantScope, requireModule, requireAdminPermission, PLATFORM_ROLES } from '../middleware/auth.js';
+import { writeAuditLog } from '../utils/audit.js';
 
 const router = express.Router();
 
@@ -43,6 +44,14 @@ router.put('/darshan', requireAuth, enforceTenantScope, requireModule('communica
        RETURNING *`,
       [temple_id, darshan_status, queue_wait_mins, next_aarti_name, next_aarti_time, prasad_status, advisory_note, updated_by]
     );
+
+    await writeAuditLog(req, {
+      action: 'darshan.updated',
+      entityType: 'live_darshan_updates',
+      entityId: temple_id,
+      templeId: temple_id,
+      newValue: { darshan_status, queue_wait_mins, next_aarti_name, next_aarti_time },
+    });
 
     res.json(rows[0]);
   } catch (err) {
@@ -150,11 +159,27 @@ router.post('/announcements', requireAuth, enforceTenantScope, requireModule('co
   }
 });
 
-// Two-way Devotee Helpdesk & Priest Sankalpa Messages
-router.get('/messages', async (req, res, next) => {
+// Two-way Devotee Helpdesk & Priest Sankalpa Messages (Auth required; devotees see only their own)
+router.get('/messages', requireAuth, async (req, res, next) => {
   try {
-    const templeId = Number(req.query.templeId || 1);
     const { status } = req.query;
+    if (req.user.role === 'devotee') {
+      let sql = `SELECT * FROM seva_messages WHERE (devotee_email = $1 OR ($2::text IS NOT NULL AND devotee_phone = $2))`;
+      const params = [req.user.email, req.user.phone || null];
+      if (status && status !== 'all') {
+        params.push(status);
+        sql += ` AND status = $3`;
+      }
+      sql += ` ORDER BY created_at DESC`;
+      const { rows } = await query(sql, params);
+      return res.json(rows);
+    }
+
+    const templeId = PLATFORM_ROLES.includes(req.user.role)
+      ? Number(req.query.templeId || 1)
+      : Number(req.user.temple_id);
+    if (!templeId) return res.status(403).json({ error: 'User is not assigned to any temple' });
+
     let sql = `SELECT * FROM seva_messages WHERE temple_id = $1`;
     const params = [templeId];
     if (status && status !== 'all') {
@@ -226,6 +251,14 @@ router.patch('/messages/:id/assign', requireAuth, enforceTenantScope, requireMod
       [assigned_to || null, req.params.id, req.templeId]
     );
     if (!rows[0]) return res.status(404).json({ error: 'Message not found' });
+    await writeAuditLog(req, {
+      action: 'darshan.updated',
+      entityType: 'live_darshan_updates',
+      entityId: temple_id,
+      templeId: temple_id,
+      newValue: { darshan_status, queue_wait_mins, next_aarti_name, next_aarti_time },
+    });
+
     res.json(rows[0]);
   } catch (err) {
     next(err);
@@ -259,13 +292,12 @@ router.get('/darshan/scheduled', requireAuth, enforceTenantScope, async (req, re
   }
 });
 
-// Notification Delivery Logs
-router.get('/logs', async (req, res, next) => {
+// Notification Delivery Logs (Protected: temple staff only)
+router.get('/logs', requireAuth, enforceTenantScope, requireModule('communications'), requireAdminPermission('Communications', 'view'), async (req, res, next) => {
   try {
-    const templeId = Number(req.query.templeId || 1);
     const { rows } = await query(
       `SELECT * FROM notification_logs WHERE temple_id = $1 ORDER BY created_at DESC LIMIT 50`,
-      [templeId]
+      [req.templeId]
     );
     res.json(rows);
   } catch (err) {

@@ -642,9 +642,52 @@ CREATE TABLE IF NOT EXISTS user_notification_prefs (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS temple_media (
+  id SERIAL PRIMARY KEY,
+  temple_id INTEGER NOT NULL REFERENCES temples(id) ON DELETE CASCADE,
+  category VARCHAR(40) NOT NULL DEFAULT 'temple' CHECK (category IN ('temple', 'deity', 'festival', 'priest', 'annadhanam', 'poster')),
+  url TEXT NOT NULL,
+  title_en VARCHAR(160) NOT NULL,
+  title_ta VARCHAR(160) NOT NULL DEFAULT '',
+  alt_en VARCHAR(240) NOT NULL DEFAULT '',
+  alt_ta VARCHAR(240) NOT NULL DEFAULT '',
+  crop_focus VARCHAR(20) NOT NULL DEFAULT 'center' CHECK (crop_focus IN ('center', 'top', 'bottom', 'left', 'right')),
+  is_hero BOOLEAN NOT NULL DEFAULT FALSE,
+  is_gallery BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS devotee_profiles (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  temple_id INTEGER REFERENCES temples(id) ON DELETE SET NULL,
+  gotra VARCHAR(80) DEFAULT '',
+  nakshatra VARCHAR(80) DEFAULT '',
+  rashi VARCHAR(80) DEFAULT '',
+  family_members JSONB NOT NULL DEFAULT '[]'::jsonb,
+  occasions JSONB NOT NULL DEFAULT '[]'::jsonb,
+  elderly_mode BOOLEAN NOT NULL DEFAULT FALSE,
+  notification_prefs JSONB NOT NULL DEFAULT '{"booking":true,"queue":true,"festival":true}'::jsonb,
+  consent JSONB NOT NULL DEFAULT '{"whatsapp":true,"donor_wall":false}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS virtual_queue_tokens (
+  id SERIAL PRIMARY KEY,
+  temple_id INTEGER NOT NULL REFERENCES temples(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_code VARCHAR(24) NOT NULL,
+  devotee_name VARCHAR(120) NOT NULL,
+  party_size INTEGER NOT NULL DEFAULT 1,
+  status VARCHAR(20) NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'called', 'completed', 'cancelled')),
+  position_number INTEGER NOT NULL DEFAULT 1,
+  estimated_wait_mins INTEGER NOT NULL DEFAULT 15,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS idx_bookings_temple_date ON bookings(temple_id, booking_date);
 CREATE INDEX IF NOT EXISTS idx_ledger_temple_date ON ledger_entries(temple_id, entry_date);
 CREATE INDEX IF NOT EXISTS idx_seva_messages_temple ON seva_messages(temple_id, status);
 CREATE INDEX IF NOT EXISTS idx_announcements_temple ON announcements(temple_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_temple ON audit_logs(temple_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_temple_media_temple ON temple_media(temple_id, category);

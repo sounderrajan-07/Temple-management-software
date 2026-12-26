@@ -64,7 +64,7 @@ router.get('/users', requireAdminPermission('Settings & RBAC', 'view'), async (r
   }
 });
 
-router.patch('/users/:id/role', async (req, res, next) => {
+router.patch('/users/:id/role', requireAdminPermission('Settings & RBAC', 'edit'), async (req, res, next) => {
   try {
     const { role, is_active } = req.body;
     const oldRes = await query('SELECT id, temple_id, role, is_active FROM users WHERE id = $1', [req.params.id]);

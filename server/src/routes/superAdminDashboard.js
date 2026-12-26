@@ -2,6 +2,7 @@ import express from 'express';
 import { query } from '../db/pool.js';
 import { requirePlatformRole } from '../middleware/auth.js';
 import { getTempleUsageAndLimits } from '../utils/templeConfig.js';
+import { getPlatformLiveTruth } from '../utils/liveTruth.js';
 
 const router = express.Router();
 
@@ -16,7 +17,6 @@ router.get('/dashboard', requirePlatformRole, async (req, res, next) => {
       templesRes,
       pendingOldestRes,
       subsRes,
-      paidInvRes,
       ticketsRes,
       verif24Res,
       trials3dRes,
@@ -27,6 +27,7 @@ router.get('/dashboard', requirePlatformRole, async (req, res, next) => {
       countryDistRes,
       topActiveRes,
       dormantRes,
+      platformTruth,
     ] = await Promise.all([
       query(`SELECT id, name, status, verification_status, last_activity_at, created_at FROM temples`),
       query(`
@@ -37,11 +38,6 @@ router.get('/dashboard', requirePlatformRole, async (req, res, next) => {
       query(`
         SELECT id, temple_id, status, billing_cycle, amount, is_free_pilot, payment_failed, end_date
         FROM temple_subscriptions
-      `),
-      query(`
-        SELECT amount, refund_amount, paid_at, created_at
-        FROM platform_invoices
-        WHERE status IN ('paid', 'refunded')
       `),
       query(`
         SELECT id, status, sla_due_at,
@@ -117,6 +113,7 @@ router.get('/dashboard', requirePlatformRole, async (req, res, next) => {
         ORDER BY t.created_at ASC
         LIMIT 5
       `),
+      getPlatformLiveTruth(),
     ]);
 
     const temples = templesRes.rows;
@@ -134,19 +131,8 @@ router.get('/dashboard', requirePlatformRole, async (req, res, next) => {
     }
 
     const subs = subsRes.rows;
-    const mrr = Math.round(
-      subs
-        .filter((s) => s.status === 'active' && !s.is_free_pilot)
-        .reduce((sum, s) => {
-          const amt = Number(s.amount || 0);
-          return sum + (s.billing_cycle === 'yearly' ? amt / 12 : amt);
-        }, 0) * 100
-    ) / 100;
-
-    const nowMonth = new Date().toISOString().slice(0, 7);
-    const collectionsThisMonth = paidInvRes.rows
-      .filter((i) => i.paid_at && new Date(i.paid_at).toISOString().slice(0, 7) === nowMonth)
-      .reduce((sum, i) => sum + (Number(i.amount || 0) - Number(i.refund_amount || 0)), 0);
+    const mrr = platformTruth.mrr;
+    const collectionsThisMonth = platformTruth.collectionsThisMonth;
 
     const subscriptionsByStatus = {
       active: subs.filter((s) => s.status === 'active').length,
@@ -186,14 +172,14 @@ router.get('/dashboard', requirePlatformRole, async (req, res, next) => {
     }
 
     res.json({
+      computed_at: platformTruth.computed_at,
       range: { from, to },
       definitions: {
+        ...platformTruth.definitions,
         totalTemples: 'All registered temples in PostgreSQL.',
         activeTemples: 'Temples with status = verified.',
         inactiveTemples: 'Temples in inactive, suspended, rejected, or archived status.',
         pendingVerifications: 'Temples awaiting verification review.',
-        mrr: 'Sum of monthly-equivalent prices of active non-pilot subscriptions.',
-        collectionsThisMonth: 'Net paid invoices (amount − refunds) in the current month.',
         subscriptions: 'Count of subscriptions by active, trial, grace, and expired status.',
         openTickets: 'Support tickets not yet resolved or closed.',
       },
@@ -205,6 +191,8 @@ router.get('/dashboard', requirePlatformRole, async (req, res, next) => {
         oldestPendingHours,
         mrr,
         collectionsThisMonth,
+        bookingVolume: platformTruth.bookingVolume,
+        donationVolume: platformTruth.donationVolume,
         subscriptionsByStatus,
         openTickets,
         slaBreachedTickets,
@@ -228,6 +216,140 @@ router.get('/dashboard', requirePlatformRole, async (req, res, next) => {
         topActiveTemples: topActiveRes.rows,
         dormantTemples: dormantRes.rows,
         nearingCapTemples,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Phase 8: Temple Health Radar, Onboarding Concierge, Dunning Queue & Safety Centre
+router.get('/command-radar', requirePlatformRole, async (_req, res, next) => {
+  try {
+    const [templesRes, subsRes, bookings30Res, impAuditRes, activeImpRes, users2faRes, integRes] = await Promise.all([
+      query(
+        `SELECT t.id, t.name, t.city, t.state, t.status, t.verification_status, t.documents, t.last_activity_at, t.created_at,
+                sp.name AS plan_name
+         FROM temples t LEFT JOIN subscription_plans sp ON sp.id = t.plan_id ORDER BY t.id ASC`
+      ),
+      query(
+        `SELECT ts.*, t.name AS temple_name, sp.name AS plan_name
+         FROM temple_subscriptions ts
+         JOIN temples t ON t.id = ts.temple_id
+         LEFT JOIN subscription_plans sp ON sp.id = ts.plan_id
+         ORDER BY ts.id DESC`
+      ),
+      query(
+        `SELECT temple_id, COUNT(*)::int AS cnt
+         FROM bookings
+         WHERE created_at >= NOW() - INTERVAL '30 days'
+         GROUP BY temple_id`
+      ),
+      query(
+        `SELECT id, actor_email, action, entity_id, temple_id, new_value, created_at
+         FROM audit_logs
+         WHERE action IN ('support.impersonation_started', 'support.impersonation_ended')
+         ORDER BY id DESC LIMIT 15`
+      ),
+      query(
+        `SELECT id, jti, user_email, impersonated_by_email, impersonation_reason, expires_at, created_at
+         FROM user_sessions
+         WHERE is_impersonation = TRUE AND revoked_at IS NULL AND expires_at > NOW()
+         ORDER BY id DESC LIMIT 10`
+      ),
+      query(
+        `SELECT COUNT(*)::int AS total,
+                COUNT(*) FILTER (WHERE two_fa_enabled = TRUE)::int AS with_2fa
+         FROM users WHERE role IN ('super_admin', 'platform_admin', 'support_executive', 'platform_finance', 'read_only_auditor')`
+      ),
+      query(`SELECT value FROM platform_settings WHERE key = 'integrations' LIMIT 1`),
+    ]);
+
+    const b30Map = {};
+    for (const r of bookings30Res.rows) b30Map[r.temple_id] = r.cnt;
+
+    const latestSubByTemple = {};
+    for (const s of subsRes.rows) {
+      if (!latestSubByTemple[s.temple_id]) latestSubByTemple[s.temple_id] = s;
+    }
+
+    const healthRadar = [];
+    const onboardingChecklist = [];
+
+    for (const t of templesRes.rows) {
+      const sub = latestSubByTemple[t.id] || null;
+      const b30 = b30Map[t.id] || 0;
+      const lastAct = t.last_activity_at ? new Date(t.last_activity_at).getTime() : 0;
+      const daysInactive = lastAct ? Math.floor((Date.now() - lastAct) / 86400000) : 999;
+
+      let healthStatus = 'active';
+      let reason = 'Healthy activity';
+      if (t.status !== 'verified') {
+        healthStatus = 'onboarding';
+        reason = `Verification: ${t.verification_status || t.status}`;
+      } else if (sub && (sub.payment_failed || ['grace', 'expired'].includes(sub.status))) {
+        healthStatus = 'at_risk';
+        reason = sub.payment_failed ? 'Payment failed' : `Subscription ${sub.status}`;
+      } else if (daysInactive >= 30 && b30 === 0) {
+        healthStatus = 'dormant';
+        reason = `No activity/bookings for ${daysInactive >= 999 ? '30+' : daysInactive} days`;
+      }
+
+      const info = await getTempleUsageAndLimits(t.id);
+      const devPct = info?.effectiveLimits?.max_devotees > 0 ? Math.round((info.usage.max_devotees / info.effectiveLimits.max_devotees) * 100) : 0;
+      const bookPct = info?.effectiveLimits?.max_monthly_bookings > 0 ? Math.round((info.usage.max_monthly_bookings / info.effectiveLimits.max_monthly_bookings) * 100) : 0;
+      const usagePct = Math.max(devPct, bookPct);
+
+      healthRadar.push({
+        id: t.id,
+        name: t.name,
+        city: t.city,
+        plan_name: t.plan_name || 'Unassigned',
+        healthStatus,
+        reason,
+        usagePct,
+        upsellFlag: usagePct >= 80,
+        bookings30d: b30,
+        subscriptionStatus: sub?.status || 'none',
+      });
+
+      if (t.status !== 'verified') {
+        const docs = Array.isArray(t.documents) ? t.documents : [];
+        onboardingChecklist.push({
+          id: t.id,
+          name: t.name,
+          city: t.city,
+          status: t.status,
+          steps: {
+            trustDeed: docs.length > 0,
+            planAssigned: Boolean(t.plan_name),
+            kycVerified: t.verification_status === 'verified',
+          },
+        });
+      }
+    }
+
+    const dunningQueue = subsRes.rows.filter(
+      (s) => s.payment_failed || ['grace', 'expired'].includes(s.status)
+    );
+
+    const integ = integRes.rows[0]?.value || {};
+    const secretsStatus = {
+      emailConfigured: Boolean(integ.email?.password_encrypted),
+      smsConfigured: Boolean(integ.sms?.auth_token_encrypted),
+      whatsappConfigured: Boolean(integ.whatsapp?.access_token_encrypted),
+      billingConfigured: Boolean(integ.platform_billing?.secret_encrypted),
+    };
+
+    res.json({
+      healthRadar,
+      onboardingChecklist,
+      dunningQueue,
+      safetyCentre: {
+        recentImpersonations: impAuditRes.rows,
+        activeImpersonationSessions: activeImpRes.rows,
+        twoFaStats: users2faRes.rows[0] || { total: 0, with_2fa: 0 },
+        secretsStatus,
       },
     });
   } catch (err) {

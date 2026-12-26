@@ -15,6 +15,8 @@ import adminSettingsRoutes from './routes/adminSettings.js';
 import devoteesDonationsRoutes from './routes/devoteesDonations.js';
 import financeRoutes from './routes/finance.js';
 import templeOpsRoutes from './routes/templeOps.js';
+import devoteePortalRoutes from './routes/devoteePortal.js';
+import staffHomesRoutes from './routes/staffHomes.js';
 
 dotenv.config();
 
@@ -70,6 +72,8 @@ app.use('/api', adminSettingsRoutes);
 app.use('/api', devoteesDonationsRoutes);
 app.use('/api/finance', financeRoutes);
 app.use('/api', templeOpsRoutes);
+app.use('/api/devotee', devoteePortalRoutes);
+app.use('/api', staffHomesRoutes);
 
 app.use((err, _req, res, _next) => {
   console.error('API Error:', err);

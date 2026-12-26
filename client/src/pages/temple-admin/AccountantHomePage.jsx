@@ -1,0 +1,310 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { api, formatINR } from '../../api';
+import { useI18n } from '../../context/I18nContext';
+import { useToast } from '../../context/ToastContext';
+import { AnimatedNumber, Button, KpiCard, StatusBadge } from '../../components/ui';
+
+export default function AccountantHomePage() {
+  const { lang } = useI18n();
+  const toast = useToast();
+  const [home, setHome] = useState(null);
+  const [inbox, setInbox] = useState({ unmatched: [], matched: [] });
+  const [pack, setPack] = useState(null);
+  const [locks, setLocks] = useState([]);
+  const [lockMonth, setLockMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [schedEmail, setSchedEmail] = useState('');
+
+  function load() {
+    api.get('/finance/accountant-home').then(setHome).catch(() => {});
+    api.get('/finance/reconciliation-inbox').then(setInbox).catch(() => {});
+    api.get(`/finance/trustee-pack?month=${lockMonth}`).then((res) => {
+      setPack(res);
+      if (res?.schedule?.email) setSchedEmail(res.schedule.email);
+    }).catch(() => {});
+    api.get('/finance/period-locks').then(setLocks).catch(() => {});
+  }
+
+  useEffect(() => {
+    load();
+  }, [lockMonth]);
+
+  async function runAutoReconcile() {
+    try {
+      const res = await api.post('/finance/settlements/auto-reconcile', {});
+      toast.push(`Auto-reconciled ${res.matchedCount} of ${res.totalChecked} settlements`, { tone: 'success' });
+      load();
+    } catch (err) {
+      toast.push(err.message || 'Auto-reconcile failed', { tone: 'error' });
+    }
+  }
+
+  async function matchSettlement(settlementId, ledgerId) {
+    try {
+      await api.post(`/finance/settlements/${settlementId}/match`, { ledger_id: ledgerId });
+      toast.push('Settlement matched to Trust Ledger', { tone: 'success' });
+      load();
+    } catch (err) {
+      toast.push(err.message || 'Match failed', { tone: 'error' });
+    }
+  }
+
+  async function approveEntry(id) {
+    try {
+      await api.post(`/finance/ledger/${id}/approve`, {});
+      toast.push('Ledger entry approved & reconciled', { tone: 'success' });
+      load();
+    } catch (err) {
+      toast.push(err.message || 'Approval failed', { tone: 'error' });
+    }
+  }
+
+  async function lockPeriod() {
+    try {
+      await api.post('/finance/period-locks', { period_month: lockMonth });
+      toast.push(`Period ${lockMonth} locked`, { tone: 'success' });
+      load();
+    } catch (err) {
+      toast.push(err.message || 'Lock failed', { tone: 'error' });
+    }
+  }
+
+  async function scheduleTrusteePack(e) {
+    e.preventDefault();
+    try {
+      await api.post('/finance/trustee-pack/schedule', { enabled: true, email: schedEmail, frequency: 'monthly' });
+      toast.push('Trustee Pack email schedule saved', { tone: 'success' });
+      load();
+    } catch (err) {
+      toast.push(err.message || 'Schedule failed', { tone: 'error' });
+    }
+  }
+
+  function exportTrusteePackCsv() {
+    if (!pack) return;
+    const rows = [
+      'Section,Metric,Value',
+      `Monthly Summary,Income,${pack.monthlySummary.income}`,
+      `Monthly Summary,Expense,${pack.monthlySummary.expense}`,
+      `Monthly Summary,Net Surplus,${pack.monthlySummary.netSurplus}`,
+      `80G Donations,Count,${pack.donations80g.count}`,
+      `80G Donations,Total,${pack.donations80g.total}`,
+      ...(pack.budgetVsActual || []).map((c) => `Category (${c.entry_type}),${c.category},${c.actual}`),
+    ];
+    const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `trustee-pack-${pack.month}.csv`;
+    a.click();
+  }
+
+  if (!home) {
+    return <div className="p-8 text-on-surface-variant">Loading Trust Treasury &amp; Accountant Desk...</div>;
+  }
+
+  return (
+    <div className="flex flex-col gap-6 animate-page-enter">
+      {/* Header & Template Morning Briefing */}
+      <section className="rounded-md bg-gradient-to-r from-surface-container-lowest to-tertiary-container/35 border border-tertiary/40 p-5 shadow-card">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="max-w-3xl">
+            <div className="text-label-sm uppercase tracking-wider text-primary-text font-semibold">
+              {lang === 'ta' ? 'கருவூலம் & கணக்கியல் முகப்பு' : 'Trust Treasury & Accountant Desk'}
+            </div>
+            <h1 className="font-display text-headline-lg text-on-surface mt-0.5">
+              {lang === 'ta' ? 'காலை கருவூல அறிக்கை' : 'Morning Treasury Briefing'}
+            </h1>
+            <p className="text-body-md text-on-surface mt-1.5 font-medium">
+              {lang === 'ta' ? home.briefing.ta : home.briefing.en}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/admin/finance" className="px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest text-label-md font-label">
+              Full Trust Ledger
+            </Link>
+            <Button variant="primary" size="md" icon="auto_fix_high" onClick={runAutoReconcile}>
+              Auto-Reconcile Exact Matches
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* KPIs */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-stagger">
+        <KpiCard label="Today's Posted Collection" value={<AnimatedNumber value={home.totals.todayTotal} formatter={formatINR} />} icon="today" to="/admin/finance?date=today" />
+        <KpiCard label="Total Trust Income" value={<AnimatedNumber value={home.totals.totalIncome} formatter={formatINR} />} icon="trending_up" accent="success" to="/admin/finance" />
+        <KpiCard label="Net Trust Balance" value={<AnimatedNumber value={home.totals.netBalance} formatter={formatINR} />} icon="account_balance" to="/admin/finance" />
+        <KpiCard label="Unmatched Settlements" value={home.unmatchedCount} subtext={`Pending: ${formatINR(home.unmatchedTotal)}`} icon="sync_problem" accent={home.unmatchedCount > 0 ? 'warning' : 'default'} />
+      </section>
+
+      {/* Daily Collection Story + Rule-Based Anomaly Alerts */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <section className="lg:col-span-6 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-title text-title-lg">Daily Collection Story (Drill-Through)</h2>
+            <Link to="/admin/bookings?date=today" className="text-label-sm text-primary-text hover:underline">Drill to Bookings →</Link>
+          </div>
+          {home.dailyStory.length === 0 ? (
+            <div className="text-body-md text-on-surface-variant">No posted income entries yet today.</div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {home.dailyStory.map((s) => (
+                <Link key={s.payment_mode} to="/admin/finance" className="p-3 rounded-DEFAULT bg-surface-container-low border border-outline-variant flex items-center justify-between hover:border-primary">
+                  <div>
+                    <div className="font-medium">{s.payment_mode || 'Manual'}</div>
+                    <div className="text-label-sm text-on-surface-variant">{s.count} transactions today</div>
+                  </div>
+                  <span className="font-mono font-bold text-status-confirmed">{formatINR(s.total)}</span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="lg:col-span-6 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+          <h2 className="font-title text-title-lg mb-3">Rule-Based Anomaly Alerts ({home.anomalies.length})</h2>
+          {home.anomalies.length === 0 ? (
+            <div className="p-3 rounded bg-status-confirmed-bg/40 text-status-confirmed text-body-md">
+              All clear — no cash variances, duplicate postings, or high-value refunds detected.
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {home.anomalies.map((a) => (
+                <Link key={a.id} to={a.to} className="p-3 rounded-DEFAULT bg-status-pending-bg/40 border border-status-pending/40 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-semibold text-label-md text-on-surface">{a.type}</div>
+                    <div className="text-label-sm text-on-surface-variant">{a.message}</div>
+                  </div>
+                  <StatusBadge status={a.severity === 'high' ? 'cancelled' : 'pending'} label={a.severity} />
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Reconciliation Inbox + Approval Queue */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <section className="lg:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-title text-title-lg">Reconciliation Inbox ({inbox.unmatched.length} Unmatched)</h2>
+            <Button variant="outline" size="sm" onClick={runAutoReconcile}>Exact Auto-Match</Button>
+          </div>
+          {inbox.unmatched.length === 0 ? (
+            <div className="p-4 rounded bg-surface-container-low text-body-md text-on-surface-variant">
+              All gateway settlements are reconciled ({inbox.matched.length} matched).
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {inbox.unmatched.map((s) => (
+                <div key={s.id} className="p-3.5 rounded-md border border-outline-variant bg-surface-container-low flex flex-col gap-2">
+                  <div className="flex justify-between items-center">
+                    <div className="font-mono font-semibold">{s.utr_ref} • {formatINR(s.amount)}</div>
+                    <span className="text-label-sm text-on-surface-variant">{String(s.settlement_date).slice(0, 10)} ({s.mode})</span>
+                  </div>
+                  {s.suggestions?.length > 0 && (
+                    <div className="flex flex-col gap-1.5 pt-2 border-t border-outline-variant">
+                      <div className="text-label-sm text-primary-text font-semibold">Near-Match Suggestions (Rule-Based):</div>
+                      {s.suggestions.map((sug) => (
+                        <div key={sug.id} className="flex items-center justify-between gap-2 text-label-sm bg-surface-container-lowest p-2 rounded border border-outline-variant">
+                          <span>#{sug.id} {sug.description} • {formatINR(sug.amount)} ({sug.reasons.join(', ')})</span>
+                          <Button variant="primary" size="sm" onClick={() => matchSettlement(s.id, sug.id)}>Match</Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="lg:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card flex flex-col gap-4">
+          <div>
+            <h2 className="font-title text-title-lg mb-2">Approval Queue ({home.approvalQueue.length})</h2>
+            {home.approvalQueue.length === 0 ? (
+              <div className="text-body-md text-on-surface-variant">No pending approvals.</div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {home.approvalQueue.map((e) => (
+                  <div key={e.id} className="p-3 rounded bg-surface-container-low border border-outline-variant flex items-center justify-between gap-2">
+                    <div>
+                      <div className="font-medium">{e.category} — {formatINR(e.amount)}</div>
+                      <div className="text-label-sm text-on-surface-variant">{e.description}</div>
+                    </div>
+                    <Button variant="primary" size="sm" onClick={() => approveEntry(e.id)}>Approve</Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="pt-3 border-t border-outline-variant">
+            <h3 className="font-title text-title-md mb-2">Period Lock (Month Close)</h3>
+            <div className="flex gap-2">
+              <input type="month" value={lockMonth} onChange={(e) => setLockMonth(e.target.value)} className="px-3 py-1.5 rounded border border-outline font-mono" />
+              <Button variant="outline" size="sm" icon="lock" onClick={lockPeriod}>Lock Period</Button>
+            </div>
+            {locks.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {locks.map((l) => (
+                  <span key={l.id} className="px-2 py-0.5 rounded bg-surface-container text-label-sm font-mono">
+                    🔒 {l.period_month}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+
+      {/* One-Click Trustee Report Pack */}
+      {pack && (
+        <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-title text-title-lg">One-Click Trustee Report Pack ({pack.month})</h2>
+              <p className="text-label-sm text-on-surface-variant">Monthly Statement, 80G Summary, Festival P&amp;L &amp; Budget vs Actual — reconciled to Trust Ledger</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" icon="download" onClick={exportTrusteePackCsv}>Export Excel/CSV</Button>
+              <Button variant="primary" size="sm" icon="print" onClick={() => window.print()}>Print / PDF Pack</Button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div className="p-3 rounded bg-surface-container-low border border-outline-variant">
+              <div className="text-label-sm text-on-surface-variant">Monthly Income</div>
+              <div className="font-mono text-title-md font-bold text-status-confirmed">{formatINR(pack.monthlySummary.income)}</div>
+            </div>
+            <div className="p-3 rounded bg-surface-container-low border border-outline-variant">
+              <div className="text-label-sm text-on-surface-variant">Monthly Expense</div>
+              <div className="font-mono text-title-md font-bold text-error">{formatINR(pack.monthlySummary.expense)}</div>
+            </div>
+            <div className="p-3 rounded bg-surface-container-low border border-outline-variant">
+              <div className="text-label-sm text-on-surface-variant">Net Surplus</div>
+              <div className="font-mono text-title-md font-bold">{formatINR(pack.monthlySummary.netSurplus)}</div>
+            </div>
+            <div className="p-3 rounded bg-surface-container-low border border-outline-variant">
+              <div className="text-label-sm text-on-surface-variant">80G Donations ({pack.donations80g.count})</div>
+              <div className="font-mono text-title-md font-bold text-primary-text">{formatINR(pack.donations80g.total)}</div>
+            </div>
+          </div>
+
+          <form onSubmit={scheduleTrusteePack} className="flex flex-wrap items-center gap-2 pt-3 border-t border-outline-variant">
+            <span className="text-label-md font-label">Scheduled Monthly Email:</span>
+            <input
+              type="email"
+              placeholder="trustee@temple.org"
+              value={schedEmail}
+              onChange={(e) => setSchedEmail(e.target.value)}
+              className="px-3 py-1.5 rounded border border-outline"
+              required
+            />
+            <Button type="submit" variant="outline" size="sm" icon="schedule_send">Save Schedule</Button>
+          </form>
+        </section>
+      )}
+    </div>
+  );
+}

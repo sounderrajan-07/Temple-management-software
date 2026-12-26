@@ -226,8 +226,38 @@ export async function initDatabase({ forceReseed = false } = {}) {
     WHERE verification_status IS NULL OR (status = 'verified' AND verification_status = 'pending')
   `);
 
+  await query(`ALTER TABLE donations ADD COLUMN IF NOT EXISTS show_on_donor_wall BOOLEAN NOT NULL DEFAULT FALSE`);
+  await query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS sanctum_status VARCHAR(24) NOT NULL DEFAULT 'queued'`);
+  await query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS prep_checklist JSONB NOT NULL DEFAULT '{"kalasam":false,"flowers":false,"dravya":false,"deepam":false,"prasad":false}'::jsonb`);
+  await query(`
+    UPDATE role_permissions
+    SET can_view = FALSE, can_create = FALSE, can_edit = FALSE, can_delete = FALSE, can_approve = FALSE
+    WHERE role_name = 'priest' AND module IN ('Finance Ledger', 'Donations', 'Settings & RBAC')
+  `);
+
   const existing = await query('SELECT COUNT(*)::int AS cnt FROM temples');
   if (existing.rows[0].cnt > 0 && !forceReseed) {
+    const existingAudit = await query('SELECT COUNT(*)::int AS cnt FROM audit_logs');
+    if (existingAudit.rows[0].cnt === 0) {
+      await query(`
+        INSERT INTO audit_logs (actor_email, actor_role, action, entity_type, entity_id, temple_id, new_value)
+        VALUES
+          ('superadmin@templeos.in', 'super_admin', 'platform.initialized', 'platform_settings', 'feature_flags', NULL, '{"demo_mode_enabled":true,"seeded":true}'::jsonb),
+          ('superadmin@templeos.in', 'super_admin', 'temple.verified', 'temple', '1', 1, '{"status":"verified","name":"Sri Kapaleeshwarar Temple"}'::jsonb),
+          ('admin@kapaleeshwarar.org', 'temple_admin', 'darshan.updated', 'live_darshan_updates', '1', 1, '{"darshan_status":"Sarva Darshan Open","queue_wait_mins":15}'::jsonb)
+      `);
+    }
+    const existingMedia = await query('SELECT COUNT(*)::int AS cnt FROM temple_media');
+    if (existingMedia.rows[0].cnt === 0) {
+      await query(`
+        INSERT INTO temple_media (temple_id, category, url, title_en, title_ta, alt_en, alt_ta, crop_focus, is_hero, is_gallery)
+        VALUES
+          (1, 'temple', '/images/temple-hero.png', 'Sri Kapaleeshwarar Rajagopuram', 'ஸ்ரீ கபாலீஸ்வரர் ராஜகோபுரம்', 'Golden hour view of Sri Kapaleeshwarar Temple gopuram in Mylapore', 'மயிலாப்பூர் ஸ்ரீ கபாலீஸ்வரர் கோவில் ராஜகோபுரம்', 'center', TRUE, TRUE),
+          (1, 'deity', '/images/deity-sanctum.png', 'Sanctum Deepam & Sacred Offerings', 'கருவறை தீபம் மற்றும் புனித அர்ச்சனை', 'Brass kuthuvilakku oil lamp with jasmine and marigold garlands', 'மல்லிகை மற்றும் சாமந்தி மாலையுடன் பித்தளை குத்துவிளக்கு', 'center', FALSE, TRUE),
+          (1, 'festival', '/images/festival-deepam.png', 'Karthigai Deepam Mahotsavam', 'கார்த்திகை தீபப் பெருவிழா', 'Rows of glowing ghee oil lamps lit on temple stone steps', 'கோவில் படிக்கட்டுகளில் ஏற்றப்பட்ட கார்த்திகை தீப விளக்குகள்', 'center', FALSE, TRUE),
+          (1, 'annadhanam', '/images/annadhanam-prasad.png', 'Daily Annadhanam Prasadam', 'தினசரி அன்னதான பிரசாதம்', 'Traditional South Indian Annadhanam served on fresh banana leaf', 'வாழை இலையில் பரிமாறப்படும் திருக்கோவில் அன்னதான பிரசாதம்', 'center', FALSE, TRUE)
+      `);
+    }
     return { seeded: false };
   }
 
@@ -408,6 +438,24 @@ export async function initDatabase({ forceReseed = false } = {}) {
        'Namaste Ananya Krishnan! Your Rudra Abhishekam (BK-2026-1041) at 06:30 AM is confirmed. Gotra: Bharadwaja.', 'delivered'),
       (1, 'Lakshmi Narayanan', '+91 94440 88219', 'Email', 'donation_80g_receipt',
        'Thank you for your ₹11,000 offering toward Daily Annadhanam. Receipt DON-80G-9012 is attached.', 'delivered')
+  `);
+
+  // 15. Initial Audit Logs & Temple Media (after temples exist)
+  await query(`
+    INSERT INTO audit_logs (actor_email, actor_role, action, entity_type, entity_id, temple_id, new_value)
+    VALUES
+      ('superadmin@templeos.in', 'super_admin', 'platform.initialized', 'platform_settings', 'feature_flags', NULL, '{"demo_mode_enabled":true,"seeded":true}'::jsonb),
+      ('superadmin@templeos.in', 'super_admin', 'temple.verified', 'temple', '1', 1, '{"status":"verified","name":"Sri Kapaleeshwarar Temple"}'::jsonb),
+      ('admin@kapaleeshwarar.org', 'temple_admin', 'darshan.updated', 'live_darshan_updates', '1', 1, '{"darshan_status":"Sarva Darshan Open","queue_wait_mins":15}'::jsonb)
+  `);
+
+  await query(`
+    INSERT INTO temple_media (temple_id, category, url, title_en, title_ta, alt_en, alt_ta, crop_focus, is_hero, is_gallery)
+    VALUES
+      (1, 'temple', '/images/temple-hero.png', 'Sri Kapaleeshwarar Rajagopuram', 'ஸ்ரீ கபாலீஸ்வரர் ராஜகோபுரம்', 'Golden hour view of Sri Kapaleeshwarar Temple gopuram in Mylapore', 'மயிலாப்பூர் ஸ்ரீ கபாலீஸ்வரர் கோவில் ராஜகோபுரம்', 'center', TRUE, TRUE),
+      (1, 'deity', '/images/deity-sanctum.png', 'Sanctum Deepam & Sacred Offerings', 'கருவறை தீபம் மற்றும் புனித அர்ச்சனை', 'Brass kuthuvilakku oil lamp with jasmine and marigold garlands', 'மல்லிகை மற்றும் சாமந்தி மாலையுடன் பித்தளை குத்துவிளக்கு', 'center', FALSE, TRUE),
+      (1, 'festival', '/images/festival-deepam.png', 'Karthigai Deepam Mahotsavam', 'கார்த்திகை தீபப் பெருவிழா', 'Rows of glowing ghee oil lamps lit on temple stone steps', 'கோவில் படிக்கட்டுகளில் ஏற்றப்பட்ட கார்த்திகை தீப விளக்குகள்', 'center', FALSE, TRUE),
+      (1, 'annadhanam', '/images/annadhanam-prasad.png', 'Daily Annadhanam Prasadam', 'தினசரி அன்னதான பிரசாதம்', 'Traditional South Indian Annadhanam served on fresh banana leaf', 'வாழை இலையில் பரிமாறப்படும் திருக்கோவில் அன்னதான பிரசாதம்', 'center', FALSE, TRUE)
   `);
 
   return { seeded: true };

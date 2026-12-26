@@ -18,8 +18,10 @@ const ALL_MODULES = [
 export default function PlatformSettingsPage() {
   const [tab, setTab] = useState('platform');
   const [cfg, setCfg] = useState(null);
+  const [loadError, setLoadError] = useState('');
   const [secrets, setSecrets] = useState({ email_pwd: '', sms_token: '', wa_token: '', billing_secret: '' });
   const [testResult, setTestResult] = useState(null);
+  const [launchCheck, setLaunchCheck] = useState(null);
   const [toast, setToast] = useState('');
 
   function showToast(msg) {
@@ -28,12 +30,22 @@ export default function PlatformSettingsPage() {
   }
 
   function load() {
-    api.get('/super/settings').then(setCfg).catch(() => {});
+    setLoadError('');
+    api.get('/super/settings').then(setCfg).catch((err) => setLoadError(err.message || 'Failed to load platform settings'));
   }
 
   useEffect(() => {
     load();
   }, []);
+
+  if (loadError) {
+    return (
+      <div className="p-6 rounded-md bg-status-cancelled-bg border border-status-cancelled/30 text-status-cancelled flex items-center justify-between gap-4">
+        <span>{loadError}</span>
+        <button onClick={load} className="px-3 py-1.5 rounded-DEFAULT border border-current text-label-md">Retry</button>
+      </div>
+    );
+  }
 
   if (!cfg) return <div className="p-8 text-on-surface-variant">Loading platform settings...</div>;
 
@@ -292,6 +304,26 @@ export default function PlatformSettingsPage() {
             </label>
           </div>
 
+          <div className="p-4 rounded-md border border-status-pending/40 bg-status-pending-bg/30 flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div>
+                <h3 className="font-title text-title-md text-on-surface">Demo Kill Switch (Testing vs Production)</h3>
+                <p className="text-body-md text-on-surface-variant">
+                  When OFF, all Quick Demo Login buttons, pre-filled demo credentials, and password hints are hidden across Sign In modals and public pages.
+                </p>
+              </div>
+              <label className="flex items-center gap-2 font-label text-label-md cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={cfg.feature_flags.demo_mode_enabled !== false}
+                  onChange={(e) => setCfg({ ...cfg, feature_flags: { ...cfg.feature_flags, demo_mode_enabled: e.target.checked } })}
+                  className="w-4 h-4 accent-primary"
+                />
+                <span>{cfg.feature_flags.demo_mode_enabled !== false ? 'Demo Mode ON (Testing)' : 'Demo Mode KILLED (Production Safe)'}</span>
+              </label>
+            </div>
+          </div>
+
           <div className="pt-4 border-t border-outline-variant">
             <h3 className="font-title text-title-md mb-2">Global Module Kill-Switches (Check to disable platform-wide)</h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -313,6 +345,64 @@ export default function PlatformSettingsPage() {
             <button onClick={() => saveSection({ feature_flags: cfg.feature_flags })} className="px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
               Save Feature Flags
             </button>
+          </div>
+
+          {/* Launch Readiness Checklist */}
+          <div className="pt-4 border-t border-outline-variant flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-title text-title-md">Production Launch Readiness Checklist</h3>
+                <p className="text-label-sm text-on-surface-variant">Disable demo logins, rotate default passwords, revoke all sessions, and verify logged-out security</p>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await api.get('/super/launch/security-check').catch(() => null);
+                  if (res) setLaunchCheck(res);
+                }}
+                className="px-3 py-1.5 rounded-DEFAULT border border-outline text-label-md"
+              >
+                Run Security Check
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  await api.post('/super/launch/kill-demo', {});
+                  load();
+                  showToast('Demo Kill Switch activated (demo_mode_enabled = false).');
+                }}
+                className="px-3.5 py-2 rounded-DEFAULT bg-error text-on-error text-label-md font-label"
+              >
+                1. Kill Demo Access
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const r = await api.post('/super/launch/revoke-all-sessions', {});
+                  showToast(`Revoked ${r.revokedCount} active sessions.`);
+                }}
+                className="px-3.5 py-2 rounded-DEFAULT border border-outline text-label-md font-label"
+              >
+                2. Invalidate All Sessions
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const r = await api.post('/super/launch/rotate-demo-passwords', {});
+                  showToast(`Rotated ${r.rotatedCount} demo account passwords.`);
+                }}
+                className="px-3.5 py-2 rounded-DEFAULT border border-outline text-label-md font-label"
+              >
+                3. Rotate Demo Passwords
+              </button>
+            </div>
+            {launchCheck && (
+              <div className="p-3 rounded bg-surface-container-low border border-outline-variant text-label-sm font-mono">
+                demo_mode_enabled={String(launchCheck.demo_mode_enabled)} • active_sessions={launchCheck.active_sessions} • audit_logs={launchCheck.audit_count} • ai_enabled={String(launchCheck.ai_enabled)} • pii_routes_locked={String(launchCheck.pii_routes_locked)}
+              </div>
+            )}
           </div>
         </div>
       )}

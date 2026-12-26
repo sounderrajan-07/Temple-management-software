@@ -260,6 +260,22 @@ export default function SupportTicketsPage() {
                   </div>
 
                   <form onSubmit={sendReply} className="flex flex-col gap-2 pt-3 border-t border-outline-variant">
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        { label: 'TA: 80G Resent', text: 'வணக்கம்! உங்கள் 80G ரசீது மீண்டும் அனுப்பப்பட்டுள்ளது.' },
+                        { label: 'TA: Darshan Synced', text: 'வணக்கம்! நேரடி தரிசன நிலை புதுப்பிக்கப்பட்டது.' },
+                        { label: 'EN: Grace Extended', text: 'Namaste! Your subscription grace period has been extended by 7 days.' },
+                      ].map((tpl) => (
+                        <button
+                          key={tpl.label}
+                          type="button"
+                          onClick={() => setReplyText(tpl.text)}
+                          className="px-2 py-1 rounded bg-tertiary-container/60 text-on-tertiary-container text-label-sm hover:bg-tertiary-container"
+                        >
+                          {tpl.label}
+                        </button>
+                      ))}
+                    </div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <select
                         value=""
