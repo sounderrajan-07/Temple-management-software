@@ -138,6 +138,14 @@ export function KpiCard({
   return content;
 }
 
+export function PageContainer({ children, variant = 'fluid', className = '' }) {
+  const widthClass =
+    variant === 'public'
+      ? 'w-full px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-20'
+      : 'w-full';
+  return <div className={`${widthClass} flex flex-col gap-5 sm:gap-6 ${className}`}>{children}</div>;
+}
+
 export function DataTable({
   columns = [],
   rows = [],
@@ -195,7 +203,7 @@ export function DataTable({
 
   return (
     <div>
-      <div className="overflow-x-auto max-h-[460px]">
+      <div className="overflow-x-auto max-h-[55vh] lg:max-h-[64vh]">
         <table className="w-full text-left border-collapse">
           <thead className="sticky top-0 z-10 bg-surface-container text-label-md font-label text-on-surface-variant border-b border-outline-variant">
             <tr>
@@ -216,13 +224,15 @@ export function DataTable({
             {pagedRows.map((row, idx) => (
               <tr
                 key={row[keyField] ?? idx}
-                className="odd:bg-surface-container-lowest even:bg-surface-container-low/45 hover:bg-primary-container/25 transition-colors"
+                className="group odd:bg-surface-container-lowest even:bg-surface-container-low/45 hover:bg-primary-container/25 transition-colors"
               >
                 {columns.map((col, cIdx) => (
                   <td
                     key={col.key}
                     className={`${cellPad} text-on-surface ${col.align === 'right' ? 'text-right' : ''} ${
-                      cIdx === 0 ? 'sticky left-0 z-[5] bg-surface-container-lowest' : ''
+                      cIdx === 0
+                        ? 'sticky left-0 z-[5] bg-surface-container-lowest group-even:bg-surface-container-low group-hover:bg-primary-container/25'
+                        : ''
                     } ${col.className || ''}`}
                   >
                     {col.render ? col.render(row) : row[col.key]}

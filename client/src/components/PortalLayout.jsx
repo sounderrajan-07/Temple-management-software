@@ -297,8 +297,8 @@ export default function PortalLayout({ children, darshan }) {
 
       {/* Left Sidebar */}
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-40 shrink-0 bg-surface-container-lowest border-r border-outline-variant flex flex-col justify-between transition-all duration-200 ${
-          sidebarCollapsed ? 'w-64 lg:w-[76px]' : 'w-64'
+        className={`fixed lg:sticky lg:top-0 lg:h-screen inset-y-0 left-0 z-40 shrink-0 bg-surface-container-lowest border-r border-outline-variant flex flex-col justify-between transition-all duration-200 ${
+          sidebarCollapsed ? 'w-64 lg:w-[76px]' : 'w-64 xl:w-[272px]'
         } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
         <div className="overflow-y-auto flex-1">
@@ -452,7 +452,7 @@ export default function PortalLayout({ children, darshan }) {
 
       {/* Main Workspace */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-16 bg-surface-container-lowest border-b border-outline-variant px-4 lg:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
+        <header className="h-16 bg-surface-container-lowest border-b border-outline-variant px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-12 flex items-center justify-between gap-4 sticky top-0 z-20">
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setSidebarOpen(true)}
@@ -487,7 +487,7 @@ export default function PortalLayout({ children, darshan }) {
                 title="Global Search (Ctrl+K)"
               >
                 <span className="material-symbols-outlined text-[18px]">search</span>
-                <span className="hidden md:inline max-w-[140px] truncate">{t('common.search')}...</span>
+                <span className="hidden md:inline max-w-[140px] 2xl:max-w-[220px] truncate">{t('common.search')}...</span>
                 <kbd className="hidden lg:inline px-1.5 py-0.5 text-[10px] font-mono bg-surface-container-lowest border border-outline-variant rounded">
                   Ctrl+K
                 </kbd>
@@ -771,9 +771,10 @@ export default function PortalLayout({ children, darshan }) {
           </div>
         )}
 
-        <main className="p-4 lg:p-6 flex-1">
+        <main className="w-full p-4 sm:p-6 lg:p-8 xl:px-10 2xl:px-12 flex-1 flex flex-col">
           {!user ? (
-            <div className="max-w-lg mx-auto mt-10 bg-surface-container-lowest border border-outline-variant rounded-md p-6 shadow-sm text-center flex flex-col items-center gap-3">
+            <div className="flex-1 flex items-center justify-center py-8">
+              <div className="max-w-lg w-full bg-surface-container-lowest border border-outline-variant rounded-md p-6 sm:p-8 shadow-sm text-center flex flex-col items-center gap-3">
               <div className="w-12 h-12 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center">
                 <span className="material-symbols-outlined text-[24px]">lock</span>
               </div>
@@ -799,9 +800,11 @@ export default function PortalLayout({ children, darshan }) {
                   Demo {isSuper ? 'Super Admin' : 'Temple Admin'} Login
                 </button>
               </div>
+              </div>
             </div>
           ) : isSuper && !PLATFORM_ROLES.includes(user.role) ? (
-            <div className="max-w-lg mx-auto mt-10 bg-surface-container-lowest border border-error/30 rounded-md p-6 shadow-sm text-center flex flex-col items-center gap-3">
+            <div className="flex-1 flex items-center justify-center py-8">
+              <div className="max-w-lg w-full bg-surface-container-lowest border border-error/30 rounded-md p-6 sm:p-8 shadow-sm text-center flex flex-col items-center gap-3">
               <div className="w-12 h-12 rounded-full bg-error-container text-on-error-container flex items-center justify-center">
                 <span className="material-symbols-outlined text-[24px]">gpp_bad</span>
               </div>
@@ -822,6 +825,7 @@ export default function PortalLayout({ children, darshan }) {
                 >
                   Switch Account
                 </button>
+              </div>
               </div>
             </div>
           ) : (

@@ -69,7 +69,7 @@ export default function FestivalsPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
           {festivals.map((f) => {
             const budget = Number(f.budget || 0);
             const collected = Number(f.collected || 0);

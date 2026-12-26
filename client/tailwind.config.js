@@ -4,6 +4,10 @@ export default {
   darkMode: 'class',
   theme: {
     extend: {
+      screens: {
+        '3xl': '1800px',
+        '4xl': '2200px',
+      },
       colors: {
         saffron: '#E8751A',
         'temple-maroon': '#7A1F2B',

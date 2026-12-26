@@ -91,17 +91,17 @@ export default function PublicWebsitePage() {
     <div className="min-h-screen bg-surface text-on-surface" style={{ '--temple-primary': primaryColor }}>
       {/* Top Navbar */}
       <header className="bg-surface-container-lowest border-b border-outline-variant sticky top-0 z-30">
-        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <img src={temple?.branding?.logo_url || '/images/asset_1.png'} alt={temple?.name || 'Temple'} className="w-10 h-10 rounded-full object-cover border border-outline-variant" />
-            <div>
-              <div className="font-display text-title-lg">{temple?.name || 'Sri Kapaleeshwarar Temple'}</div>
-              <div className="text-label-sm text-on-surface-variant">
+        <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-20 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <img src={temple?.branding?.logo_url || '/images/asset_1.png'} alt={temple?.name || 'Temple'} className="w-10 h-10 rounded-full object-cover border border-outline-variant shrink-0" />
+            <div className="min-w-0">
+              <div className="font-display text-title-lg truncate">{temple?.name || 'Sri Kapaleeshwarar Temple'}</div>
+              <div className="text-label-sm text-on-surface-variant truncate">
                 {temple ? `${temple.city}, ${temple.state}` : 'Mylapore, Chennai'} • Official Portal • {(temple?.branding?.language || 'en').toUpperCase()}
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <Link to="/mobile" className="px-3 py-1.5 rounded-DEFAULT border border-outline text-label-md hover:bg-surface-container-low">
               Mobile App
             </Link>
@@ -126,8 +126,8 @@ export default function PublicWebsitePage() {
 
       {/* Live Darshan Banner */}
       {darshan && (
-        <div className="bg-secondary text-on-secondary py-2.5 px-4">
-          <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 text-label-md">
+        <div className="bg-secondary text-on-secondary py-2.5 px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-20">
+          <div className="w-full flex flex-wrap items-center justify-between gap-2 text-label-md">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-green-400 animate-pulse" />
               <span>LIVE: {darshan.darshan_status}</span>
@@ -141,7 +141,7 @@ export default function PublicWebsitePage() {
       )}
 
       {bannerMsg && (
-        <div className="max-w-6xl mx-auto mt-4 px-4">
+        <div className="w-full mt-4 px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-20">
           <div className="p-3.5 rounded-md bg-status-confirmed-bg text-status-confirmed border border-status-confirmed/30 flex justify-between">
             <span>{bannerMsg}</span>
             <button onClick={() => setBannerMsg('')} className="font-bold">✕</button>
@@ -149,28 +149,28 @@ export default function PublicWebsitePage() {
         </div>
       )}
 
-      <main className="max-w-6xl mx-auto px-4 py-8 flex flex-col gap-12">
+      <main className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-20 py-6 sm:py-8 lg:py-10 flex flex-col gap-10 lg:gap-12">
         {/* Hero */}
         <section className="rounded-lg overflow-hidden bg-surface-container-lowest border border-outline-variant shadow-sm grid grid-cols-1 md:grid-cols-12">
-          <div className="md:col-span-7 p-8 flex flex-col justify-center gap-4">
+          <div className="md:col-span-7 xl:col-span-7 p-6 sm:p-8 lg:p-10 xl:p-12 flex flex-col justify-center gap-4">
             <span className="inline-block w-fit px-3 py-1 rounded-full bg-primary-container text-on-primary-container text-label-sm">
               Official Devasthanam Portal
             </span>
-            <h1 className="font-display text-display-md text-on-surface">
+            <h1 className="font-display text-headline-lg sm:text-display-md 2xl:text-display-lg text-on-surface">
               {temple?.name || 'Sacred Heritage, Daily Sevas & Live Darshan'}
             </h1>
-            <p className="text-body-lg text-on-surface-variant">
+            <p className="text-body-lg text-on-surface-variant max-w-3xl">
               {temple
                 ? `${temple.deity} • Timings: ${temple.timings || '06:00 AM - 09:00 PM'}${temple.phone ? ` • ${temple.phone}` : ''}`
                 : 'Book Rudra Abhishekam, Navagraha Archana, or sponsor Daily Annadhanam online with instant Sankalpa confirmation.'}
             </p>
             {darshan?.advisory_note && (
-              <div className="p-3 rounded-DEFAULT bg-surface-container-low border border-outline-variant text-body-md">
+              <div className="p-3.5 rounded-DEFAULT bg-surface-container-low border border-outline-variant text-body-md max-w-3xl">
                 <strong>Temple Advisory:</strong> {darshan.advisory_note}
               </div>
             )}
           </div>
-          <div className="md:col-span-5 min-h-[240px]">
+          <div className="md:col-span-5 xl:col-span-5 min-h-[240px] lg:min-h-[340px] xl:min-h-[400px]">
             <img src="/images/asset_1.png" alt="Sri Kapaleeshwarar" className="w-full h-full object-cover" />
           </div>
         </section>
@@ -179,9 +179,9 @@ export default function PublicWebsitePage() {
         {announcements.length > 0 && (
           <section className="flex flex-col gap-3">
             <h2 className="font-display text-headline-md">Temple Announcements</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4 gap-4 lg:gap-5">
               {announcements.slice(0, 4).map((a) => (
-                <div key={a.id} className="p-4 rounded-md bg-tertiary-container/40 border border-tertiary/30">
+                <div key={a.id} className="p-4 lg:p-5 rounded-md bg-tertiary-container/40 border border-tertiary/30">
                   <div className="text-label-sm uppercase text-primary-text font-semibold">{a.priority} • {a.language}</div>
                   <div className="font-title text-title-md mt-1">{a.title}</div>
                   <p className="text-body-md text-on-surface-variant mt-1">{a.body}</p>
@@ -194,7 +194,7 @@ export default function PublicWebsitePage() {
         {/* Featured Poojas & Sevas */}
         <section className="flex flex-col gap-4">
           <h2 className="font-display text-headline-lg">Featured Poojas &amp; Sevas</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 3xl:grid-cols-5 gap-5">
             {services.map((s) => (
               <div key={s.id} className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm flex flex-col justify-between gap-4">
                 <div>
@@ -217,7 +217,7 @@ export default function PublicWebsitePage() {
         </section>
 
         {/* Annadhanam Donation + Contact & Seva Enquiry */}
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 xl:gap-8">
           <form onSubmit={submitDonation} className="bg-surface-container-lowest border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-3">
             <h2 className="font-display text-headline-md">Support Daily Annadhanam &amp; Heritage Upkeep</h2>
             <p className="text-body-md text-on-surface-variant">Receive instant 80G tax-exempt receipt.</p>
@@ -301,7 +301,7 @@ export default function PublicWebsitePage() {
         {/* Upcoming Festivals */}
         <section className="flex flex-col gap-4">
           <h2 className="font-display text-headline-md">Upcoming Festivals</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 lg:gap-5">
             {festivals.map((f) => (
               <div key={f.id} className="p-4 rounded-md bg-surface-container-lowest border border-outline-variant">
                 <div className="font-mono text-label-sm text-primary-text">
