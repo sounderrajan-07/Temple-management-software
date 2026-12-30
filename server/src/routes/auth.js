@@ -5,11 +5,16 @@ import { query } from '../db/pool.js';
 import { signToken, requireAuth, PLATFORM_ROLES } from '../middleware/auth.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
 import { verifyTotp } from '../utils/totp.js';
+import { decryptSecret } from '../utils/secretBox.js';
 import { DEFAULT_PLATFORM_GENERAL, getSetting } from '../utils/platformSettings.js';
 import { writeAuditLog } from '../utils/audit.js';
 
 const router = express.Router();
-const authLimiter = createRateLimiter({ windowMs: 60_000, max: 35, message: 'Too many authentication attempts. Please try again in a minute.' });
+const authLimiter = createRateLimiter({
+  windowMs: Number(process.env.AUTH_RATE_LIMIT_WINDOW_MS || 60_000),
+  max: Number(process.env.AUTH_RATE_LIMIT_MAX || 35),
+  message: 'Too many authentication attempts. Please try again in a minute.',
+});
 
 function hashRefreshToken(raw) {
   return crypto.createHash('sha256').update(String(raw)).digest('hex');
@@ -32,7 +37,8 @@ router.post('/login', authLimiter, async (req, res, next) => {
       if (!totp_code) {
         return res.json({ requires2FA: true });
       }
-      if (!verifyTotp(user.two_fa_secret, totp_code)) {
+      const { plaintext: totpSecret } = decryptSecret(user.two_fa_secret, { allowLegacyPlaintext: true });
+      if (!totpSecret || !verifyTotp(totpSecret, totp_code)) {
         return res.status(401).json({ error: 'Invalid 2FA authenticator code' });
       }
     }
@@ -174,7 +180,7 @@ router.post('/logout', requireAuth, async (req, res, next) => {
   }
 });
 
-router.post('/register', async (req, res, next) => {
+router.post('/register', authLimiter, async (req, res, next) => {
   try {
     const { full_name, email, phone, password, preferred_language = 'en' } = req.body;
     if (!full_name || !email || !password) {
@@ -198,7 +204,7 @@ router.post('/register', async (req, res, next) => {
   }
 });
 
-router.post('/change-password', requireAuth, async (req, res, next) => {
+router.post('/change-password', authLimiter, requireAuth, async (req, res, next) => {
   try {
     const { new_password } = req.body;
     if (!new_password || new_password.length < 6) {

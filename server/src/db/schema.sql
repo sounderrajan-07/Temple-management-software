@@ -82,7 +82,7 @@ CREATE TABLE IF NOT EXISTS users (
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   must_change_password BOOLEAN NOT NULL DEFAULT FALSE,
   two_fa_enabled BOOLEAN NOT NULL DEFAULT FALSE,
-  two_fa_secret VARCHAR(120),
+  two_fa_secret TEXT,
   last_login_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

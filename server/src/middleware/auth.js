@@ -1,8 +1,38 @@
 import jwt from 'jsonwebtoken';
 import { query } from '../db/pool.js';
 import { isModuleEnabled } from '../utils/templeConfig.js';
+import { isNonDevEnv } from '../utils/secretBox.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'templeos_dev_secret_change_in_production';
+const KNOWN_PLACEHOLDER_SECRETS = new Set([
+  'templeos_dev_secret_change_in_production',
+  'changeme',
+  'secret',
+  'dev_secret',
+]);
+
+export function resolveJwtSecret(env = process.env) {
+  const secret = typeof env.JWT_SECRET === 'string' ? env.JWT_SECRET.trim() : '';
+  const nonDev = isNonDevEnv(env.NODE_ENV);
+  const isPlaceholder =
+    KNOWN_PLACEHOLDER_SECRETS.has(secret) || /change_in_production/i.test(secret);
+
+  if (nonDev) {
+    if (!secret) {
+      throw new Error('JWT_SECRET is required in non-dev environments.');
+    }
+    if (secret.length < 32) {
+      throw new Error('JWT_SECRET must be at least 32 characters in non-dev environments.');
+    }
+    if (isPlaceholder) {
+      throw new Error('JWT_SECRET cannot be a placeholder/default value in non-dev environments.');
+    }
+    return secret;
+  }
+
+  return secret || 'templeos_dev_secret_change_in_production';
+}
+
+const JWT_SECRET = resolveJwtSecret();
 
 export const PLATFORM_ROLES = [
   'super_admin',
