@@ -7,6 +7,7 @@ export function clearStoredSession() {
   localStorage.removeItem('templeos_refresh_token');
   localStorage.removeItem('templeos_user');
   localStorage.removeItem('templeos_parent_session');
+  localStorage.removeItem('templeos_impersonation_expires_at');
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('templeos:auth-expired'));
   }

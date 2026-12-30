@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api, formatINR } from '../../api';
 import { useI18n } from '../../context/I18nContext';
 import { useToast } from '../../context/ToastContext';
-import { AnimatedNumber, Button, KpiCard, StatusBadge } from '../../components/ui';
+import { AnimatedNumber, Button, EmptyState, KpiCard, StatusBadge } from '../../components/ui';
 
 export default function AccountantHomePage() {
   const { lang } = useI18n();
@@ -99,81 +99,86 @@ export default function AccountantHomePage() {
   }
 
   if (!home) {
-    return <div className="p-8 text-on-surface-variant">Loading Trust Treasury &amp; Accountant Desk...</div>;
+    return <div className="p-8 text-text-secondary">Loading Trust Treasury &amp; Accountant Desk…</div>;
   }
 
   return (
     <div className="flex flex-col gap-6 animate-page-enter">
       {/* Header & Template Morning Briefing */}
-      <section className="rounded-md bg-gradient-to-r from-surface-container-lowest to-tertiary-container/35 border border-tertiary/40 p-5 shadow-card">
+      <section className="rounded-md bg-surface border border-primary/25 p-5 shadow-card">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-3xl">
-            <div className="text-label-sm uppercase tracking-wider text-primary-text font-semibold">
+            <p className="font-serif text-subheading-accent text-accent-text">
               {lang === 'ta' ? 'கருவூலம் & கணக்கியல் முகப்பு' : 'Trust Treasury & Accountant Desk'}
-            </div>
-            <h1 className="font-display text-headline-lg text-on-surface mt-0.5">
+            </p>
+            <h1 className="font-display text-heading-lg text-ink mt-0.5">
               {lang === 'ta' ? 'காலை கருவூல அறிக்கை' : 'Morning Treasury Briefing'}
             </h1>
-            <p className="text-body-md text-on-surface mt-1.5 font-medium">
+            <p className="text-body-md text-muted mt-1.5">
               {lang === 'ta' ? home.briefing.ta : home.briefing.en}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link to="/admin/finance" className="px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest text-label-md font-label">
+            <Link to="/admin/finance" className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] px-3.5 py-2 rounded-pill border border-border bg-surface text-ink text-label-md font-label hover:bg-canvas transition-colors">
               Full Trust Ledger
             </Link>
-            <Button variant="primary" size="md" icon="auto_fix_high" onClick={runAutoReconcile}>
+            <Button variant="primary" size="md" icon="auto_fix_high" onClick={runAutoReconcile} className="rounded-pill">
               Auto-Reconcile Exact Matches
             </Button>
           </div>
         </div>
       </section>
 
-      {/* KPIs */}
+      {/* Clean KPI strip */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-stagger">
         <KpiCard label="Today's Posted Collection" value={<AnimatedNumber value={home.totals.todayTotal} formatter={formatINR} />} icon="today" to="/admin/finance?date=today" />
-        <KpiCard label="Total Trust Income" value={<AnimatedNumber value={home.totals.totalIncome} formatter={formatINR} />} icon="trending_up" accent="success" to="/admin/finance" />
+        <KpiCard label="Total Trust Income" value={<AnimatedNumber value={home.totals.totalIncome} formatter={formatINR} />} icon="trending_up" to="/admin/finance" />
         <KpiCard label="Net Trust Balance" value={<AnimatedNumber value={home.totals.netBalance} formatter={formatINR} />} icon="account_balance" to="/admin/finance" />
-        <KpiCard label="Unmatched Settlements" value={home.unmatchedCount} subtext={`Pending: ${formatINR(home.unmatchedTotal)}`} icon="sync_problem" accent={home.unmatchedCount > 0 ? 'warning' : 'default'} />
+        <KpiCard label="Unmatched Settlements" value={home.unmatchedCount} subtext={home.unmatchedCount > 0 ? `Pending: ${formatINR(home.unmatchedTotal)}` : 'All settlements matched'} icon="sync_problem" accent={home.unmatchedCount > 0 ? 'warning' : 'default'} />
       </section>
 
       {/* Daily Collection Story + Rule-Based Anomaly Alerts */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-6 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
-          <div className="flex items-center justify-between mb-3">
+        <section className="lg:col-span-6 bg-surface border border-border rounded-md p-5 shadow-card">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h2 className="font-title text-title-lg">Daily Collection Story (Drill-Through)</h2>
-            <Link to="/admin/bookings?date=today" className="text-label-sm text-primary-text hover:underline">Drill to Bookings →</Link>
+            <Link to="/admin/bookings?date=today" className="inline-flex items-center min-h-[44px] sm:min-h-[36px] text-label-sm text-primary-text hover:underline">Drill to Bookings →</Link>
           </div>
           {home.dailyStory.length === 0 ? (
-            <div className="text-body-md text-on-surface-variant">No posted income entries yet today.</div>
+            <EmptyState
+              title="No posted income yet today"
+              titleTa=""
+              description="Counter and online collections will appear here once they are posted to the Trust Ledger."
+              icon="receipt_long"
+            />
           ) : (
             <div className="flex flex-col gap-2">
               {home.dailyStory.map((s) => (
-                <Link key={s.payment_mode} to="/admin/finance" className="p-3 rounded-DEFAULT bg-surface-container-low border border-outline-variant flex items-center justify-between hover:border-primary">
+                <Link key={s.payment_mode} to="/admin/finance" className="min-h-[44px] p-3 rounded-sm bg-canvas border border-border flex items-center justify-between gap-2 hover:border-primary">
                   <div>
                     <div className="font-medium">{s.payment_mode || 'Manual'}</div>
-                    <div className="text-label-sm text-on-surface-variant">{s.count} transactions today</div>
+                    <div className="text-label-sm text-muted tabular-nums">{s.count} transactions today</div>
                   </div>
-                  <span className="font-mono font-bold text-status-confirmed">{formatINR(s.total)}</span>
+                  <span className="font-bold text-status-confirmed tabular-nums whitespace-nowrap">{formatINR(s.total)}</span>
                 </Link>
               ))}
             </div>
           )}
         </section>
 
-        <section className="lg:col-span-6 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+        <section className="lg:col-span-6 bg-surface border border-border rounded-md p-5 shadow-card">
           <h2 className="font-title text-title-lg mb-3">Rule-Based Anomaly Alerts ({home.anomalies.length})</h2>
           {home.anomalies.length === 0 ? (
-            <div className="p-3 rounded bg-status-confirmed-bg/40 text-status-confirmed text-body-md">
+            <div role="status" className="p-3 rounded bg-status-confirmed-bg/40 text-status-confirmed text-body-md">
               All clear — no cash variances, duplicate postings, or high-value refunds detected.
             </div>
           ) : (
             <div className="flex flex-col gap-2">
               {home.anomalies.map((a) => (
-                <Link key={a.id} to={a.to} className="p-3 rounded-DEFAULT bg-status-pending-bg/40 border border-status-pending/40 flex items-center justify-between gap-2">
-                  <div>
-                    <div className="font-semibold text-label-md text-on-surface">{a.type}</div>
-                    <div className="text-label-sm text-on-surface-variant">{a.message}</div>
+                <Link key={a.id} to={a.to} className="min-h-[44px] p-3 rounded-sm bg-status-pending-bg/40 border border-status-pending/40 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-label-md text-ink">{a.type}</div>
+                    <div className="text-label-sm text-muted">{a.message}</div>
                   </div>
                   <StatusBadge status={a.severity === 'high' ? 'cancelled' : 'pending'} label={a.severity} />
                 </Link>
@@ -185,29 +190,36 @@ export default function AccountantHomePage() {
 
       {/* Reconciliation Inbox + Approval Queue */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
-          <div className="flex items-center justify-between mb-3">
+        <section className="lg:col-span-7 bg-surface border border-border rounded-md p-5 shadow-card">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h2 className="font-title text-title-lg">Reconciliation Inbox ({inbox.unmatched.length} Unmatched)</h2>
             <Button variant="outline" size="sm" onClick={runAutoReconcile}>Exact Auto-Match</Button>
           </div>
           {inbox.unmatched.length === 0 ? (
-            <div className="p-4 rounded bg-surface-container-low text-body-md text-on-surface-variant">
-              All gateway settlements are reconciled ({inbox.matched.length} matched).
-            </div>
+            <EmptyState
+              title="All settlements reconciled"
+              titleTa=""
+              description={`${inbox.matched.length} gateway settlement(s) matched to the Trust Ledger. New unmatched settlements will appear here.`}
+              icon="task_alt"
+            />
           ) : (
             <div className="flex flex-col gap-3">
               {inbox.unmatched.map((s) => (
-                <div key={s.id} className="p-3.5 rounded-md border border-outline-variant bg-surface-container-low flex flex-col gap-2">
-                  <div className="flex justify-between items-center">
-                    <div className="font-mono font-semibold">{s.utr_ref} • {formatINR(s.amount)}</div>
-                    <span className="text-label-sm text-on-surface-variant">{String(s.settlement_date).slice(0, 10)} ({s.mode})</span>
+                <div key={s.id} className="p-3.5 rounded-md border border-border bg-canvas flex flex-col gap-2">
+                  <div className="flex flex-wrap justify-between items-center gap-2">
+                    <div className="font-semibold flex flex-wrap items-center gap-x-1.5">
+                      <span className="font-mono">{s.utr_ref}</span>
+                      <span aria-hidden="true">•</span>
+                      <span className="tabular-nums">{formatINR(s.amount)}</span>
+                    </div>
+                    <span className="text-label-sm text-muted tabular-nums whitespace-nowrap">{String(s.settlement_date).slice(0, 10)} ({s.mode})</span>
                   </div>
                   {s.suggestions?.length > 0 && (
-                    <div className="flex flex-col gap-1.5 pt-2 border-t border-outline-variant">
+                    <div className="flex flex-col gap-1.5 pt-2 border-t border-border">
                       <div className="text-label-sm text-primary-text font-semibold">Near-Match Suggestions (Rule-Based):</div>
                       {s.suggestions.map((sug) => (
-                        <div key={sug.id} className="flex items-center justify-between gap-2 text-label-sm bg-surface-container-lowest p-2 rounded border border-outline-variant">
-                          <span>#{sug.id} {sug.description} • {formatINR(sug.amount)} ({sug.reasons.join(', ')})</span>
+                        <div key={sug.id} className="flex flex-wrap items-center justify-between gap-2 text-label-sm bg-surface p-2 rounded border border-border">
+                          <span className="tabular-nums min-w-0">#{sug.id} {sug.description} • {formatINR(sug.amount)} ({sug.reasons.join(', ')})</span>
                           <Button variant="primary" size="sm" onClick={() => matchSettlement(s.id, sug.id)}>Match</Button>
                         </div>
                       ))}
@@ -219,18 +231,23 @@ export default function AccountantHomePage() {
           )}
         </section>
 
-        <section className="lg:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card flex flex-col gap-4">
+        <section className="lg:col-span-5 bg-surface border border-border rounded-md p-5 shadow-card flex flex-col gap-4">
           <div>
             <h2 className="font-title text-title-lg mb-2">Approval Queue ({home.approvalQueue.length})</h2>
             {home.approvalQueue.length === 0 ? (
-              <div className="text-body-md text-on-surface-variant">No pending approvals.</div>
+              <EmptyState
+                title="No pending approvals"
+                titleTa=""
+                description="Ledger entries submitted for checker approval will appear here."
+                icon="fact_check"
+              />
             ) : (
               <div className="flex flex-col gap-2">
                 {home.approvalQueue.map((e) => (
-                  <div key={e.id} className="p-3 rounded bg-surface-container-low border border-outline-variant flex items-center justify-between gap-2">
-                    <div>
-                      <div className="font-medium">{e.category} — {formatINR(e.amount)}</div>
-                      <div className="text-label-sm text-on-surface-variant">{e.description}</div>
+                  <div key={e.id} className="min-h-[44px] p-3 rounded bg-canvas border border-border flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-medium tabular-nums">{e.category} — {formatINR(e.amount)}</div>
+                      <div className="text-label-sm text-muted">{e.description}</div>
                     </div>
                     <Button variant="primary" size="sm" onClick={() => approveEntry(e.id)}>Approve</Button>
                   </div>
@@ -239,17 +256,24 @@ export default function AccountantHomePage() {
             )}
           </div>
 
-          <div className="pt-3 border-t border-outline-variant">
+          <div className="pt-3 border-t border-border">
             <h3 className="font-title text-title-md mb-2">Period Lock (Month Close)</h3>
-            <div className="flex gap-2">
-              <input type="month" value={lockMonth} onChange={(e) => setLockMonth(e.target.value)} className="px-3 py-1.5 rounded border border-outline font-mono" />
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="month"
+                aria-label="Period lock month"
+                value={lockMonth}
+                onChange={(e) => setLockMonth(e.target.value)}
+                className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-sm border border-border bg-surface text-ink tabular-nums"
+              />
               <Button variant="outline" size="sm" icon="lock" onClick={lockPeriod}>Lock Period</Button>
             </div>
             {locks.length > 0 && (
               <div className="flex flex-wrap gap-1.5 mt-2">
                 {locks.map((l) => (
-                  <span key={l.id} className="px-2 py-0.5 rounded bg-surface-container text-label-sm font-mono">
-                    🔒 {l.period_month}
+                  <span key={l.id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-pill bg-surface-sandstone border border-border text-label-sm tabular-nums whitespace-nowrap">
+                    <span className="material-symbols-outlined text-[13px] text-primary" aria-hidden="true">lock</span>
+                    {l.period_month}
                   </span>
                 ))}
               </div>
@@ -260,11 +284,11 @@ export default function AccountantHomePage() {
 
       {/* One-Click Trustee Report Pack */}
       {pack && (
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card flex flex-col gap-4">
+        <section className="bg-surface border border-border rounded-md p-5 shadow-card flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-title text-title-lg">One-Click Trustee Report Pack ({pack.month})</h2>
-              <p className="text-label-sm text-on-surface-variant">Monthly Statement, 80G Summary, Festival P&amp;L &amp; Budget vs Actual — reconciled to Trust Ledger</p>
+              <p className="text-label-sm text-muted">Monthly Statement, 80G Summary, Festival P&amp;L &amp; Budget vs Actual — reconciled to Trust Ledger</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" icon="download" onClick={exportTrusteePackCsv}>Export Excel/CSV</Button>
@@ -273,32 +297,33 @@ export default function AccountantHomePage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <div className="p-3 rounded bg-surface-container-low border border-outline-variant">
-              <div className="text-label-sm text-on-surface-variant">Monthly Income</div>
-              <div className="font-mono text-title-md font-bold text-status-confirmed">{formatINR(pack.monthlySummary.income)}</div>
+            <div className="p-3 rounded bg-canvas border border-border">
+              <div className="text-label-sm text-muted">Monthly Income</div>
+              <div className="text-title-md font-bold text-status-confirmed tabular-nums">{formatINR(pack.monthlySummary.income)}</div>
             </div>
-            <div className="p-3 rounded bg-surface-container-low border border-outline-variant">
-              <div className="text-label-sm text-on-surface-variant">Monthly Expense</div>
-              <div className="font-mono text-title-md font-bold text-error">{formatINR(pack.monthlySummary.expense)}</div>
+            <div className="p-3 rounded bg-canvas border border-border">
+              <div className="text-label-sm text-muted">Monthly Expense</div>
+              <div className="text-title-md font-bold text-status-cancelled tabular-nums">{formatINR(pack.monthlySummary.expense)}</div>
             </div>
-            <div className="p-3 rounded bg-surface-container-low border border-outline-variant">
-              <div className="text-label-sm text-on-surface-variant">Net Surplus</div>
-              <div className="font-mono text-title-md font-bold">{formatINR(pack.monthlySummary.netSurplus)}</div>
+            <div className="p-3 rounded bg-canvas border border-border">
+              <div className="text-label-sm text-muted">Net Surplus</div>
+              <div className="text-title-md font-bold tabular-nums">{formatINR(pack.monthlySummary.netSurplus)}</div>
             </div>
-            <div className="p-3 rounded bg-surface-container-low border border-outline-variant">
-              <div className="text-label-sm text-on-surface-variant">80G Donations ({pack.donations80g.count})</div>
-              <div className="font-mono text-title-md font-bold text-primary-text">{formatINR(pack.donations80g.total)}</div>
+            <div className="p-3 rounded bg-canvas border border-border">
+              <div className="text-label-sm text-muted tabular-nums">80G Donations ({pack.donations80g.count})</div>
+              <div className="text-title-md font-bold text-primary-text tabular-nums">{formatINR(pack.donations80g.total)}</div>
             </div>
           </div>
 
-          <form onSubmit={scheduleTrusteePack} className="flex flex-wrap items-center gap-2 pt-3 border-t border-outline-variant">
-            <span className="text-label-md font-label">Scheduled Monthly Email:</span>
+          <form onSubmit={scheduleTrusteePack} className="flex flex-wrap items-center gap-2 pt-3 border-t border-border">
+            <label htmlFor="trustee-email" className="text-label-md font-label">Scheduled Monthly Email:</label>
             <input
+              id="trustee-email"
               type="email"
               placeholder="trustee@temple.org"
               value={schedEmail}
               onChange={(e) => setSchedEmail(e.target.value)}
-              className="px-3 py-1.5 rounded border border-outline"
+              className="w-full sm:w-64 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-sm border border-border bg-surface text-ink"
               required
             />
             <Button type="submit" variant="outline" size="sm" icon="schedule_send">Save Schedule</Button>

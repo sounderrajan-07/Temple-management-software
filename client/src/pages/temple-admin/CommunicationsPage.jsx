@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../../api';
-import { StatusBadge } from '../../components/ui';
+import { EmptyState, FormField, StatusBadge } from '../../components/ui';
 
 const TEMPLATES = [
   {
@@ -143,7 +143,7 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
           </p>
         </div>
         {toast && (
-          <div className="px-4 py-2 rounded-DEFAULT bg-status-confirmed-bg text-status-confirmed border border-status-confirmed/30 text-label-md">
+          <div role="status" aria-live="polite" className="px-4 py-2 rounded-DEFAULT bg-status-confirmed-bg text-status-confirmed border border-status-confirmed/30 text-label-md">
             {toast}
           </div>
         )}
@@ -159,14 +159,16 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
         ].map((t) => (
           <button
             key={t.id}
+            type="button"
+            aria-pressed={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-DEFAULT font-label text-label-md transition ${
+            className={`inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-DEFAULT font-label text-label-md transition ${
               tab === t.id
                 ? 'bg-primary text-on-primary'
                 : 'bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container-low'
             }`}
           >
-            <span className="material-symbols-outlined text-[18px]">{t.icon}</span>
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">{t.icon}</span>
             {t.label}
           </button>
         ))}
@@ -174,78 +176,86 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
 
       {/* Tab 1: Two-way Seva Helpdesk */}
       {tab === 'helpdesk' && (
-        <div className="grid grid-cols-1 xl:grid-cols-2 3xl:grid-cols-3 gap-4">
-          {messages.map((m) => (
-            <div key={m.id} className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm flex flex-col justify-between">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-2 py-0.5 rounded bg-tertiary-container text-on-tertiary-container text-label-sm">
-                      {m.category}
-                    </span>
-                    <StatusBadge status={m.status === 'open' ? 'pending' : 'confirmed'} label={m.status} />
-                    {m.status === 'open' && Date.now() - new Date(m.created_at).getTime() > 4 * 3600 * 1000 && (
-                      <StatusBadge status="cancelled" label="SLA >4h" />
-                    )}
-                    {m.assigned_to && (
-                      <span className="px-2 py-0.5 rounded bg-surface-container text-label-sm text-on-surface-variant">
-                        Assigned: {m.assigned_to}
+        messages.length ? (
+          <div className="grid grid-cols-1 xl:grid-cols-2 3xl:grid-cols-3 gap-4">
+            {messages.map((m) => (
+              <div key={m.id} className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm flex flex-col justify-between">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-2 py-0.5 rounded bg-tertiary-container text-on-tertiary-container text-label-sm">
+                        {m.category}
                       </span>
-                    )}
+                      <StatusBadge status={m.status === 'open' ? 'pending' : 'confirmed'} label={m.status} />
+                      {m.status === 'open' && Date.now() - new Date(m.created_at).getTime() > 4 * 3600 * 1000 && (
+                        <StatusBadge status="cancelled" label="SLA >4h" />
+                      )}
+                      {m.assigned_to && (
+                        <span className="px-2 py-0.5 rounded bg-surface-container text-label-sm text-on-surface-variant">
+                          Assigned: {m.assigned_to}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="font-title text-title-lg text-on-surface mt-1.5 break-words">{m.subject}</h3>
+                    <div className="text-label-md text-on-surface-variant break-words">
+                      From <strong>{m.devotee_name}</strong> ({m.devotee_phone || m.devotee_email || 'Portal'})
+                    </div>
                   </div>
-                  <h3 className="font-title text-title-lg text-on-surface mt-1.5">{m.subject}</h3>
-                  <div className="text-label-md text-on-surface-variant">
-                    From <strong>{m.devotee_name}</strong> ({m.devotee_phone || m.devotee_email || 'Portal'})
+                  <div className="text-label-sm text-on-surface-variant tabular-nums whitespace-nowrap">
+                    {new Date(m.created_at).toLocaleString('en-IN')}
                   </div>
                 </div>
-                <div className="text-label-sm text-on-surface-variant font-mono">
-                  {new Date(m.created_at).toLocaleString('en-IN')}
+
+                <p className="mt-3 p-3.5 rounded-DEFAULT bg-surface-container-low text-body-md text-on-surface break-words">
+                  {m.message}
+                </p>
+
+                {m.reply_text && (
+                  <div className="mt-3 p-3.5 rounded-DEFAULT bg-status-confirmed-bg/50 border border-status-confirmed/20">
+                    <div className="text-label-sm text-status-confirmed font-semibold">
+                      Replied by {m.replied_by}
+                    </div>
+                    <p className="text-body-md text-on-surface mt-1 break-words">{m.reply_text}</p>
+                  </div>
+                )}
+
+                <div className="mt-4 flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    aria-label={`Reply to ${m.devotee_name} about ${m.subject}`}
+                    placeholder="Write a clear, warm reply to devotee..."
+                    value={replyDrafts[m.id] || ''}
+                    onChange={(e) => setReplyDrafts({ ...replyDrafts, [m.id]: e.target.value })}
+                    className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => startVoiceDictation(m.id)}
+                    className={`min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline inline-flex items-center justify-center gap-1.5 text-label-md ${
+                      listeningId === m.id ? 'bg-error text-white border-error' : 'hover:bg-surface-container-low'
+                    }`}
+                    title="Dictate reply using microphone"
+                  >
+                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">mic</span>
+                    {listeningId === m.id ? 'Listening...' : 'Voice'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => sendReply(m)}
+                    className="min-h-[44px] px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md"
+                  >
+                    Send Reply
+                  </button>
                 </div>
               </div>
-
-              <p className="mt-3 p-3.5 rounded-DEFAULT bg-surface-container-low text-body-md text-on-surface">
-                {m.message}
-              </p>
-
-              {m.reply_text && (
-                <div className="mt-3 p-3.5 rounded-DEFAULT bg-status-confirmed-bg/50 border border-status-confirmed/20">
-                  <div className="text-label-sm text-status-confirmed font-semibold">
-                    Replied by {m.replied_by}
-                  </div>
-                  <p className="text-body-md text-on-surface mt-1">{m.reply_text}</p>
-                </div>
-              )}
-
-              <div className="mt-4 flex flex-col sm:flex-row gap-2">
-                <input
-                  type="text"
-                  placeholder="Write a clear, warm reply to devotee..."
-                  value={replyDrafts[m.id] || ''}
-                  onChange={(e) => setReplyDrafts({ ...replyDrafts, [m.id]: e.target.value })}
-                  className="flex-1 px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
-                />
-                <button
-                  type="button"
-                  onClick={() => startVoiceDictation(m.id)}
-                  className={`px-3 py-2 rounded-DEFAULT border border-outline inline-flex items-center gap-1.5 text-label-md ${
-                    listeningId === m.id ? 'bg-error text-white border-error' : 'hover:bg-surface-container-low'
-                  }`}
-                  title="Dictate reply using microphone"
-                >
-                  <span className="material-symbols-outlined text-[18px]">mic</span>
-                  {listeningId === m.id ? 'Listening...' : 'Voice'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => sendReply(m)}
-                  className="px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md"
-                >
-                  Send Reply
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            title="No devotee messages yet"
+            description="Enquiries and helpdesk messages from the public website and mobile app will appear here for priest replies."
+          />
+        )
       )}
 
       {/* Tab 2: Live Darshan & Queue Status Board */}
@@ -254,85 +264,79 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
           <form onSubmit={saveDarshan} className="lg:col-span-7 xl:col-span-8 bg-surface-container-lowest border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-4">
             <h2 className="font-title text-title-lg text-on-surface">Broadcast Live Sanctum &amp; Queue Status</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-label-md text-on-surface-variant mb-1">Darshan Status</label>
+              <FormField label="Darshan Status" className="min-w-0">
                 <select
                   value={darshan.darshan_status}
                   onChange={(e) => setDarshan({ ...darshan, darshan_status: e.target.value })}
-                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
                 >
                   <option>Sarva Darshan Open</option>
                   <option>Abhishekam Break (Sanctum Curtains Closed)</option>
                   <option>Special Festival Darshan</option>
                   <option>Sanctum Closed for Night</option>
                 </select>
-              </div>
-              <div>
-                <label className="block text-label-md text-on-surface-variant mb-1">Estimated Queue Wait (mins)</label>
+              </FormField>
+              <FormField label="Estimated Queue Wait (mins)" className="min-w-0">
                 <input
                   type="number"
                   min="0"
                   value={darshan.queue_wait_mins}
                   onChange={(e) => setDarshan({ ...darshan, queue_wait_mins: e.target.value })}
-                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
                 />
-              </div>
-              <div>
-                <label className="block text-label-md text-on-surface-variant mb-1">Next Aarti / Deeparadhana</label>
+              </FormField>
+              <FormField label="Next Aarti / Deeparadhana" className="min-w-0">
                 <input
                   type="text"
                   value={darshan.next_aarti_name}
                   onChange={(e) => setDarshan({ ...darshan, next_aarti_name: e.target.value })}
-                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
                 />
-              </div>
-              <div>
-                <label className="block text-label-md text-on-surface-variant mb-1">Next Aarti Time</label>
+              </FormField>
+              <FormField label="Next Aarti Time" className="min-w-0">
                 <input
                   type="text"
                   value={darshan.next_aarti_time}
                   onChange={(e) => setDarshan({ ...darshan, next_aarti_time: e.target.value })}
-                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
                 />
-              </div>
+              </FormField>
             </div>
-            <div>
-              <label className="block text-label-md text-on-surface-variant mb-1">Prasadam &amp; Annadhanam Availability</label>
+            <FormField label="Prasadam &amp; Annadhanam Availability">
               <input
                 type="text"
                 value={darshan.prasad_status}
                 onChange={(e) => setDarshan({ ...darshan, prasad_status: e.target.value })}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
               />
-            </div>
-            <div>
-              <label className="block text-label-md text-on-surface-variant mb-1">Devotee Advisory Note</label>
+            </FormField>
+            <FormField label="Devotee Advisory Note">
               <textarea
                 rows={2}
                 value={darshan.advisory_note}
                 onChange={(e) => setDarshan({ ...darshan, advisory_note: e.target.value })}
                 className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
               />
-            </div>
+            </FormField>
             <div>
-              <button type="submit" className="px-5 py-2.5 rounded-DEFAULT bg-primary text-on-primary font-label text-label-lg">
+              <button type="submit" className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-DEFAULT bg-primary text-on-primary font-label text-label-lg">
                 Publish Live Status Now
               </button>
             </div>
           </form>
 
           <aside className="lg:col-span-5 xl:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm flex flex-col gap-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-title text-title-md text-on-surface">Live Website &amp; App Preview</h3>
               <StatusBadge status="live" />
             </div>
             <div className="p-4 rounded-md bg-secondary text-on-secondary flex flex-col gap-1.5">
               <div className="flex items-center gap-2 text-label-sm uppercase opacity-85">
-                <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
+                <span className="w-2 h-2 rounded-full bg-status-confirmed animate-pulse" aria-hidden="true" />
                 <span>LIVE DARSHAN</span>
               </div>
               <div className="font-display text-title-lg">{darshan.darshan_status}</div>
-              <div className="text-label-md">
+              <div className="text-label-md tabular-nums">
                 Queue Wait: ~{darshan.queue_wait_mins || 0} mins • Next: {darshan.next_aarti_name} ({darshan.next_aarti_time})
               </div>
               <div className="text-label-sm opacity-90 pt-1 border-t border-white/20">{darshan.prasad_status}</div>
@@ -365,86 +369,103 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
                       priority: tpl.priority,
                     })
                   }
-                  className="px-2.5 py-1 rounded bg-tertiary-container text-on-tertiary-container text-label-sm hover:opacity-80"
+                  className="inline-flex items-center min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded bg-tertiary-container text-on-tertiary-container text-label-sm hover:opacity-80"
                 >
                   Use: {tpl.label}
                 </button>
               ))}
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              <select
-                value={broadcastForm.language}
-                onChange={(e) => setBroadcastForm({ ...broadcastForm, language: e.target.value })}
-                className="px-3 py-2 rounded-DEFAULT border border-outline"
-              >
-                <option value="en">English</option>
-                <option value="ta">Tamil (தமிழ்)</option>
-                <option value="hi">Hindi (हिन्दी)</option>
-                <option value="te">Telugu (తెలుగు)</option>
-              </select>
-              <select
-                value={broadcastForm.audience}
-                onChange={(e) => setBroadcastForm({ ...broadcastForm, audience: e.target.value })}
-                className="px-3 py-2 rounded-DEFAULT border border-outline"
-              >
-                <option value="all_devotees">All Devotees</option>
-                <option value="tag">By Devotee Tag</option>
-                <option value="donors">80G Donors</option>
-                <option value="festival_registrants">Festival Registrants</option>
-              </select>
-              <select
-                value={broadcastForm.channel}
-                onChange={(e) => setBroadcastForm({ ...broadcastForm, channel: e.target.value })}
-                className="px-3 py-2 rounded-DEFAULT border border-outline"
-              >
-                <option value="WhatsApp">WhatsApp</option>
-                <option value="SMS">SMS</option>
-                <option value="Email">Email</option>
-                <option value="Push">Push</option>
-              </select>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <FormField label="Broadcast Language" className="min-w-0">
+                <select
+                  value={broadcastForm.language}
+                  onChange={(e) => setBroadcastForm({ ...broadcastForm, language: e.target.value })}
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                >
+                  <option value="en">English</option>
+                  <option value="ta">Tamil (தமிழ்)</option>
+                  <option value="hi">Hindi (हिन्दी)</option>
+                  <option value="te">Telugu (తెలుగు)</option>
+                </select>
+              </FormField>
+              <FormField label="Audience" className="min-w-0">
+                <select
+                  value={broadcastForm.audience}
+                  onChange={(e) => setBroadcastForm({ ...broadcastForm, audience: e.target.value })}
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                >
+                  <option value="all_devotees">All Devotees</option>
+                  <option value="tag">By Devotee Tag</option>
+                  <option value="donors">80G Donors</option>
+                  <option value="festival_registrants">Festival Registrants</option>
+                </select>
+              </FormField>
+              <FormField label="Channel" className="min-w-0">
+                <select
+                  value={broadcastForm.channel}
+                  onChange={(e) => setBroadcastForm({ ...broadcastForm, channel: e.target.value })}
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                >
+                  <option value="WhatsApp">WhatsApp</option>
+                  <option value="SMS">SMS</option>
+                  <option value="Email">Email</option>
+                  <option value="Push">Push</option>
+                </select>
+              </FormField>
             </div>
             {broadcastForm.audience === 'tag' && (
+              <FormField label="Devotee Tag">
+                <input
+                  type="text"
+                  placeholder="Tag name (e.g. VIP, donor, volunteer)"
+                  value={broadcastForm.segment_tag}
+                  onChange={(e) => setBroadcastForm({ ...broadcastForm, segment_tag: e.target.value })}
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-DEFAULT border border-outline"
+                />
+              </FormField>
+            )}
+            <FormField label="Announcement Title" required>
               <input
                 type="text"
-                placeholder="Tag name (e.g. VIP, donor, volunteer)"
-                value={broadcastForm.segment_tag}
-                onChange={(e) => setBroadcastForm({ ...broadcastForm, segment_tag: e.target.value })}
-                className="px-3.5 py-2 rounded-DEFAULT border border-outline"
+                placeholder="Announcement Title *"
+                value={broadcastForm.title}
+                onChange={(e) => setBroadcastForm({ ...broadcastForm, title: e.target.value })}
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-DEFAULT border border-outline"
+                required
               />
-            )}
-            <input
-              type="text"
-              placeholder="Announcement Title *"
-              value={broadcastForm.title}
-              onChange={(e) => setBroadcastForm({ ...broadcastForm, title: e.target.value })}
-              className="px-3.5 py-2 rounded-DEFAULT border border-outline"
-              required
-            />
-            <textarea
-              rows={4}
-              placeholder="Message body..."
-              value={broadcastForm.body}
-              onChange={(e) => setBroadcastForm({ ...broadcastForm, body: e.target.value })}
-              className="px-3.5 py-2 rounded-DEFAULT border border-outline"
-              required
-            />
-            <button type="submit" className="py-2.5 rounded-DEFAULT bg-primary text-on-primary font-label text-label-lg">
+            </FormField>
+            <FormField label="Message Body" required>
+              <textarea
+                rows={4}
+                placeholder="Message body..."
+                value={broadcastForm.body}
+                onChange={(e) => setBroadcastForm({ ...broadcastForm, body: e.target.value })}
+                className="w-full px-3.5 py-2 rounded-DEFAULT border border-outline"
+                required
+              />
+            </FormField>
+            <button type="submit" className="w-full min-h-[44px] py-2.5 rounded-DEFAULT bg-primary text-on-primary font-label text-label-lg">
               Publish Broadcast
             </button>
           </form>
 
           <section className="lg:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm flex flex-col gap-3">
             <h2 className="font-title text-title-lg">Recent Broadcasts</h2>
-            {announcements.map((a) => (
+            {announcements.length ? announcements.map((a) => (
               <div key={a.id} className="p-3.5 rounded-DEFAULT bg-surface-container-low border border-outline-variant">
-                <div className="flex justify-between items-center text-label-sm text-on-surface-variant">
-                  <span className="uppercase font-mono">{a.language} • {a.channel}</span>
-                  <span>Reach: {a.sent_count}</span>
+                <div className="flex flex-wrap justify-between items-center gap-2 text-label-sm text-on-surface-variant">
+                  <span className="uppercase tabular-nums">{a.language} • {a.channel}</span>
+                  <span className="tabular-nums">Reach: {a.sent_count}</span>
                 </div>
-                <div className="font-title text-title-md text-on-surface mt-1">{a.title}</div>
-                <p className="text-body-md text-on-surface-variant mt-1">{a.body}</p>
+                <div className="font-title text-title-md text-on-surface mt-1 break-words">{a.title}</div>
+                <p className="text-body-md text-on-surface-variant mt-1 break-words">{a.body}</p>
               </div>
-            ))}
+            )) : (
+              <EmptyState
+                title="No broadcasts sent yet"
+                description="Compose an announcement to broadcast updates to devotees across WhatsApp, SMS, email, or push."
+              />
+            )}
           </section>
         </div>
       )}
@@ -452,34 +473,43 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
       {/* Tab 4: Delivery Logs */}
       {tab === 'logs' && (
         <section className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-body-md">
-              <thead className="bg-surface-container-low text-label-md text-on-surface-variant">
-                <tr>
-                  <th className="px-5 py-3">Time</th>
-                  <th className="px-5 py-3">Recipient</th>
-                  <th className="px-5 py-3">Channel</th>
-                  <th className="px-5 py-3">Message Preview</th>
-                  <th className="px-5 py-3">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline-variant">
-                {logs.map((l) => (
-                  <tr key={l.id}>
-                    <td className="px-5 py-3 font-mono text-label-sm">{new Date(l.created_at).toLocaleString('en-IN')}</td>
-                    <td className="px-5 py-3 font-medium">{l.recipient_name}</td>
-                    <td className="px-5 py-3">{l.channel}</td>
-                    <td className="px-5 py-3 text-on-surface-variant">{l.message_preview}</td>
-                    <td className="px-5 py-3">
-                      <span className="px-2 py-0.5 rounded-full bg-status-confirmed-bg text-status-confirmed text-label-sm">
-                        {l.status}
-                      </span>
-                    </td>
+          {logs.length ? (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[760px] text-left text-body-md">
+                <thead className="bg-surface-container-low text-label-md text-on-surface-variant">
+                  <tr>
+                    <th className="px-5 py-3 whitespace-nowrap">Time</th>
+                    <th className="px-5 py-3 whitespace-nowrap">Recipient</th>
+                    <th className="px-5 py-3 whitespace-nowrap">Channel</th>
+                    <th className="px-5 py-3 whitespace-nowrap">Message Preview</th>
+                    <th className="px-5 py-3 whitespace-nowrap">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-outline-variant">
+                  {logs.map((l) => (
+                    <tr key={l.id}>
+                      <td className="px-5 py-3 tabular-nums text-label-sm whitespace-nowrap">{new Date(l.created_at).toLocaleString('en-IN')}</td>
+                      <td className="px-5 py-3 font-medium whitespace-nowrap">{l.recipient_name}</td>
+                      <td className="px-5 py-3 whitespace-nowrap">{l.channel}</td>
+                      <td className="px-5 py-3 text-on-surface-variant min-w-[240px]">{l.message_preview}</td>
+                      <td className="px-5 py-3 whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded-full bg-status-confirmed-bg text-status-confirmed text-label-sm whitespace-nowrap">
+                          {l.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="p-4">
+              <EmptyState
+                title="No delivery logs yet"
+                description="Broadcast delivery and automated alert history will appear here once messages are sent to devotees."
+              />
+            </div>
+          )}
         </section>
       )}
     </div>

@@ -2,11 +2,13 @@ import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { api, formatINR } from '../../api';
 import { useI18n } from '../../context/I18nContext';
 import { useToast } from '../../context/ToastContext';
-import { Button, FormField, IstDateInput, Modal, StatusBadge } from '../../components/ui';
+import { useAuth } from '../../context/AuthContext';
+import { Button, EmptyState, FormField, IstDateInput, Modal, StatusBadge } from '../../components/ui';
 
 export default function CounterBookingPage() {
   const { t } = useI18n();
   const toast = useToast();
+  const { user } = useAuth();
   const searchInputRef = useRef(null);
   const serviceSearchRef = useRef(null);
 
@@ -46,6 +48,7 @@ export default function CounterBookingPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
   const [advanceWindowDays, setAdvanceWindowDays] = useState(30);
+  const [rolePerms, setRolePerms] = useState(null);
 
   // Hold / Resume bills
   const [heldBills, setHeldBills] = useState(() => {
@@ -63,13 +66,16 @@ export default function CounterBookingPage() {
   // Day-Close state
   const [dayCloseDate, setDayCloseDate] = useState(new Date().toISOString().slice(0, 10));
   const [dayCloseData, setDayCloseData] = useState(null);
+  const [openingFloat, setOpeningFloat] = useState('0');
   const [countedCash, setCountedCash] = useState('');
   const [varianceNote, setVarianceNote] = useState('');
+  const [approvingId, setApprovingId] = useState(null);
 
   useEffect(() => {
     api.get('/admin/config').then((cfg) => {
       const days = cfg?.temple?.booking_rules?.advance_window_days;
       if (days) setAdvanceWindowDays(Number(days));
+      setRolePerms(cfg?.rolePermissions || null);
     }).catch(() => {});
     api.get('/devotees').then(setDevotees).catch(() => {});
     api.get('/services').then((list) => {
@@ -100,11 +106,14 @@ export default function CounterBookingPage() {
       .get(`/counter/day-close?date=${dayCloseDate}`)
       .then((res) => {
         setDayCloseData(res);
+        const savedFloat = Number(res.dayClose?.opening_float ?? res.openingFloat ?? 0);
         if (res.dayClose) {
-          setCountedCash(String(res.dayClose.counted_cash ?? res.expectedCash));
+          setOpeningFloat(String(savedFloat));
+          setCountedCash(String(res.dayClose.counted_cash ?? (Number(res.expectedCash || 0) + savedFloat)));
           setVarianceNote(res.dayClose.variance_note || '');
         } else {
-          setCountedCash(String(res.expectedCash ?? 0));
+          setOpeningFloat('0');
+          setCountedCash(String(Number(res.expectedCash || 0)));
           setVarianceNote('');
         }
       })
@@ -260,18 +269,46 @@ export default function CounterBookingPage() {
     e.preventDefault();
     if (!dayCloseData) return;
     try {
-      await api.post('/counter/day-close', {
+      const res = await api.post('/counter/day-close', {
         date: dayCloseDate,
+        opening_float: Number(openingFloat || 0),
         counted_cash: Number(countedCash || 0),
         variance_note: varianceNote,
         expected_cash: dayCloseData.expectedCash,
         expected_upi: dayCloseData.expectedUpi,
         expected_card: dayCloseData.expectedCard,
       });
-      toast.push('Counter day locked & audit-logged', { tone: 'success' });
+      if (res?.status === 'pending_approval') {
+        toast.push('Cash variance exception queued for checker approval', { tone: 'warning' });
+      } else {
+        toast.push('Counter day locked & audit-logged', { tone: 'success' });
+      }
       loadDayClose();
     } catch (err) {
       toast.push(err.message || 'Day-close failed', { tone: 'error' });
+    }
+  }
+
+  async function handleApproveException(id) {
+    setApprovingId(id);
+    try {
+      await api.post(`/counter/day-close/${id}/approve`, {});
+      toast.push('Variance exception approved & shift locked', { tone: 'success' });
+      loadDayClose();
+    } catch (err) {
+      toast.push(err.message || 'Approval failed', { tone: 'error' });
+    } finally {
+      setApprovingId(null);
+    }
+  }
+
+  async function handleReconcileException(id) {
+    try {
+      await api.post(`/counter/day-close/${id}/reopen`, {});
+      toast.push('Exception sent back for recount', { tone: 'info' });
+      loadDayClose();
+    } catch (err) {
+      toast.push(err.message || 'Finance approval required', { tone: 'error' });
     }
   }
 
@@ -286,6 +323,18 @@ export default function CounterBookingPage() {
     }
   }
 
+  const canApproveFinance = Boolean(
+    user &&
+      (['super_admin', 'platform_admin', 'platform_support', 'temple_admin'].includes(user.role) ||
+        rolePerms?.['Finance Ledger']?.can_approve)
+  );
+  const expectedDrawerCash = dayCloseData
+    ? Number(dayCloseData.expectedCash || 0) + Number(openingFloat || 0)
+    : 0;
+  const liveVariance = dayCloseData ? Number(countedCash || 0) - expectedDrawerCash : 0;
+  const hasLiveVariance = Math.abs(liveVariance) >= 0.005;
+  const pendingApprovals = dayCloseData?.pendingApprovals || [];
+
   return (
     <div className="flex flex-col gap-5">
       {/* Top Bar: POS vs Day-Close + Barcode Lookup + Hold/Resume */}
@@ -296,12 +345,12 @@ export default function CounterBookingPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-DEFAULT border border-outline-variant bg-surface-container-low p-0.5">
+          <div className="inline-flex rounded-pill border border-border bg-surface p-0.5">
             <button
               type="button"
               onClick={() => setModeTab('pos')}
-              className={`px-3 py-1.5 rounded-[6px] text-label-md font-label font-semibold ${
-                modeTab === 'pos' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
+              className={`min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-pill text-label-md font-label font-semibold transition-colors ${
+                modeTab === 'pos' ? 'bg-primary text-on-dark' : 'text-muted hover:text-ink'
               }`}
             >
               Fast POS
@@ -309,21 +358,22 @@ export default function CounterBookingPage() {
             <button
               type="button"
               onClick={() => setModeTab('dayclose')}
-              className={`px-3 py-1.5 rounded-[6px] text-label-md font-label font-semibold ${
-                modeTab === 'dayclose' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
+              className={`min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-pill text-label-md font-label font-semibold transition-colors ${
+                modeTab === 'dayclose' ? 'bg-primary text-on-dark' : 'text-muted hover:text-ink'
               }`}
             >
-              Day-Close
+              Shift Close
             </button>
           </div>
 
           <form onSubmit={handleBarcodeLookup} className="flex items-center gap-1">
             <input
               type="text"
+              aria-label="Scan or enter booking code"
               value={scanCode}
               onChange={(e) => setScanCode(e.target.value)}
-              placeholder="Scan / Code (BK-...)"
-              className="min-h-[38px] w-40 px-2.5 py-1 rounded-DEFAULT border border-outline bg-surface-container-lowest font-mono text-label-md"
+              placeholder="Scan / Code (BK-…)"
+              className="min-h-[44px] sm:min-h-[38px] w-44 sm:w-48 px-3 py-1 rounded-pill border border-border bg-surface font-mono text-label-md text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
             />
             <Button type="submit" variant="outline" size="sm" icon="qr_code_scanner">
               Lookup
@@ -347,7 +397,7 @@ export default function CounterBookingPage() {
               key={b.id}
               type="button"
               onClick={() => resumeBill(b)}
-              className="px-2.5 py-1 rounded-full bg-surface-container-lowest border border-outline text-label-sm font-label hover:bg-primary-container"
+              className="min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded-full bg-surface-container-lowest border border-outline text-label-sm font-label hover:bg-primary-container"
             >
               Resume: {b.label}
             </button>
@@ -448,6 +498,7 @@ export default function CounterBookingPage() {
             <input
               ref={searchInputRef}
               type="text"
+              aria-label="Search devotees by name, phone, or gotra"
               placeholder={t('counter.search_devotee')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -462,7 +513,7 @@ export default function CounterBookingPage() {
                     setSelectedDevotee(d);
                     setErrors((prev) => ({ ...prev, full_name: undefined, phone: undefined }));
                   }}
-                  className={`w-full min-h-[42px] text-left px-3 py-1.5 hover:bg-primary-container/50 text-body-md flex items-center justify-between gap-2 ${
+                  className={`w-full min-h-[44px] text-left px-3 py-1.5 hover:bg-primary-container/50 text-body-md flex items-center justify-between gap-2 ${
                     selectedDevotee.id === d.id ? 'bg-primary-container/60' : ''
                   }`}
                 >
@@ -497,7 +548,7 @@ export default function CounterBookingPage() {
                     type="text"
                     value={selectedDevotee.gotra || ''}
                     onChange={(e) => setSelectedDevotee({ ...selectedDevotee, gotra: e.target.value })}
-                    className="w-full min-h-[40px] px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md"
+                    className="w-full min-h-[44px] sm:min-h-[40px] px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md"
                   />
                 </FormField>
                 <FormField label={t('counter.nakshatra')}>
@@ -505,7 +556,7 @@ export default function CounterBookingPage() {
                     type="text"
                     value={selectedDevotee.nakshatra || ''}
                     onChange={(e) => setSelectedDevotee({ ...selectedDevotee, nakshatra: e.target.value })}
-                    className="w-full min-h-[40px] px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md"
+                    className="w-full min-h-[44px] sm:min-h-[40px] px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md"
                   />
                 </FormField>
                 <FormField label="Rashi">
@@ -513,7 +564,7 @@ export default function CounterBookingPage() {
                     type="text"
                     value={selectedDevotee.rashi || ''}
                     onChange={(e) => setSelectedDevotee({ ...selectedDevotee, rashi: e.target.value })}
-                    className="w-full min-h-[40px] px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md"
+                    className="w-full min-h-[44px] sm:min-h-[40px] px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md"
                   />
                 </FormField>
               </div>
@@ -526,12 +577,20 @@ export default function CounterBookingPage() {
             <input
               ref={serviceSearchRef}
               type="text"
+              aria-label="Filter pooja or seva services"
               placeholder="Filter pooja / seva (F4)..."
               value={serviceSearch}
               onChange={(e) => setServiceSearch(e.target.value)}
-              className="w-full min-h-[42px] px-3 py-1.5 rounded-DEFAULT border border-outline bg-surface-container-lowest text-body-md"
+              className="w-full min-h-[44px] px-3 py-1.5 rounded-DEFAULT border border-outline bg-surface-container-lowest text-body-md"
             />
             <div className="flex flex-col gap-2 max-h-60 overflow-y-auto pr-1">
+              {sortedServices.length === 0 && (
+                <EmptyState
+                  icon="search_off"
+                  title="No poojas match your filter"
+                  description="Clear the service filter to browse all available poojas and sevas."
+                />
+              )}
               {sortedServices.map((s) => {
                 const active = selectedService?.id === s.id;
                 const isFav = favServiceIds.includes(s.id);
@@ -547,7 +606,8 @@ export default function CounterBookingPage() {
                     <button
                       type="button"
                       onClick={() => toggleFav(s.id)}
-                      className={`p-1 rounded shrink-0 ${isFav ? 'text-tertiary' : active ? 'text-on-primary/70' : 'text-on-surface-variant'}`}
+                      aria-label={isFav ? `Remove ${s.name} from favourites` : `Add ${s.name} to favourites`}
+                      className={`p-1 rounded shrink-0 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 ${isFav ? 'text-tertiary' : active ? 'text-on-primary/70' : 'text-on-surface-variant'}`}
                       title="Toggle favourite"
                     >
                       <span className="material-symbols-outlined text-[18px]">{isFav ? 'star' : 'star_border'}</span>
@@ -567,7 +627,7 @@ export default function CounterBookingPage() {
                           {s.category} • {s.duration_mins}m
                         </div>
                       </div>
-                      <span className="font-mono font-semibold shrink-0">{formatINR(s.price)}</span>
+                      <span className="tabular-nums font-semibold shrink-0">{formatINR(s.price)}</span>
                     </button>
                   </div>
                 );
@@ -615,7 +675,7 @@ export default function CounterBookingPage() {
                   >
                     −
                   </button>
-                  <span className="flex-1 text-center font-mono font-semibold">{quantity}</span>
+                  <span className="flex-1 text-center tabular-nums font-semibold">{quantity}</span>
                   <button
                     type="button"
                     onClick={() => setQuantity((q) => q + 1)}
@@ -670,7 +730,7 @@ export default function CounterBookingPage() {
                         min="0"
                         value={splitAmounts[k]}
                         onChange={(e) => setSplitAmounts({ ...splitAmounts, [k]: Number(e.target.value) })}
-                        className="w-full min-h-[36px] px-2 py-1 rounded border border-outline bg-surface-container-lowest font-mono text-label-md"
+                        className="w-full min-h-[44px] sm:min-h-[36px] px-2 py-1 rounded border border-outline bg-surface-container-lowest tabular-nums text-label-md"
                       />
                     </FormField>
                   ))}
@@ -684,7 +744,7 @@ export default function CounterBookingPage() {
                     min="0"
                     value={discountAmount}
                     onChange={(e) => setDiscountAmount(Number(e.target.value))}
-                    className="w-full min-h-[40px] px-2.5 py-1.5 rounded-DEFAULT border border-outline font-mono"
+                    className="w-full min-h-[44px] sm:min-h-[40px] px-2.5 py-1.5 rounded-DEFAULT border border-outline tabular-nums"
                   />
                 </FormField>
                 <FormField label="Reason">
@@ -693,7 +753,7 @@ export default function CounterBookingPage() {
                     placeholder="Trustee waiver..."
                     value={discountReason}
                     onChange={(e) => setDiscountReason(e.target.value)}
-                    className="w-full min-h-[40px] px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md"
+                    className="w-full min-h-[44px] sm:min-h-[40px] px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md"
                   />
                 </FormField>
               </div>
@@ -718,7 +778,7 @@ export default function CounterBookingPage() {
                 </div>
                 <div className="flex justify-between items-center pt-2 border-t border-outline-variant text-title-md">
                   <span className="font-semibold">{t('counter.total_payable')}</span>
-                  <span className="font-mono font-bold text-primary text-title-lg">{formatINR(netPayable)}</span>
+                  <span className="tabular-nums font-bold text-primary text-title-lg">{formatINR(netPayable)}</span>
                 </div>
               </div>
             </div>
@@ -729,88 +789,276 @@ export default function CounterBookingPage() {
           </section>
         </form>
       ) : (
-        /* Day-Close Reconciliation Screen */
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-6 shadow-card max-w-3xl">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-outline-variant mb-5">
-            <div>
-              <h2 className="font-title text-title-lg text-on-surface">Counter Day-Close &amp; Cash Drawer</h2>
-              <p className="text-body-md text-on-surface-variant">
-                Reconcile expected bookings + donations against physical cash drawer
-              </p>
+        /* Shift Close & Exception Approval Screen */
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          <section className="xl:col-span-8 bg-surface border border-border rounded-md p-5 sm:p-6 shadow-card">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border mb-5">
+              <div>
+                <p className="font-serif text-subheading-accent text-accent-text">Daily drawer reconciliation</p>
+                <h2 className="font-display text-heading-md text-ink">Counter Shift Close &amp; Cash Drawer</h2>
+                <p className="text-body-sm text-muted">
+                  Reconcile opening float + cash / UPI / card collections against the physical drawer count.
+                </p>
+              </div>
+              <input
+                type="date"
+                aria-label="Shift close date"
+                value={dayCloseDate}
+                onChange={(e) => setDayCloseDate(e.target.value)}
+                className="min-h-[44px] sm:min-h-[40px] px-3 py-1.5 rounded-sm border border-border bg-surface tabular-nums text-ink"
+              />
             </div>
-            <input
-              type="date"
-              value={dayCloseDate}
-              onChange={(e) => setDayCloseDate(e.target.value)}
-              className="min-h-[40px] px-3 py-1.5 rounded-DEFAULT border border-outline font-mono"
-            />
-          </div>
 
-          {dayCloseData && (
-            <form onSubmit={handleLockDayClose} className="flex flex-col gap-5">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-3.5 rounded-DEFAULT bg-surface-container-low border border-outline-variant">
-                  <div className="text-label-sm text-on-surface-variant">Expected Cash</div>
-                  <div className="font-mono text-title-lg font-bold text-on-surface mt-1">{formatINR(dayCloseData.expectedCash)}</div>
-                </div>
-                <div className="p-3.5 rounded-DEFAULT bg-surface-container-low border border-outline-variant">
-                  <div className="text-label-sm text-on-surface-variant">Expected UPI</div>
-                  <div className="font-mono text-title-lg font-bold text-on-surface mt-1">{formatINR(dayCloseData.expectedUpi)}</div>
-                </div>
-                <div className="p-3.5 rounded-DEFAULT bg-surface-container-low border border-outline-variant">
-                  <div className="text-label-sm text-on-surface-variant">Expected Card</div>
-                  <div className="font-mono text-title-lg font-bold text-on-surface mt-1">{formatINR(dayCloseData.expectedCard)}</div>
-                </div>
-                <div className="p-3.5 rounded-DEFAULT bg-primary-container border border-primary/30">
-                  <div className="text-label-sm text-on-primary-container">Total Expected</div>
-                  <div className="font-mono text-title-lg font-bold text-on-primary-container mt-1">{formatINR(dayCloseData.totalExpected)}</div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FormField label="Counted Physical Cash (₹)">
-                  <input
-                    type="number"
-                    value={countedCash}
-                    onChange={(e) => setCountedCash(e.target.value)}
-                    disabled={dayCloseData.dayClose?.status === 'locked'}
-                    className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
-                  />
-                </FormField>
-                <FormField label="Cash Variance">
-                  <div className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline-variant bg-surface-container-low font-mono font-bold flex items-center">
-                    {formatINR(Number(countedCash || 0) - Number(dayCloseData.expectedCash || 0))}
+            {dayCloseData && (
+              <div className="flex flex-col gap-5">
+                {/* Cash / UPI / Card split KPI strip */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="p-3.5 rounded-md bg-canvas border border-border">
+                    <div className="text-label-sm text-muted">Cash Collections</div>
+                    <div className="tabular-nums text-title-lg font-bold text-ink mt-1">{formatINR(dayCloseData.expectedCash)}</div>
                   </div>
-                </FormField>
-                <FormField label="Variance / Closing Note" className="sm:col-span-2">
-                  <input
-                    type="text"
-                    value={varianceNote}
-                    onChange={(e) => setVarianceNote(e.target.value)}
-                    disabled={dayCloseData.dayClose?.status === 'locked'}
-                    placeholder="Optional note on drawer count..."
-                    className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
-                  />
-                </FormField>
-              </div>
+                  <div className="p-3.5 rounded-md bg-canvas border border-border">
+                    <div className="text-label-sm text-muted">Expected UPI</div>
+                    <div className="tabular-nums text-title-lg font-bold text-ink mt-1">{formatINR(dayCloseData.expectedUpi)}</div>
+                  </div>
+                  <div className="p-3.5 rounded-md bg-canvas border border-border">
+                    <div className="text-label-sm text-muted">Expected Card</div>
+                    <div className="tabular-nums text-title-lg font-bold text-ink mt-1">{formatINR(dayCloseData.expectedCard)}</div>
+                  </div>
+                  <div className="p-3.5 rounded-md bg-primary text-on-dark border border-primary">
+                    <div className="text-label-sm text-on-dark-muted">Total Expected</div>
+                    <div className="tabular-nums text-title-lg font-bold text-on-dark mt-1">{formatINR(dayCloseData.totalExpected)}</div>
+                  </div>
+                </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-outline-variant">
-                {dayCloseData.dayClose?.status === 'locked' ? (
-                  <>
-                    <StatusBadge status="completed" label={`Day Locked by ${dayCloseData.dayClose.user_email}`} />
-                    <Button variant="outline" size="md" icon="lock_open" onClick={handleReopenDayClose}>
-                      Reopen Day (Finance Approval)
-                    </Button>
-                  </>
-                ) : (
-                  <Button type="submit" variant="primary" size="lg" icon="lock">
-                    Confirm &amp; Lock Day
-                  </Button>
-                )}
+                <form onSubmit={handleLockDayClose} className="flex flex-col gap-5">
+                  {/* Drawer reconciliation */}
+                  <div className="p-4 rounded-md bg-canvas border border-border flex flex-col gap-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-title text-title-md text-ink">Drawer Reconciliation</h3>
+                      {dayCloseData.dayClose?.status === 'locked' ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-pill bg-status-confirmed-bg text-status-confirmed border border-status-confirmed/30 font-label text-label-sm font-semibold">
+                          <span className="w-1.5 h-1.5 rounded-full bg-status-confirmed" />
+                          Closed &amp; Locked
+                        </span>
+                      ) : dayCloseData.dayClose?.status === 'pending_approval' ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-pill bg-status-pending-bg text-status-pending border border-status-pending/30 font-label text-label-sm font-semibold">
+                          <span className="w-1.5 h-1.5 rounded-full bg-status-pending" />
+                          Needs Approval
+                        </span>
+                      ) : dayCloseData.dayClose?.status === 'reopened' ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-pill bg-status-cancelled-bg text-status-cancelled border border-status-cancelled/30 font-label text-label-sm font-semibold">
+                          <span className="w-1.5 h-1.5 rounded-full bg-status-cancelled" />
+                          Reopened for Recount
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-pill bg-status-neutral-bg text-status-neutral border border-outline font-label text-label-sm font-semibold">
+                          <span className="w-1.5 h-1.5 rounded-full bg-status-neutral" />
+                          Shift Open
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <FormField label="Opening Float (₹)">
+                        <input
+                          type="number"
+                          min="0"
+                          value={openingFloat}
+                          onChange={(e) => setOpeningFloat(e.target.value)}
+                          disabled={dayCloseData.dayClose?.status === 'locked' || dayCloseData.dayClose?.status === 'pending_approval'}
+                          className="min-h-[44px] px-3 py-2 rounded-sm border border-border bg-surface tabular-nums text-ink disabled:bg-canvas disabled:text-muted"
+                        />
+                      </FormField>
+                      <FormField label="Expected Drawer Cash (₹)">
+                        <div className="min-h-[44px] px-3 py-2 rounded-sm border border-border bg-surface tabular-nums font-bold flex items-center text-ink">
+                          {formatINR(expectedDrawerCash)}
+                        </div>
+                      </FormField>
+                      <FormField label="Counted Physical Cash (₹)">
+                        <input
+                          type="number"
+                          min="0"
+                          value={countedCash}
+                          onChange={(e) => setCountedCash(e.target.value)}
+                          disabled={dayCloseData.dayClose?.status === 'locked' || dayCloseData.dayClose?.status === 'pending_approval'}
+                          className="min-h-[44px] px-3 py-2 rounded-sm border border-border bg-surface tabular-nums text-ink disabled:bg-canvas disabled:text-muted"
+                        />
+                      </FormField>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-md bg-surface border border-border">
+                      <div>
+                        <div className="text-label-sm text-muted">Cash Variance</div>
+                        <div className={`tabular-nums text-title-lg font-bold ${hasLiveVariance ? 'text-status-cancelled' : 'text-status-confirmed'}`}>
+                          {liveVariance > 0 ? '+' : ''}{formatINR(liveVariance)}
+                        </div>
+                      </div>
+                      {hasLiveVariance ? (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-pill bg-status-pending-bg text-status-pending border border-status-pending/30 font-label text-label-md font-semibold">
+                          <span className="material-symbols-outlined text-[16px]">warning</span>
+                          Needs Approval — {liveVariance > 0 ? 'Overage' : 'Shortage'} {formatINR(Math.abs(liveVariance))}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-pill bg-status-confirmed-bg text-status-confirmed border border-status-confirmed/30 font-label text-label-md font-semibold">
+                          <span className="material-symbols-outlined text-[16px]">check_circle</span>
+                          Balanced — Zero Variance
+                        </span>
+                      )}
+                    </div>
+
+                    <FormField label="Variance / Closing Note">
+                      <input
+                        type="text"
+                        value={varianceNote}
+                        onChange={(e) => setVarianceNote(e.target.value)}
+                        disabled={dayCloseData.dayClose?.status === 'locked' || dayCloseData.dayClose?.status === 'pending_approval'}
+                        placeholder="Explain shortage/overage or note drawer count..."
+                        className="min-h-[44px] px-3 py-2 rounded-sm border border-border bg-surface text-ink disabled:bg-canvas disabled:text-muted"
+                      />
+                    </FormField>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-border">
+                    {dayCloseData.dayClose?.status === 'locked' ? (
+                      <>
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-label-md text-ink font-label font-semibold">
+                            Day locked by {dayCloseData.dayClose.user_email}
+                          </span>
+                          {dayCloseData.dayClose.approved_by && (
+                            <span className="text-label-sm text-status-confirmed">
+                              Variance approved by checker {dayCloseData.dayClose.approved_by}
+                            </span>
+                          )}
+                        </div>
+                        <Button variant="outline" size="md" icon="lock_open" onClick={handleReopenDayClose}>
+                          Reopen Day (Finance Approval)
+                        </Button>
+                      </>
+                    ) : dayCloseData.dayClose?.status === 'pending_approval' ? (
+                      <>
+                        <span className="text-label-md text-status-pending font-label font-semibold">
+                          Awaiting checker approval for variance {formatINR(dayCloseData.dayClose.variance)} (maker: {dayCloseData.dayClose.user_email})
+                        </span>
+                        <Button type="submit" variant="primary" size="md" icon="lock">
+                          Resubmit Count
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-label-sm text-muted">
+                          {hasLiveVariance
+                            ? 'Variance detected — this close will route to the exception approval queue (maker ≠ checker).'
+                            : 'Zero variance — this close will lock immediately.'}
+                        </span>
+                        <Button type="submit" variant="primary" size="lg" icon="lock">
+                          Confirm &amp; Lock Day
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </form>
               </div>
-            </form>
-          )}
-        </section>
+            )}
+          </section>
+
+          {/* Exception approval queue */}
+          <aside className="xl:col-span-4 bg-surface border border-border rounded-md p-5 shadow-card flex flex-col gap-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="font-serif text-subheading-accent text-accent-text">Maker ≠ checker</p>
+                <h2 className="font-display text-heading-md text-ink">Exception Approval Queue</h2>
+              </div>
+              <span className={`px-2.5 py-0.5 rounded-pill border font-label text-label-sm font-semibold shrink-0 ${
+                pendingApprovals.length > 0
+                  ? 'bg-status-pending-bg text-status-pending border-status-pending/30'
+                  : 'bg-status-confirmed-bg text-status-confirmed border-status-confirmed/30'
+              }`}>
+                {pendingApprovals.length} pending
+              </span>
+            </div>
+            <p className="text-body-sm text-muted">
+              Variance exceptions require a different checker with Finance Ledger approval permission. The closer cannot approve their own shift.
+            </p>
+            {pendingApprovals.length === 0 ? (
+              <EmptyState
+                icon="verified"
+                title="No pending variance exceptions"
+                description="All shifts are reconciled. Variance exceptions awaiting checker approval will appear here."
+              />
+            ) : (
+              <div className="flex flex-col gap-3">
+                {pendingApprovals.map((item) => {
+                  const isOwnShift = String(item.user_email || '').toLowerCase() === String(user?.email || '').toLowerCase();
+                  const approveDisabled = isOwnShift || !canApproveFinance || approvingId === item.id;
+                  return (
+                    <div key={item.id} className="p-3.5 rounded-md border border-status-pending/30 bg-status-pending-bg/30 flex flex-col gap-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <div className="font-label text-label-md font-semibold text-ink">
+                            {String(item.close_date || '').slice(0, 10)}
+                          </div>
+                          <div className="text-label-sm text-muted">
+                            Maker: {item.user_name || item.user_email}
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-pill bg-status-pending-bg text-status-pending border border-status-pending/30 tabular-nums text-label-sm font-bold">
+                          {Number(item.variance) > 0 ? '+' : ''}{formatINR(item.variance)}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-label-sm">
+                        <div className="p-2 rounded bg-surface border border-border">
+                          <div className="text-muted">Expected Drawer</div>
+                          <div className="tabular-nums font-semibold text-ink">
+                            {formatINR(Number(item.expected_cash || 0) + Number(item.opening_float || 0))}
+                          </div>
+                        </div>
+                        <div className="p-2 rounded bg-surface border border-border">
+                          <div className="text-muted">Counted Cash</div>
+                          <div className="tabular-nums font-semibold text-ink">{formatINR(item.counted_cash)}</div>
+                        </div>
+                      </div>
+                      {item.variance_note && (
+                        <div className="text-label-sm text-muted">Note: {item.variance_note}</div>
+                      )}
+                      {isOwnShift ? (
+                        <div className="text-label-sm text-status-pending font-label font-semibold flex items-center gap-1.5">
+                          <span className="material-symbols-outlined text-[16px]">block</span>
+                          Maker-checker: another checker must approve this shift.
+                        </div>
+                      ) : !canApproveFinance ? (
+                        <div className="text-label-sm text-muted font-label flex items-center gap-1.5">
+                          <span className="material-symbols-outlined text-[16px]">lock</span>
+                          Finance Ledger approval permission required.
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            icon="verified"
+                            disabled={approveDisabled}
+                            onClick={() => handleApproveException(item.id)}
+                          >
+                            {approvingId === item.id ? 'Approving...' : 'Approve Exception'}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            icon="undo"
+                            onClick={() => handleReconcileException(item.id)}
+                          >
+                            Send Back
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </aside>
+        </div>
       )}
 
       <Modal open={Boolean(lookedUpBooking)} onClose={() => setLookedUpBooking(null)} title="Booking Lookup">

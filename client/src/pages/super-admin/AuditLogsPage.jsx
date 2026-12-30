@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../api';
+import { EmptyState, Modal } from '../../components/ui';
 
 export default function AuditLogsPage() {
   const [logs, setLogs] = useState([]);
@@ -20,6 +21,10 @@ export default function AuditLogsPage() {
   useEffect(() => {
     load();
   }, [filters]);
+
+  function clearFilters() {
+    setFilters({ actor: '', temple_id: '', action: '', from: '', to: '', limit: 200 });
+  }
 
   function exportCsv() {
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -59,7 +64,7 @@ export default function AuditLogsPage() {
             Append-only log of all platform, tenant, billing, customization, and impersonation actions
           </p>
         </div>
-        <button onClick={exportCsv} className="px-4 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest font-label text-label-md">
+        <button type="button" onClick={exportCsv} className="px-4 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline bg-surface-container-lowest font-label text-label-md">
           Export CSV
         </button>
       </div>
@@ -68,37 +73,42 @@ export default function AuditLogsPage() {
       <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <input
           type="text"
+          aria-label="Filter by actor email"
           placeholder="Filter by actor email..."
           value={filters.actor}
           onChange={(e) => setFilters({ ...filters, actor: e.target.value })}
-          className="px-3 py-2 rounded-DEFAULT border border-outline"
+          className="px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline"
         />
         <select
+          aria-label="Filter by temple"
           value={filters.temple_id}
           onChange={(e) => setFilters({ ...filters, temple_id: e.target.value })}
-          className="px-3 py-2 rounded-DEFAULT border border-outline"
+          className="px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline"
         >
           <option value="">All Temples</option>
           {temples.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
         <input
           type="text"
+          aria-label="Filter by action code"
           placeholder="Action (e.g. temple.suspended)"
           value={filters.action}
           onChange={(e) => setFilters({ ...filters, action: e.target.value })}
-          className="px-3 py-2 rounded-DEFAULT border border-outline"
+          className="px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline"
         />
         <input
           type="date"
+          aria-label="From date"
           value={filters.from}
           onChange={(e) => setFilters({ ...filters, from: e.target.value })}
-          className="px-3 py-2 rounded-DEFAULT border border-outline"
+          className="px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline"
         />
         <input
           type="date"
+          aria-label="To date"
           value={filters.to}
           onChange={(e) => setFilters({ ...filters, to: e.target.value })}
-          className="px-3 py-2 rounded-DEFAULT border border-outline"
+          className="px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline"
         />
       </section>
 
@@ -119,7 +129,7 @@ export default function AuditLogsPage() {
             <tbody className="divide-y divide-outline-variant">
               {logs.map((l) => (
                 <tr key={l.id} className="hover:bg-surface-container-low/50">
-                  <td className="px-4 py-3 font-mono text-label-sm">{new Date(l.created_at).toLocaleString('en-IN')}</td>
+                  <td className="px-4 py-3 text-label-sm tabular-nums">{new Date(l.created_at).toLocaleString('en-IN')}</td>
                   <td className="px-4 py-3">
                     <div>{l.actor_email}</div>
                     <div className="text-label-sm text-on-surface-variant">{l.actor_role}</div>
@@ -129,49 +139,57 @@ export default function AuditLogsPage() {
                   <td className="px-4 py-3">{l.temple_name || (l.temple_id ? `#${l.temple_id}` : 'Platform')}</td>
                   <td className="px-4 py-3 font-mono text-label-sm">{l.ip_address || '—'}</td>
                   <td className="px-4 py-3 text-right">
-                    <button onClick={() => setDetail(l)} className="px-2.5 py-1 rounded border border-outline text-label-sm">
+                    <button type="button" onClick={() => setDetail(l)} className="px-2.5 py-1 min-h-[44px] sm:min-h-0 rounded border border-outline text-label-sm">
                       Inspect Diff
                     </button>
                   </td>
                 </tr>
               ))}
               {logs.length === 0 && (
-                <tr><td colSpan="7" className="px-5 py-8 text-center text-on-surface-variant">No audit entries match filters.</td></tr>
+                <tr>
+                  <td colSpan={7} className="p-4">
+                    <EmptyState
+                      title="No audit entries match these filters"
+                      description="Adjust the actor, temple, action, or date range filters to locate the platform event you need."
+                      actionLabel="Clear Filters"
+                      onAction={clearFilters}
+                    />
+                  </td>
+                </tr>
               )}
             </tbody>
           </table>
         </div>
       </section>
 
-      {detail && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-surface-container-lowest rounded-md p-6 max-w-2xl w-full flex flex-col gap-4 border border-outline-variant">
-            <div className="flex justify-between items-start">
-              <div>
-                <h3 className="font-display text-headline-md">{detail.action}</h3>
-                <div className="text-label-md text-on-surface-variant">
-                  {detail.actor_email} • {new Date(detail.created_at).toLocaleString('en-IN')} • IP: {detail.ip_address || '—'}
-                </div>
-              </div>
-              <button onClick={() => setDetail(null)} className="font-bold">✕</button>
+      <Modal
+        open={Boolean(detail)}
+        onClose={() => setDetail(null)}
+        title={detail?.action || 'Audit Detail'}
+        maxWidth="max-w-2xl"
+      >
+        {detail && (
+          <div className="flex flex-col gap-4">
+            <div className="text-label-md text-on-surface-variant tabular-nums">
+              {detail.actor_email} • {new Date(detail.created_at).toLocaleString('en-IN')} • IP: {detail.ip_address || '—'}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <div className="text-label-md font-semibold mb-1">Old Value</div>
-                <pre className="p-3 rounded bg-surface-container-low border text-xs overflow-x-auto max-h-60">
+                <pre className="p-3 rounded bg-surface-container-low border border-outline-variant text-xs overflow-x-auto max-h-60">
                   {JSON.stringify(detail.old_value, null, 2)}
                 </pre>
               </div>
               <div>
                 <div className="text-label-md font-semibold mb-1">New Value</div>
-                <pre className="p-3 rounded bg-surface-container-low border text-xs overflow-x-auto max-h-60">
+                <pre className="p-3 rounded bg-surface-container-low border border-outline-variant text-xs overflow-x-auto max-h-60">
                   {JSON.stringify(detail.new_value, null, 2)}
                 </pre>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 }

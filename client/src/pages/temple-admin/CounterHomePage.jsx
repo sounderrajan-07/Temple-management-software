@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api, formatINR } from '../../api';
 import { useI18n } from '../../context/I18nContext';
 import { useToast } from '../../context/ToastContext';
-import { AnimatedNumber, Button, KpiCard, StatusBadge } from '../../components/ui';
+import { AnimatedNumber, Button, EmptyState, FormField, KpiCard, StatusBadge } from '../../components/ui';
 
 export default function CounterHomePage() {
   const { lang } = useI18n();
@@ -99,7 +99,7 @@ export default function CounterHomePage() {
   }
 
   if (!data) {
-    return <div className="p-8 text-on-surface-variant">Loading Counter Shift Cockpit...</div>;
+    return <div className="p-8 text-text-secondary">Loading Counter Shift Cockpit…</div>;
   }
 
   const { shiftSummary, services = [], darshan } = data;
@@ -110,41 +110,45 @@ export default function CounterHomePage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="font-display text-headline-lg text-on-surface">
+          <p className="font-serif text-subheading-accent text-accent-text">Fast counter seva</p>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-display text-heading-lg text-ink">
               {lang === 'ta' ? 'கவுண்டர் ஷிப்ட் முகப்பு' : 'Counter Shift Cockpit'}
             </h1>
             {trainingMode && (
-              <span className="px-2.5 py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container font-mono text-label-sm">
-                ⏱ {(elapsedMs / 1000).toFixed(1)}s {lastTimingSec ? `(Last: ${lastTimingSec}s)` : '(<30s target)'}
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-pill bg-status-review-bg text-status-review border border-status-review/30 tabular-nums text-label-sm font-semibold">
+                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">timer</span>
+                {(elapsedMs / 1000).toFixed(1)}s {lastTimingSec ? `(Last: ${lastTimingSec}s)` : '(<30s target)'}
               </span>
             )}
           </div>
-          <p className="text-body-md text-on-surface-variant">
-            Turbo &lt;30s Seva issuing, Split Payment, QR Token &amp; Day-Close Story
+          <p className="text-body-md text-muted">
+            Turbo &lt;30s Seva issuing, Split Payment, QR Token &amp; Shift Close Exception Queue
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            aria-pressed={trainingMode}
             onClick={() => setTrainingMode((v) => !v)}
-            className={`px-3 py-1.5 rounded-DEFAULT border text-label-md font-label ${
-              trainingMode ? 'bg-tertiary-container border-tertiary text-on-tertiary-container' : 'bg-surface-container-lowest border-outline'
+            className={`inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-pill border text-label-md font-label transition-colors ${
+              trainingMode ? 'bg-primary text-on-dark border-primary' : 'bg-surface border-border text-ink hover:bg-canvas'
             }`}
           >
             {trainingMode ? 'Training Timer ON' : 'Training Timer OFF'}
           </button>
           <button
             type="button"
+            aria-pressed={crowdMode}
             onClick={() => setCrowdMode((v) => !v)}
-            className={`px-3 py-1.5 rounded-DEFAULT border text-label-md font-label ${
-              crowdMode ? 'bg-secondary text-on-secondary border-secondary' : 'bg-surface-container-lowest border-outline'
+            className={`inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-pill border text-label-md font-label transition-colors ${
+              crowdMode ? 'bg-status-pending-bg text-status-pending border-status-pending/40' : 'bg-surface border-border text-ink hover:bg-canvas'
             }`}
           >
             {crowdMode ? 'Festival Crowd Mode ON' : 'Festival Crowd Mode'}
           </button>
-          <Link to="/admin/counter" className="px-3 py-1.5 rounded-DEFAULT border border-outline bg-surface-container-lowest text-label-md">
-            Full POS &amp; Day-Close
+          <Link to="/admin/counter" className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-pill border border-border bg-surface text-ink text-label-md font-label hover:bg-canvas transition-colors">
+            Full POS &amp; Shift Close
           </Link>
         </div>
       </div>
@@ -155,22 +159,35 @@ export default function CounterHomePage() {
         <KpiCard label="Shift Collection" value={<AnimatedNumber value={shiftSummary.todayRevenue} formatter={formatINR} />} icon="payments" accent="success" />
         <KpiCard label="Live Queue Wait" value={`${darshan?.queue_wait_mins ?? 15} mins`} subtext={darshan?.darshan_status} icon="groups" />
         <KpiCard
-          label="Day-Close Story"
-          value={shiftSummary.dayClose ? shiftSummary.dayClose.status.toUpperCase() : 'SHIFT OPEN'}
-          subtext={shiftSummary.dayClose ? `Closed at ${formatINR(shiftSummary.dayClose.actual_cash)}` : 'Ready for Day-Close reconciliation'}
+          label="Shift Close Story"
+          value={
+            shiftSummary.dayClose
+              ? shiftSummary.dayClose.status === 'pending_approval'
+                ? 'NEEDS APPROVAL'
+                : shiftSummary.dayClose.status.toUpperCase()
+              : 'SHIFT OPEN'
+          }
+          subtext={
+            shiftSummary.pendingExceptions > 0
+              ? `${shiftSummary.pendingExceptions} variance exception(s) waiting for checker`
+              : shiftSummary.dayClose
+              ? `Counted ${formatINR(shiftSummary.dayClose.counted_cash)} • Variance ${formatINR(shiftSummary.dayClose.variance)}`
+              : 'Ready for shift close reconciliation'
+          }
           icon="lock_clock"
+          accent={shiftSummary.pendingExceptions > 0 ? 'warning' : 'default'}
           to="/admin/counter"
         />
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Turbo Booking / Crowd Mode */}
-        <section className="lg:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card flex flex-col gap-4">
+        <section className="lg:col-span-7 bg-surface border border-border rounded-md p-5 shadow-card flex flex-col gap-4">
           {crowdMode ? (
             <>
               <div className="flex items-center justify-between">
-                <h2 className="font-title text-title-lg text-primary-text">1-Tap Festival Crowd Mode</h2>
-                <span className="text-label-sm text-on-surface-variant">Instant walk-in token</span>
+                <h2 className="font-title text-title-lg text-primary">1-Tap Festival Crowd Mode</h2>
+                <span className="text-label-sm text-muted">Instant walk-in token</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {services.slice(0, 6).map((s) => (
@@ -179,13 +196,13 @@ export default function CounterHomePage() {
                     type="button"
                     disabled={submitting}
                     onClick={() => { startTimerIfNeeded(); submitTurboBooking(null, s); }}
-                    className="p-4 rounded-md border border-primary/30 bg-primary-container/30 hover:bg-primary-container text-left flex items-center justify-between gap-2 transition"
+                    className="min-h-[44px] p-4 rounded-md border border-primary/30 bg-primary-container/30 hover:bg-primary-container text-left flex items-center justify-between gap-2 transition"
                   >
                     <div>
-                      <div className="font-title text-title-md text-on-surface">{s.name}</div>
-                      <div className="text-label-sm text-on-surface-variant">{s.category}</div>
+                      <div className="font-title text-title-md text-ink">{s.name}</div>
+                      <div className="text-label-sm text-muted">{s.category}</div>
                     </div>
-                    <span className="font-mono font-bold text-primary-text">{formatINR(s.price)}</span>
+                    <span className="font-bold text-primary tabular-nums whitespace-nowrap">{formatINR(s.price)}</span>
                   </button>
                 ))}
               </div>
@@ -194,55 +211,66 @@ export default function CounterHomePage() {
             <form onSubmit={submitTurboBooking} className="flex flex-col gap-3.5">
               <h2 className="font-title text-title-lg">Turbo Counter Booking (&lt;30s)</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <input
-                  type="text"
-                  placeholder="Devotee Name *"
-                  value={devoteeName}
-                  onChange={(e) => { startTimerIfNeeded(); setDevoteeName(e.target.value); }}
-                  className="px-3 py-2.5 rounded-DEFAULT border border-outline"
-                  required
-                />
-                <input
-                  type="text"
-                  placeholder="WhatsApp Phone"
-                  value={devoteePhone}
-                  onChange={(e) => { startTimerIfNeeded(); setDevoteePhone(e.target.value); }}
-                  className="px-3 py-2.5 rounded-DEFAULT border border-outline"
-                />
-                <input
-                  type="text"
-                  placeholder="Gotra"
-                  value={gotra}
-                  onChange={(e) => setGotra(e.target.value)}
-                  className="px-3 py-2 rounded-DEFAULT border border-outline"
-                />
-                <input
-                  type="text"
-                  placeholder="Nakshatra"
-                  value={nakshatra}
-                  onChange={(e) => setNakshatra(e.target.value)}
-                  className="px-3 py-2 rounded-DEFAULT border border-outline"
-                />
+                <FormField label="Devotee Name" required>
+                  <input
+                    type="text"
+                    placeholder="Devotee Name *"
+                    value={devoteeName}
+                    onChange={(e) => { startTimerIfNeeded(); setDevoteeName(e.target.value); }}
+                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2.5 rounded-sm border border-border bg-surface text-ink"
+                    required
+                  />
+                </FormField>
+                <FormField label="WhatsApp Phone">
+                  <input
+                    type="text"
+                    placeholder="WhatsApp Phone"
+                    value={devoteePhone}
+                    onChange={(e) => { startTimerIfNeeded(); setDevoteePhone(e.target.value); }}
+                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2.5 rounded-sm border border-border bg-surface text-ink"
+                  />
+                </FormField>
+                <FormField label="Gotra">
+                  <input
+                    type="text"
+                    placeholder="Gotra"
+                    value={gotra}
+                    onChange={(e) => setGotra(e.target.value)}
+                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-sm border border-border bg-surface text-ink"
+                  />
+                </FormField>
+                <FormField label="Nakshatra">
+                  <input
+                    type="text"
+                    placeholder="Nakshatra"
+                    value={nakshatra}
+                    onChange={(e) => setNakshatra(e.target.value)}
+                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-sm border border-border bg-surface text-ink"
+                  />
+                </FormField>
               </div>
 
-              <select
-                value={serviceId}
-                onChange={(e) => { startTimerIfNeeded(); setServiceId(e.target.value); }}
-                className="px-3 py-2.5 rounded-DEFAULT border border-outline bg-surface-container-lowest"
-              >
-                {services.map((s) => (
-                  <option key={s.id} value={s.id}>{s.name} — {formatINR(s.price)}</option>
-                ))}
-              </select>
+              <FormField label="Seva / Service">
+                <select
+                  value={serviceId}
+                  onChange={(e) => { startTimerIfNeeded(); setServiceId(e.target.value); }}
+                  className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2.5 rounded-sm border border-border bg-surface text-ink"
+                >
+                  {services.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name} — {formatINR(s.price)}</option>
+                  ))}
+                </select>
+              </FormField>
 
               <div className="flex flex-wrap gap-2">
                 {['UPI', 'Cash', 'Card', 'Split'].map((m) => (
                   <button
                     key={m}
                     type="button"
+                    aria-pressed={paymentMode === m}
                     onClick={() => setPaymentMode(m)}
-                    className={`px-3.5 py-2 rounded-DEFAULT border text-label-md font-label ${
-                      paymentMode === m ? 'bg-primary text-on-primary border-primary' : 'bg-surface-container-low border-outline-variant'
+                    className={`inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3.5 py-2 rounded-pill border text-label-md font-label transition-colors whitespace-nowrap ${
+                      paymentMode === m ? 'bg-primary text-on-dark border-primary' : 'bg-surface border-border text-ink hover:bg-canvas'
                     }`}
                   >
                     {m}
@@ -251,61 +279,69 @@ export default function CounterHomePage() {
               </div>
 
               {paymentMode === 'Split' && (
-                <div className="grid grid-cols-3 gap-2 p-3 rounded bg-surface-container-low border border-outline-variant">
-                  {['Cash', 'UPI', 'Card'].map((k) => (
-                    <div key={k}>
-                      <label className="text-label-sm text-on-surface-variant">{k}</label>
-                      <input
-                        type="number"
-                        value={splitPay[k]}
-                        onChange={(e) => setSplitPay({ ...splitPay, [k]: Number(e.target.value) })}
-                        className="w-full px-2 py-1 rounded border border-outline font-mono"
-                      />
-                    </div>
-                  ))}
+                <div className="grid grid-cols-3 gap-2 p-3 rounded bg-canvas border border-border">
+                  {['Cash', 'UPI', 'Card'].map((k) => {
+                    const splitId = `counter-split-${k.toLowerCase()}`;
+                    return (
+                      <div key={k}>
+                        <label htmlFor={splitId} className="text-label-sm text-muted">{k}</label>
+                        <input
+                          id={splitId}
+                          type="number"
+                          value={splitPay[k]}
+                          onChange={(e) => setSplitPay({ ...splitPay, [k]: Number(e.target.value) })}
+                          className="w-full min-h-[44px] sm:min-h-[36px] px-2 py-1 rounded border border-border tabular-nums"
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 
               <Button type="submit" variant="primary" size="lg" icon="bolt" disabled={submitting}>
-                {submitting ? 'Issuing Token...' : `Confirm & Issue Token (${selectedSvc ? formatINR(selectedSvc.price) : ''})`}
+                {submitting ? 'Issuing Token…' : `Confirm & Issue Token (${selectedSvc ? formatINR(selectedSvc.price) : ''})`}
               </Button>
             </form>
           )}
         </section>
 
         {/* Thermal + WhatsApp Receipt Card */}
-        <section className="lg:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+        <section className="lg:col-span-5 bg-surface border border-border rounded-md p-5 shadow-card">
           <h2 className="font-title text-title-lg mb-3">Thermal &amp; WhatsApp Receipt Card</h2>
           {receipt ? (
-            <div className="p-4 rounded-md border-2 border-dashed border-outline bg-warm-ivory font-mono text-body-md flex flex-col gap-2 animate-celebrate">
+            <div className="p-4 rounded-md border-2 border-dashed border-border bg-warm-ivory text-body-md flex flex-col gap-2 animate-celebrate">
               <div className="text-center font-display text-title-lg font-sans">Sri Kapaleeshwarar Temple</div>
-              <div className="text-center text-label-sm border-b border-outline-variant pb-2">COUNTER TOKEN &amp; QR RECEIPT</div>
-              <div className="flex justify-between"><span>Code:</span><strong>{receipt.booking_code}</strong></div>
-              <div className="flex justify-between"><span>Devotee:</span><span>{receipt.devotee_name}</span></div>
-              <div className="flex justify-between"><span>Seva:</span><span>{receipt.service_name}</span></div>
-              <div className="flex justify-between"><span>Amount:</span><strong>{formatINR(receipt.amount)}</strong></div>
-              <div className="flex justify-between"><span>Mode:</span><span>{receipt.payment_mode}</span></div>
+              <div className="text-center text-label-sm border-b border-border pb-2">COUNTER TOKEN &amp; QR RECEIPT</div>
+              <div className="flex justify-between gap-2"><span>Code:</span><strong className="font-mono font-semibold">{receipt.booking_code}</strong></div>
+              <div className="flex justify-between gap-2"><span>Devotee:</span><span>{receipt.devotee_name}</span></div>
+              <div className="flex justify-between gap-2"><span>Seva:</span><span>{receipt.service_name}</span></div>
+              <div className="flex justify-between gap-2"><span>Amount:</span><strong className="tabular-nums">{formatINR(receipt.amount)}</strong></div>
+              <div className="flex justify-between gap-2"><span>Mode:</span><span>{receipt.payment_mode}</span></div>
               {lastTimingSec && (
-                <div className="text-center text-status-confirmed text-label-sm pt-1">
-                  ⚡ Issued in {lastTimingSec}s
+                <div className="inline-flex items-center justify-center gap-1 text-status-confirmed text-label-sm pt-1 tabular-nums">
+                  <span className="material-symbols-outlined text-[14px]" aria-hidden="true">bolt</span>
+                  Issued in {lastTimingSec}s
                 </div>
               )}
-              <div className="flex gap-2 pt-3 border-t border-outline-variant font-sans">
+              <div className="flex flex-wrap gap-2 pt-3 border-t border-border font-sans">
                 <Button variant="outline" size="sm" icon="print" onClick={() => window.print()}>Print</Button>
                 <a
                   href={`https://wa.me/?text=${encodeURIComponent(`🙏 Counter Seva Confirmed: ${receipt.booking_code} — ${receipt.service_name} (${formatINR(receipt.amount)})`)}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-3 py-1.5 rounded-DEFAULT bg-status-confirmed text-white text-label-md font-label"
+                  className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-pill bg-status-confirmed text-white text-label-md font-label"
                 >
                   WhatsApp Receipt
                 </a>
               </div>
             </div>
           ) : (
-            <div className="p-6 text-center text-on-surface-variant border border-dashed border-outline rounded-md">
-              Complete a Turbo Booking to generate the thermal + WhatsApp receipt card.
-            </div>
+            <EmptyState
+              title="No receipt generated yet"
+              titleTa=""
+              description="Complete a Turbo Booking on the left to generate the thermal + WhatsApp receipt card."
+              icon="receipt_long"
+            />
           )}
         </section>
       </div>

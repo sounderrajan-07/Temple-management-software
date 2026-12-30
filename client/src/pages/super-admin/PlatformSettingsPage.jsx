@@ -40,9 +40,9 @@ export default function PlatformSettingsPage() {
 
   if (loadError) {
     return (
-      <div className="p-6 rounded-md bg-status-cancelled-bg border border-status-cancelled/30 text-status-cancelled flex items-center justify-between gap-4">
+      <div className="p-6 rounded-md bg-status-cancelled-bg border border-status-cancelled/30 text-status-cancelled flex flex-wrap items-center justify-between gap-4">
         <span>{loadError}</span>
-        <button onClick={load} className="px-3 py-1.5 rounded-DEFAULT border border-current text-label-md">Retry</button>
+        <button type="button" onClick={load} className="px-3 py-1.5 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-current text-label-md">Retry</button>
       </div>
     );
   }
@@ -87,8 +87,10 @@ export default function PlatformSettingsPage() {
         {TABS.map((t) => (
           <button
             key={t.id}
+            type="button"
             onClick={() => setTab(t.id)}
-            className={`px-3.5 py-2 rounded-DEFAULT font-label text-label-md ${
+            aria-pressed={tab === t.id}
+            className={`px-3.5 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT font-label text-label-md ${
               tab === t.id ? 'bg-primary text-on-primary' : 'bg-surface-container-lowest border border-outline-variant'
             }`}
           >
@@ -102,59 +104,59 @@ export default function PlatformSettingsPage() {
         <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-label-md text-on-surface-variant mb-1">Platform Name</label>
-              <input type="text" value={cfg.platform_general.platform_name} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, platform_name: e.target.value } })} className="w-full px-3 py-2 rounded-DEFAULT border border-outline" />
+              <label htmlFor="ps-platform-name" className="block text-label-md text-on-surface-variant mb-1">Platform Name</label>
+              <input id="ps-platform-name" type="text" value={cfg.platform_general.platform_name} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, platform_name: e.target.value } })} className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline" />
             </div>
             <div>
-              <label className="block text-label-md text-on-surface-variant mb-1">Support Email</label>
-              <input type="email" value={cfg.platform_general.support_email} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, support_email: e.target.value } })} className="w-full px-3 py-2 rounded-DEFAULT border border-outline" />
+              <label htmlFor="ps-support-email" className="block text-label-md text-on-surface-variant mb-1">Support Email</label>
+              <input id="ps-support-email" type="email" value={cfg.platform_general.support_email} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, support_email: e.target.value } })} className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline" />
             </div>
             <div>
-              <label className="block text-label-md text-on-surface-variant mb-1">Support Phone</label>
-              <input type="text" value={cfg.platform_general.support_phone} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, support_phone: e.target.value } })} className="w-full px-3 py-2 rounded-DEFAULT border border-outline" />
+              <label htmlFor="ps-support-phone" className="block text-label-md text-on-surface-variant mb-1">Support Phone</label>
+              <input id="ps-support-phone" type="text" value={cfg.platform_general.support_phone} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, support_phone: e.target.value } })} className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline" />
             </div>
             <div>
-              <label className="block text-label-md text-on-surface-variant mb-1">Default Trial Days</label>
-              <input type="number" value={cfg.platform_general.default_trial_days} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, default_trial_days: Number(e.target.value) } })} className="w-full px-3 py-2 rounded-DEFAULT border border-outline" />
+              <label htmlFor="ps-trial-days" className="block text-label-md text-on-surface-variant mb-1">Default Trial Days</label>
+              <input id="ps-trial-days" type="number" value={cfg.platform_general.default_trial_days} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, default_trial_days: Number(e.target.value) } })} className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline tabular-nums" />
             </div>
             <div>
-              <label className="block text-label-md text-on-surface-variant mb-1">Default Grace Days</label>
-              <input type="number" value={cfg.platform_general.default_grace_days} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, default_grace_days: Number(e.target.value) } })} className="w-full px-3 py-2 rounded-DEFAULT border border-outline" />
+              <label htmlFor="ps-grace-days" className="block text-label-md text-on-surface-variant mb-1">Default Grace Days</label>
+              <input id="ps-grace-days" type="number" value={cfg.platform_general.default_grace_days} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, default_grace_days: Number(e.target.value) } })} className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline tabular-nums" />
             </div>
             <div>
-              <label className="block text-label-md text-on-surface-variant mb-1">Invoice Prefix</label>
-              <input type="text" value={cfg.platform_general.invoice_prefix} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, invoice_prefix: e.target.value } })} className="w-full px-3 py-2 rounded-DEFAULT border border-outline font-mono" />
+              <label htmlFor="ps-invoice-prefix" className="block text-label-md text-on-surface-variant mb-1">Invoice Prefix</label>
+              <input id="ps-invoice-prefix" type="text" value={cfg.platform_general.invoice_prefix} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, invoice_prefix: e.target.value } })} className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline font-mono" />
             </div>
           </div>
 
           <div className="pt-4 border-t border-outline-variant flex flex-col gap-3">
             <h3 className="font-title text-title-md">Maintenance Mode</h3>
-            <label className="flex items-center gap-2 text-body-md">
-              <input type="checkbox" checked={Boolean(cfg.platform_general.maintenance_mode)} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, maintenance_mode: e.target.checked } })} className="w-4 h-4 accent-primary" />
+            <label className="flex items-center gap-2 text-body-md min-h-[44px] sm:min-h-0">
+              <input type="checkbox" checked={Boolean(cfg.platform_general.maintenance_mode)} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, maintenance_mode: e.target.checked } })} className="w-4 h-4 accent-primary shrink-0" />
               Enable Maintenance Mode Banner across Temple Admin
             </label>
-            <input type="text" placeholder="Maintenance banner text..." value={cfg.platform_general.maintenance_banner} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, maintenance_banner: e.target.value } })} className="px-3 py-2 rounded-DEFAULT border border-outline" />
-            <label className="flex items-center gap-2 text-body-md">
-              <input type="checkbox" checked={Boolean(cfg.platform_general.maintenance_block_temple_logins)} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, maintenance_block_temple_logins: e.target.checked } })} className="w-4 h-4 accent-primary" />
+            <input type="text" aria-label="Maintenance banner text" placeholder="Maintenance banner text..." value={cfg.platform_general.maintenance_banner} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, maintenance_banner: e.target.value } })} className="px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline" />
+            <label className="flex items-center gap-2 text-body-md min-h-[44px] sm:min-h-0">
+              <input type="checkbox" checked={Boolean(cfg.platform_general.maintenance_block_temple_logins)} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, maintenance_block_temple_logins: e.target.checked } })} className="w-4 h-4 accent-primary shrink-0" />
               Block temple user logins during maintenance (Super Admin / Platform roles exempt)
             </label>
           </div>
 
           <div className="pt-4 border-t border-outline-variant flex flex-col gap-3">
             <h3 className="font-title text-title-md">Announcement Banner to Temple Admins</h3>
-            <label className="flex items-center gap-2 text-body-md">
-              <input type="checkbox" checked={Boolean(cfg.platform_general.announcement_banner?.enabled)} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, announcement_banner: { ...cfg.platform_general.announcement_banner, enabled: e.target.checked } } })} className="w-4 h-4 accent-primary" />
+            <label className="flex items-center gap-2 text-body-md min-h-[44px] sm:min-h-0">
+              <input type="checkbox" checked={Boolean(cfg.platform_general.announcement_banner?.enabled)} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, announcement_banner: { ...cfg.platform_general.announcement_banner, enabled: e.target.checked } } })} className="w-4 h-4 accent-primary shrink-0" />
               Show Announcement Banner
             </label>
-            <input type="text" placeholder="Announcement message..." value={cfg.platform_general.announcement_banner?.text || ''} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, announcement_banner: { ...cfg.platform_general.announcement_banner, text: e.target.value } } })} className="px-3 py-2 rounded-DEFAULT border border-outline" />
-            <label className="flex items-center gap-2 text-body-md">
-              <input type="checkbox" checked={Boolean(cfg.platform_general.announcement_banner?.dismissible)} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, announcement_banner: { ...cfg.platform_general.announcement_banner, dismissible: e.target.checked } } })} className="w-4 h-4 accent-primary" />
+            <input type="text" aria-label="Announcement banner message" placeholder="Announcement message..." value={cfg.platform_general.announcement_banner?.text || ''} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, announcement_banner: { ...cfg.platform_general.announcement_banner, text: e.target.value } } })} className="px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline" />
+            <label className="flex items-center gap-2 text-body-md min-h-[44px] sm:min-h-0">
+              <input type="checkbox" checked={Boolean(cfg.platform_general.announcement_banner?.dismissible)} onChange={(e) => setCfg({ ...cfg, platform_general: { ...cfg.platform_general, announcement_banner: { ...cfg.platform_general.announcement_banner, dismissible: e.target.checked } } })} className="w-4 h-4 accent-primary shrink-0" />
               Dismissible by Temple Admin
             </label>
           </div>
 
           <div className="flex justify-end">
-            <button onClick={() => saveSection({ platform_general: cfg.platform_general })} className="px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
+            <button type="button" onClick={() => saveSection({ platform_general: cfg.platform_general })} className="px-5 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT bg-primary text-on-primary font-label">
               Save Platform Settings
             </button>
           </div>
@@ -166,20 +168,20 @@ export default function PlatformSettingsPage() {
         <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-label-md text-on-surface-variant mb-1">Enabled Countries (comma-separated)</label>
-              <input type="text" value={(cfg.localization_defaults.enabled_countries || []).join(', ')} onChange={(e) => setCfg({ ...cfg, localization_defaults: { ...cfg.localization_defaults, enabled_countries: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) } })} className="w-full px-3 py-2 rounded-DEFAULT border border-outline" />
+              <label htmlFor="ps-enabled-countries" className="block text-label-md text-on-surface-variant mb-1">Enabled Countries (comma-separated)</label>
+              <input id="ps-enabled-countries" type="text" value={(cfg.localization_defaults.enabled_countries || []).join(', ')} onChange={(e) => setCfg({ ...cfg, localization_defaults: { ...cfg.localization_defaults, enabled_countries: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) } })} className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline" />
             </div>
             <div>
-              <label className="block text-label-md text-on-surface-variant mb-1">Enabled Currencies</label>
-              <input type="text" value={(cfg.localization_defaults.enabled_currencies || []).join(', ')} onChange={(e) => setCfg({ ...cfg, localization_defaults: { ...cfg.localization_defaults, enabled_currencies: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) } })} className="w-full px-3 py-2 rounded-DEFAULT border border-outline" />
+              <label htmlFor="ps-enabled-currencies" className="block text-label-md text-on-surface-variant mb-1">Enabled Currencies</label>
+              <input id="ps-enabled-currencies" type="text" value={(cfg.localization_defaults.enabled_currencies || []).join(', ')} onChange={(e) => setCfg({ ...cfg, localization_defaults: { ...cfg.localization_defaults, enabled_currencies: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) } })} className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline" />
             </div>
             <div>
-              <label className="block text-label-md text-on-surface-variant mb-1">Enabled Languages</label>
-              <input type="text" value={(cfg.localization_defaults.enabled_languages || []).join(', ')} onChange={(e) => setCfg({ ...cfg, localization_defaults: { ...cfg.localization_defaults, enabled_languages: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) } })} className="w-full px-3 py-2 rounded-DEFAULT border border-outline" />
+              <label htmlFor="ps-enabled-languages" className="block text-label-md text-on-surface-variant mb-1">Enabled Languages</label>
+              <input id="ps-enabled-languages" type="text" value={(cfg.localization_defaults.enabled_languages || []).join(', ')} onChange={(e) => setCfg({ ...cfg, localization_defaults: { ...cfg.localization_defaults, enabled_languages: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) } })} className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline" />
             </div>
             <div>
-              <label className="block text-label-md text-on-surface-variant mb-1">Enabled Timezones</label>
-              <input type="text" value={(cfg.localization_defaults.enabled_timezones || []).join(', ')} onChange={(e) => setCfg({ ...cfg, localization_defaults: { ...cfg.localization_defaults, enabled_timezones: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) } })} className="w-full px-3 py-2 rounded-DEFAULT border border-outline" />
+              <label htmlFor="ps-enabled-timezones" className="block text-label-md text-on-surface-variant mb-1">Enabled Timezones</label>
+              <input id="ps-enabled-timezones" type="text" value={(cfg.localization_defaults.enabled_timezones || []).join(', ')} onChange={(e) => setCfg({ ...cfg, localization_defaults: { ...cfg.localization_defaults, enabled_timezones: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) } })} className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline" />
             </div>
           </div>
           <div className="p-4 rounded-DEFAULT bg-surface-container-low border border-outline-variant">
@@ -193,7 +195,7 @@ export default function PlatformSettingsPage() {
             </div>
           </div>
           <div className="flex justify-end">
-            <button onClick={() => saveSection({ localization_defaults: cfg.localization_defaults })} className="px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
+            <button type="button" onClick={() => saveSection({ localization_defaults: cfg.localization_defaults })} className="px-5 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT bg-primary text-on-primary font-label">
               Save Localization Defaults
             </button>
           </div>
@@ -211,65 +213,66 @@ export default function PlatformSettingsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="p-4 rounded-md border border-outline-variant flex flex-col gap-2.5">
-              <div className="flex justify-between items-center">
+              <div className="flex flex-wrap justify-between items-center gap-2">
                 <h3 className="font-title text-title-md">Email (SMTP)</h3>
-                <button type="button" onClick={() => runTest('test-email', { host: cfg.integrations.email.host, port: cfg.integrations.email.port })} className="px-2.5 py-1 rounded border border-outline text-label-sm">
+                <button type="button" onClick={() => runTest('test-email', { host: cfg.integrations.email.host, port: cfg.integrations.email.port })} className="px-2.5 py-1 min-h-[44px] sm:min-h-0 rounded border border-outline text-label-sm">
                   Test Email
                 </button>
               </div>
-              <input type="text" placeholder="SMTP Host (e.g. smtp.gmail.com)" value={cfg.integrations.email.host} onChange={(e) => setCfg({ ...cfg, integrations: { ...cfg.integrations, email: { ...cfg.integrations.email, host: e.target.value } } })} className="px-3 py-1.5 rounded-DEFAULT border border-outline" />
-              <div className="grid grid-cols-2 gap-2">
-                <input type="number" placeholder="Port" value={cfg.integrations.email.port} onChange={(e) => setCfg({ ...cfg, integrations: { ...cfg.integrations, email: { ...cfg.integrations.email, port: Number(e.target.value) } } })} className="px-3 py-1.5 rounded-DEFAULT border border-outline" />
-                <input type="text" placeholder="Username" value={cfg.integrations.email.user} onChange={(e) => setCfg({ ...cfg, integrations: { ...cfg.integrations, email: { ...cfg.integrations.email, user: e.target.value } } })} className="px-3 py-1.5 rounded-DEFAULT border border-outline" />
+              <input type="text" aria-label="SMTP host" placeholder="SMTP Host (e.g. smtp.gmail.com)" value={cfg.integrations.email.host} onChange={(e) => setCfg({ ...cfg, integrations: { ...cfg.integrations, email: { ...cfg.integrations.email, host: e.target.value } } })} className="px-3 py-1.5 min-h-[44px] sm:min-h-[36px] rounded-DEFAULT border border-outline" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input type="number" aria-label="SMTP port" placeholder="Port" value={cfg.integrations.email.port} onChange={(e) => setCfg({ ...cfg, integrations: { ...cfg.integrations, email: { ...cfg.integrations.email, port: Number(e.target.value) } } })} className="px-3 py-1.5 min-h-[44px] sm:min-h-[36px] rounded-DEFAULT border border-outline tabular-nums" />
+                <input type="text" aria-label="SMTP username" placeholder="Username" value={cfg.integrations.email.user} onChange={(e) => setCfg({ ...cfg, integrations: { ...cfg.integrations, email: { ...cfg.integrations.email, user: e.target.value } } })} className="px-3 py-1.5 min-h-[44px] sm:min-h-[36px] rounded-DEFAULT border border-outline" />
               </div>
-              <input type="password" placeholder={cfg.integrations.email.has_secret ? 'Password saved (••••••••)' : 'SMTP Password'} value={secrets.email_pwd} onChange={(e) => setSecrets({ ...secrets, email_pwd: e.target.value })} className="px-3 py-1.5 rounded-DEFAULT border border-outline" />
+              <input type="password" aria-label="SMTP password" placeholder={cfg.integrations.email.has_secret ? 'Password saved (••••••••)' : 'SMTP Password'} value={secrets.email_pwd} onChange={(e) => setSecrets({ ...secrets, email_pwd: e.target.value })} className="px-3 py-1.5 min-h-[44px] sm:min-h-[36px] rounded-DEFAULT border border-outline" />
             </div>
 
             <div className="p-4 rounded-md border border-outline-variant flex flex-col gap-2.5">
-              <div className="flex justify-between items-center">
+              <div className="flex flex-wrap justify-between items-center gap-2">
                 <h3 className="font-title text-title-md">SMS (Twilio)</h3>
-                <button type="button" onClick={() => runTest('test-sms', { account_sid: cfg.integrations.sms.account_sid })} className="px-2.5 py-1 rounded border border-outline text-label-sm">
+                <button type="button" onClick={() => runTest('test-sms', { account_sid: cfg.integrations.sms.account_sid })} className="px-2.5 py-1 min-h-[44px] sm:min-h-0 rounded border border-outline text-label-sm">
                   Test SMS
                 </button>
               </div>
-              <input type="text" placeholder="Account SID" value={cfg.integrations.sms.account_sid} onChange={(e) => setCfg({ ...cfg, integrations: { ...cfg.integrations, sms: { ...cfg.integrations.sms, account_sid: e.target.value } } })} className="px-3 py-1.5 rounded-DEFAULT border border-outline font-mono" />
-              <input type="text" placeholder="From Number" value={cfg.integrations.sms.from_number} onChange={(e) => setCfg({ ...cfg, integrations: { ...cfg.integrations, sms: { ...cfg.integrations.sms, from_number: e.target.value } } })} className="px-3 py-1.5 rounded-DEFAULT border border-outline" />
-              <input type="password" placeholder={cfg.integrations.sms.has_secret ? 'Auth Token saved (••••••••)' : 'Auth Token'} value={secrets.sms_token} onChange={(e) => setSecrets({ ...secrets, sms_token: e.target.value })} className="px-3 py-1.5 rounded-DEFAULT border border-outline" />
+              <input type="text" aria-label="Twilio Account SID" placeholder="Account SID" value={cfg.integrations.sms.account_sid} onChange={(e) => setCfg({ ...cfg, integrations: { ...cfg.integrations, sms: { ...cfg.integrations.sms, account_sid: e.target.value } } })} className="px-3 py-1.5 min-h-[44px] sm:min-h-[36px] rounded-DEFAULT border border-outline font-mono" />
+              <input type="text" aria-label="Twilio from number" placeholder="From Number" value={cfg.integrations.sms.from_number} onChange={(e) => setCfg({ ...cfg, integrations: { ...cfg.integrations, sms: { ...cfg.integrations.sms, from_number: e.target.value } } })} className="px-3 py-1.5 min-h-[44px] sm:min-h-[36px] rounded-DEFAULT border border-outline" />
+              <input type="password" aria-label="Twilio auth token" placeholder={cfg.integrations.sms.has_secret ? 'Auth Token saved (••••••••)' : 'Auth Token'} value={secrets.sms_token} onChange={(e) => setSecrets({ ...secrets, sms_token: e.target.value })} className="px-3 py-1.5 min-h-[44px] sm:min-h-[36px] rounded-DEFAULT border border-outline" />
             </div>
 
             <div className="p-4 rounded-md border border-outline-variant flex flex-col gap-2.5">
-              <div className="flex justify-between items-center">
+              <div className="flex flex-wrap justify-between items-center gap-2">
                 <h3 className="font-title text-title-md">WhatsApp Cloud API</h3>
-                <button type="button" onClick={() => runTest('test-whatsapp', { phone_number_id: cfg.integrations.whatsapp.phone_number_id })} className="px-2.5 py-1 rounded border border-outline text-label-sm">
+                <button type="button" onClick={() => runTest('test-whatsapp', { phone_number_id: cfg.integrations.whatsapp.phone_number_id })} className="px-2.5 py-1 min-h-[44px] sm:min-h-0 rounded border border-outline text-label-sm">
                   Test WhatsApp
                 </button>
               </div>
-              <input type="text" placeholder="Phone Number ID" value={cfg.integrations.whatsapp.phone_number_id} onChange={(e) => setCfg({ ...cfg, integrations: { ...cfg.integrations, whatsapp: { ...cfg.integrations.whatsapp, phone_number_id: e.target.value } } })} className="px-3 py-1.5 rounded-DEFAULT border border-outline font-mono" />
-              <input type="password" placeholder={cfg.integrations.whatsapp.has_secret ? 'Access Token saved (••••••••)' : 'Access Token'} value={secrets.wa_token} onChange={(e) => setSecrets({ ...secrets, wa_token: e.target.value })} className="px-3 py-1.5 rounded-DEFAULT border border-outline" />
+              <input type="text" aria-label="WhatsApp phone number ID" placeholder="Phone Number ID" value={cfg.integrations.whatsapp.phone_number_id} onChange={(e) => setCfg({ ...cfg, integrations: { ...cfg.integrations, whatsapp: { ...cfg.integrations.whatsapp, phone_number_id: e.target.value } } })} className="px-3 py-1.5 min-h-[44px] sm:min-h-[36px] rounded-DEFAULT border border-outline font-mono" />
+              <input type="password" aria-label="WhatsApp access token" placeholder={cfg.integrations.whatsapp.has_secret ? 'Access Token saved (••••••••)' : 'Access Token'} value={secrets.wa_token} onChange={(e) => setSecrets({ ...secrets, wa_token: e.target.value })} className="px-3 py-1.5 min-h-[44px] sm:min-h-[36px] rounded-DEFAULT border border-outline" />
             </div>
 
             <div className="p-4 rounded-md border border-outline-variant flex flex-col gap-2.5">
               <h3 className="font-title text-title-md">Platform Billing Gateway</h3>
-              <div className="grid grid-cols-2 gap-2">
-                <select value={cfg.integrations.platform_billing.provider} onChange={(e) => setCfg({ ...cfg, integrations: { ...cfg.integrations, platform_billing: { ...cfg.integrations.platform_billing, provider: e.target.value } } })} className="px-3 py-1.5 rounded-DEFAULT border border-outline">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <select aria-label="Billing gateway provider" value={cfg.integrations.platform_billing.provider} onChange={(e) => setCfg({ ...cfg, integrations: { ...cfg.integrations, platform_billing: { ...cfg.integrations.platform_billing, provider: e.target.value } } })} className="px-3 py-1.5 min-h-[44px] sm:min-h-[36px] rounded-DEFAULT border border-outline">
                   <option value="razorpay">Razorpay</option>
                   <option value="stripe">Stripe</option>
                 </select>
-                <select value={cfg.integrations.platform_billing.mode} onChange={(e) => setCfg({ ...cfg, integrations: { ...cfg.integrations, platform_billing: { ...cfg.integrations.platform_billing, mode: e.target.value } } })} className="px-3 py-1.5 rounded-DEFAULT border border-outline">
+                <select aria-label="Billing gateway mode" value={cfg.integrations.platform_billing.mode} onChange={(e) => setCfg({ ...cfg, integrations: { ...cfg.integrations, platform_billing: { ...cfg.integrations.platform_billing, mode: e.target.value } } })} className="px-3 py-1.5 min-h-[44px] sm:min-h-[36px] rounded-DEFAULT border border-outline">
                   <option value="test">Test</option>
                   <option value="live">Live</option>
                 </select>
               </div>
-              <input type="text" placeholder="Public Key ID" value={cfg.integrations.platform_billing.key_id} onChange={(e) => setCfg({ ...cfg, integrations: { ...cfg.integrations, platform_billing: { ...cfg.integrations.platform_billing, key_id: e.target.value } } })} className="px-3 py-1.5 rounded-DEFAULT border border-outline font-mono" />
-              <input type="password" placeholder={cfg.integrations.platform_billing.has_secret ? 'Secret saved (••••••••)' : 'Secret Key'} value={secrets.billing_secret} onChange={(e) => setSecrets({ ...secrets, billing_secret: e.target.value })} className="px-3 py-1.5 rounded-DEFAULT border border-outline" />
-              <div className="text-label-sm text-on-surface-variant">
-                Webhook: <span className="font-mono">{cfg.integrations.platform_billing.webhook_url}</span> • Status: {cfg.integrations.platform_billing.last_webhook_status} • Storage: <strong>{cfg.integrations.storage.status}</strong>
+              <input type="text" aria-label="Billing gateway public key ID" placeholder="Public Key ID" value={cfg.integrations.platform_billing.key_id} onChange={(e) => setCfg({ ...cfg, integrations: { ...cfg.integrations, platform_billing: { ...cfg.integrations.platform_billing, key_id: e.target.value } } })} className="px-3 py-1.5 min-h-[44px] sm:min-h-[36px] rounded-DEFAULT border border-outline font-mono" />
+              <input type="password" aria-label="Billing gateway secret key" placeholder={cfg.integrations.platform_billing.has_secret ? 'Secret saved (••••••••)' : 'Secret Key'} value={secrets.billing_secret} onChange={(e) => setSecrets({ ...secrets, billing_secret: e.target.value })} className="px-3 py-1.5 min-h-[44px] sm:min-h-[36px] rounded-DEFAULT border border-outline" />
+              <div className="text-label-sm text-on-surface-variant break-words">
+                Webhook: <span className="font-mono break-all">{cfg.integrations.platform_billing.webhook_url}</span> • Status: {cfg.integrations.platform_billing.last_webhook_status} • Storage: <strong>{cfg.integrations.storage.status}</strong>
               </div>
             </div>
           </div>
 
           <div className="flex justify-end">
             <button
+              type="button"
               onClick={() => {
                 saveSection({
                   integrations: {
@@ -282,7 +285,7 @@ export default function PlatformSettingsPage() {
                 });
                 setSecrets({ email_pwd: '', sms_token: '', wa_token: '', billing_secret: '' });
               }}
-              className="px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label"
+              className="px-5 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT bg-primary text-on-primary font-label"
             >
               Save Integrations (Encrypt Secrets)
             </button>
@@ -294,12 +297,12 @@ export default function PlatformSettingsPage() {
       {tab === 'flags' && (
         <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-5">
           <div className="flex flex-col gap-2">
-            <label className="flex items-center gap-2 text-body-md">
-              <input type="checkbox" checked={Boolean(cfg.feature_flags.new_registrations_open)} onChange={(e) => setCfg({ ...cfg, feature_flags: { ...cfg.feature_flags, new_registrations_open: e.target.checked } })} className="w-4 h-4 accent-primary" />
+            <label className="flex items-center gap-3 text-body-md min-h-[44px] sm:min-h-0">
+              <input type="checkbox" checked={Boolean(cfg.feature_flags.new_registrations_open)} onChange={(e) => setCfg({ ...cfg, feature_flags: { ...cfg.feature_flags, new_registrations_open: e.target.checked } })} className="w-4 h-4 accent-primary shrink-0" />
               Public Temple Registrations Open (when unchecked, public signup is hidden; Super Admin + Add Temple wizard still works)
             </label>
-            <label className="flex items-center gap-2 text-body-md">
-              <input type="checkbox" checked={Boolean(cfg.feature_flags.public_pricing_page)} onChange={(e) => setCfg({ ...cfg, feature_flags: { ...cfg.feature_flags, public_pricing_page: e.target.checked } })} className="w-4 h-4 accent-primary" />
+            <label className="flex items-center gap-3 text-body-md min-h-[44px] sm:min-h-0">
+              <input type="checkbox" checked={Boolean(cfg.feature_flags.public_pricing_page)} onChange={(e) => setCfg({ ...cfg, feature_flags: { ...cfg.feature_flags, public_pricing_page: e.target.checked } })} className="w-4 h-4 accent-primary shrink-0" />
               Public Pricing Page Enabled
             </label>
           </div>
@@ -312,12 +315,12 @@ export default function PlatformSettingsPage() {
                   When OFF, all Quick Demo Login buttons, pre-filled demo credentials, and password hints are hidden across Sign In modals and public pages.
                 </p>
               </div>
-              <label className="flex items-center gap-2 font-label text-label-md cursor-pointer">
+              <label className="flex items-center gap-2 font-label text-label-md cursor-pointer min-h-[44px] sm:min-h-0">
                 <input
                   type="checkbox"
                   checked={cfg.feature_flags.demo_mode_enabled !== false}
                   onChange={(e) => setCfg({ ...cfg, feature_flags: { ...cfg.feature_flags, demo_mode_enabled: e.target.checked } })}
-                  className="w-4 h-4 accent-primary"
+                  className="w-4 h-4 accent-primary shrink-0"
                 />
                 <span>{cfg.feature_flags.demo_mode_enabled !== false ? 'Demo Mode ON (Testing)' : 'Demo Mode KILLED (Production Safe)'}</span>
               </label>
@@ -328,12 +331,12 @@ export default function PlatformSettingsPage() {
             <h3 className="font-title text-title-md mb-2">Global Module Kill-Switches (Check to disable platform-wide)</h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {ALL_MODULES.map((m) => (
-                <label key={m} className="p-2.5 rounded-DEFAULT border border-outline-variant flex items-center gap-2 text-body-md">
+                <label key={m} className="p-2.5 rounded-DEFAULT border border-outline-variant flex items-center gap-2 text-body-md min-h-[44px] sm:min-h-0">
                   <input
                     type="checkbox"
                     checked={(cfg.feature_flags.disabled_modules_global || []).includes(m)}
                     onChange={() => toggleGlobalKill(m)}
-                    className="w-4 h-4 accent-error"
+                    className="w-4 h-4 accent-error shrink-0"
                   />
                   <span className="capitalize">{m.replace('_', ' ')}</span>
                 </label>
@@ -342,7 +345,7 @@ export default function PlatformSettingsPage() {
           </div>
 
           <div className="flex justify-end">
-            <button onClick={() => saveSection({ feature_flags: cfg.feature_flags })} className="px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
+            <button type="button" onClick={() => saveSection({ feature_flags: cfg.feature_flags })} className="px-5 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT bg-primary text-on-primary font-label">
               Save Feature Flags
             </button>
           </div>
@@ -360,7 +363,7 @@ export default function PlatformSettingsPage() {
                   const res = await api.get('/super/launch/security-check').catch(() => null);
                   if (res) setLaunchCheck(res);
                 }}
-                className="px-3 py-1.5 rounded-DEFAULT border border-outline text-label-md"
+                className="px-3 py-1.5 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline text-label-md"
               >
                 Run Security Check
               </button>
@@ -373,7 +376,7 @@ export default function PlatformSettingsPage() {
                   load();
                   showToast('Demo Kill Switch activated (demo_mode_enabled = false).');
                 }}
-                className="px-3.5 py-2 rounded-DEFAULT bg-error text-on-error text-label-md font-label"
+                className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT bg-error text-on-error text-label-md font-label"
               >
                 1. Kill Demo Access
               </button>
@@ -383,7 +386,7 @@ export default function PlatformSettingsPage() {
                   const r = await api.post('/super/launch/revoke-all-sessions', {});
                   showToast(`Revoked ${r.revokedCount} active sessions.`);
                 }}
-                className="px-3.5 py-2 rounded-DEFAULT border border-outline text-label-md font-label"
+                className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline text-label-md font-label"
               >
                 2. Invalidate All Sessions
               </button>
@@ -393,13 +396,13 @@ export default function PlatformSettingsPage() {
                   const r = await api.post('/super/launch/rotate-demo-passwords', {});
                   showToast(`Rotated ${r.rotatedCount} demo account passwords.`);
                 }}
-                className="px-3.5 py-2 rounded-DEFAULT border border-outline text-label-md font-label"
+                className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline text-label-md font-label"
               >
                 3. Rotate Demo Passwords
               </button>
             </div>
             {launchCheck && (
-              <div className="p-3 rounded bg-surface-container-low border border-outline-variant text-label-sm font-mono">
+              <div className="p-3 rounded bg-surface-container-low border border-outline-variant text-label-sm tabular-nums break-words">
                 demo_mode_enabled={String(launchCheck.demo_mode_enabled)} • active_sessions={launchCheck.active_sessions} • audit_logs={launchCheck.audit_count} • ai_enabled={String(launchCheck.ai_enabled)} • pii_routes_locked={String(launchCheck.pii_routes_locked)}
               </div>
             )}
@@ -412,20 +415,22 @@ export default function PlatformSettingsPage() {
         <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-4">
           {Object.entries(cfg.platform_templates || {}).map(([key, tpl]) => (
             <div key={key} className="p-4 rounded-DEFAULT border border-outline-variant flex flex-col gap-2">
-              <div className="flex justify-between items-center">
+              <div className="flex flex-wrap justify-between items-center gap-2">
                 <strong className="capitalize">{key.replace('_', ' ')}</strong>
-                <span className="font-mono text-label-sm text-on-surface-variant">
+                <span className="font-mono text-label-sm text-on-surface-variant break-all">
                   Vars: {(tpl.variables || []).map((v) => `{{${v}}}`).join(', ')}
                 </span>
               </div>
               <input
                 type="text"
+                aria-label={`${key.replace('_', ' ')} template subject`}
                 value={tpl.subject}
                 onChange={(e) => setCfg({ ...cfg, platform_templates: { ...cfg.platform_templates, [key]: { ...tpl, subject: e.target.value } } })}
-                className="px-3 py-1.5 rounded-DEFAULT border border-outline font-medium"
+                className="px-3 py-1.5 min-h-[44px] sm:min-h-[36px] rounded-DEFAULT border border-outline font-medium"
               />
               <textarea
                 rows={2}
+                aria-label={`${key.replace('_', ' ')} template body`}
                 value={tpl.body}
                 onChange={(e) => setCfg({ ...cfg, platform_templates: { ...cfg.platform_templates, [key]: { ...tpl, body: e.target.value } } })}
                 className="px-3 py-1.5 rounded-DEFAULT border border-outline text-body-md"
@@ -433,7 +438,7 @@ export default function PlatformSettingsPage() {
             </div>
           ))}
           <div className="flex justify-end">
-            <button onClick={() => saveSection({ platform_templates: cfg.platform_templates })} className="px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
+            <button type="button" onClick={() => saveSection({ platform_templates: cfg.platform_templates })} className="px-5 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT bg-primary text-on-primary font-label">
               Save Templates
             </button>
           </div>

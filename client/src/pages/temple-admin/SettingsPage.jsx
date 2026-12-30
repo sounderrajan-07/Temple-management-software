@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { api, formatINR } from '../../api';
 import { useToast } from '../../context/ToastContext';
 import { useI18n } from '../../context/I18nContext';
-import { Button, DataTable, FormField, StatusBadge, StickySaveBar } from '../../components/ui';
+import { Button, DataTable, EmptyState, FormField, StatusBadge, StickySaveBar } from '../../components/ui';
 
 const SECTIONS = [
   { id: 'profile', label: '1. Temple Profile', icon: 'temple_hindu', keywords: 'name deity address trustee hrce logo' },
@@ -25,6 +25,21 @@ const EVENT_LABELS = {
   festival: 'Festival Broadcast',
   donation_thanks: 'Donation Thank-You',
 };
+
+const CHANNEL_LABELS = {
+  whatsapp: 'WhatsApp',
+  sms: 'SMS',
+  email: 'Email',
+  push: 'Push',
+};
+
+const PERMISSION_FIELDS = [
+  ['can_view', 'View'],
+  ['can_create', 'Create'],
+  ['can_edit', 'Edit'],
+  ['can_delete', 'Delete'],
+  ['can_approve', 'Approve'],
+];
 
 export default function SettingsPage() {
   const toast = useToast();
@@ -186,11 +201,12 @@ export default function SettingsPage() {
           </p>
         </div>
         <input
-          type="text"
+          type="search"
+          aria-label="Search settings sections"
           value={sectionSearch}
           onChange={(e) => setSectionSearch(e.target.value)}
           placeholder="Search settings..."
-          className="min-h-[40px] px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest w-full sm:w-64 text-body-md"
+          className="min-h-[44px] px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest w-full sm:w-64 text-body-md"
         />
       </div>
 
@@ -207,7 +223,7 @@ export default function SettingsPage() {
                 setDirty(false);
                 setActiveSection(sec.id);
               }}
-              className={`w-full text-left px-3 py-2.5 rounded-DEFAULT flex items-center gap-2.5 text-label-md font-label transition-colors ${
+              className={`w-full min-h-[44px] text-left px-3 py-2.5 rounded-DEFAULT flex items-center gap-2.5 text-label-md font-label transition-colors ${
                 activeSection === sec.id
                   ? 'bg-primary text-on-primary font-semibold shadow-sm'
                   : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
@@ -225,7 +241,7 @@ export default function SettingsPage() {
             <h2 className="font-title text-title-lg text-on-surface">
               {SECTIONS.find((s) => s.id === activeSection)?.label}
             </h2>
-            <span className="text-label-sm font-mono text-on-surface-variant">
+            <span className="text-label-sm tabular-nums text-on-surface-variant">
               {lastMeta
                 ? `Last changed by ${lastMeta.by} • ${new Date(lastMeta.at).toLocaleString('en-IN')}`
                 : 'Default configuration'}
@@ -239,7 +255,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.profile.name}
                   onChange={(e) => updateSectionField('profile', 'name', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
                 />
               </FormField>
               <FormField label="Temple Name (Tamil / Local)">
@@ -247,7 +263,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.profile.name_local}
                   onChange={(e) => updateSectionField('profile', 'name_local', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
                 />
               </FormField>
               <FormField label="Main Deity">
@@ -255,7 +271,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.profile.deity}
                   onChange={(e) => updateSectionField('profile', 'deity', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
                 />
               </FormField>
               <FormField label="Category">
@@ -263,7 +279,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.profile.category}
                   onChange={(e) => updateSectionField('profile', 'category', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
                 />
               </FormField>
               <FormField label="Phone">
@@ -271,7 +287,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.profile.phone}
                   onChange={(e) => updateSectionField('profile', 'phone', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
                 />
               </FormField>
               <FormField label="Email">
@@ -279,7 +295,7 @@ export default function SettingsPage() {
                   type="email"
                   value={draft.profile.email}
                   onChange={(e) => updateSectionField('profile', 'email', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
                 />
               </FormField>
               <FormField label="Address" className="sm:col-span-2">
@@ -287,7 +303,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.profile.address}
                   onChange={(e) => updateSectionField('profile', 'address', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
                 />
               </FormField>
               <FormField label="Trust Name">
@@ -295,7 +311,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.profile.trust_name}
                   onChange={(e) => updateSectionField('profile', 'trust_name', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
                 />
               </FormField>
               <FormField label="Registration / HRCE Number">
@@ -303,7 +319,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.profile.hrce_number || draft.profile.reg_number}
                   onChange={(e) => updateSectionField('profile', 'hrce_number', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
                 />
               </FormField>
               <FormField label="Trustee Name">
@@ -311,7 +327,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.profile.trustee_name}
                   onChange={(e) => updateSectionField('profile', 'trustee_name', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
                 />
               </FormField>
               <FormField label="Map Pin / Coordinates">
@@ -320,7 +336,7 @@ export default function SettingsPage() {
                   placeholder="13.0338, 80.2699"
                   value={draft.profile.map_pin}
                   onChange={(e) => updateSectionField('profile', 'map_pin', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
                 />
               </FormField>
               <FormField label="History / About (feeds public website)" className="sm:col-span-2">
@@ -328,7 +344,7 @@ export default function SettingsPage() {
                   rows={3}
                   value={draft.profile.history_about}
                   onChange={(e) => updateSectionField('profile', 'history_about', e.target.value)}
-                  className="px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
                 />
               </FormField>
             </div>
@@ -341,7 +357,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.timings.opening_time}
                   onChange={(e) => updateSectionField('timings', 'opening_time', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
                 />
               </FormField>
               <FormField label="Daily Closing Time">
@@ -349,7 +365,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.timings.closing_time}
                   onChange={(e) => updateSectionField('timings', 'closing_time', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
                 />
               </FormField>
               <FormField label="Darshan Sessions" className="sm:col-span-2">
@@ -357,7 +373,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.timings.darshan_sessions}
                   onChange={(e) => updateSectionField('timings', 'darshan_sessions', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
                 />
               </FormField>
               <FormField label="Break Times">
@@ -365,7 +381,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.timings.break_times}
                   onChange={(e) => updateSectionField('timings', 'break_times', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
                 />
               </FormField>
               <FormField label="Default Queue Wait (mins)">
@@ -373,7 +389,7 @@ export default function SettingsPage() {
                   type="number"
                   value={draft.timings.default_queue_wait_mins}
                   onChange={(e) => updateSectionField('timings', 'default_queue_wait_mins', Number(e.target.value))}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
                 />
               </FormField>
             </div>
@@ -388,7 +404,7 @@ export default function SettingsPage() {
                   max="365"
                   value={draft.booking_rules.advance_window_days}
                   onChange={(e) => updateSectionField('booking_rules', 'advance_window_days', Number(e.target.value))}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
                 />
               </FormField>
               <FormField label="Same-Day Cutoff (hours before slot)">
@@ -397,7 +413,7 @@ export default function SettingsPage() {
                   min="0"
                   value={draft.booking_rules.same_day_cutoff_hours}
                   onChange={(e) => updateSectionField('booking_rules', 'same_day_cutoff_hours', Number(e.target.value))}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
                 />
               </FormField>
               <FormField label="Default Slot Duration (mins)">
@@ -405,7 +421,7 @@ export default function SettingsPage() {
                   type="number"
                   value={draft.booking_rules.default_slot_duration_mins}
                   onChange={(e) => updateSectionField('booking_rules', 'default_slot_duration_mins', Number(e.target.value))}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
                 />
               </FormField>
               <FormField label="Booking Code Format">
@@ -413,7 +429,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.booking_rules.booking_code_format}
                   onChange={(e) => updateSectionField('booking_rules', 'booking_code_format', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
                 />
               </FormField>
               <FormField label="Cancellation Window (hours)">
@@ -421,14 +437,14 @@ export default function SettingsPage() {
                   type="number"
                   value={draft.booking_rules.cancellation_window_hours}
                   onChange={(e) => updateSectionField('booking_rules', 'cancellation_window_hours', Number(e.target.value))}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
                 />
               </FormField>
               <FormField label="Refund Policy">
                 <select
                   value={draft.booking_rules.refund_policy}
                   onChange={(e) => updateSectionField('booking_rules', 'refund_policy', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
                 >
                   <option value="full">Full Refund</option>
                   <option value="partial">Partial Refund (50%)</option>
@@ -443,7 +459,7 @@ export default function SettingsPage() {
                   ['online_enabled', 'Enable online booking'],
                   ['counter_enabled', 'Enable counter POS booking'],
                 ].map(([k, lbl]) => (
-                  <label key={k} className="flex items-center gap-2.5 p-2.5 rounded-DEFAULT border border-outline-variant bg-surface-container-low cursor-pointer">
+                  <label key={k} className="flex items-center gap-2.5 p-2.5 min-h-[44px] rounded-DEFAULT border border-outline-variant bg-surface-container-low cursor-pointer">
                     <input
                       type="checkbox"
                       checked={Boolean(draft.booking_rules[k])}
@@ -465,14 +481,14 @@ export default function SettingsPage() {
                   placeholder="templetrust@icici"
                   value={draft.payments.upi_id}
                   onChange={(e) => updateSectionField('payments', 'upi_id', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
                 />
               </FormField>
               <FormField label="Gateway Provider">
                 <select
                   value={draft.payments.provider}
                   onChange={(e) => updateSectionField('payments', 'provider', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
                 >
                   <option value="manual">Manual / Counter Only</option>
                   <option value="razorpay">Razorpay</option>
@@ -483,7 +499,7 @@ export default function SettingsPage() {
                 <select
                   value={draft.payments.mode}
                   onChange={(e) => updateSectionField('payments', 'mode', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
                 >
                   <option value="test">Test / Sandbox</option>
                   <option value="live">Live Production</option>
@@ -494,7 +510,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.payments.key_id}
                   onChange={(e) => updateSectionField('payments', 'key_id', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
                 />
               </FormField>
               <FormField label="New API Secret (stored encrypted, never displayed)" className="sm:col-span-2">
@@ -503,10 +519,10 @@ export default function SettingsPage() {
                   placeholder={draft.payments.has_secret ? '•••••••••••• (leave blank to keep existing)' : 'Enter secret key'}
                   value={draft.payments.new_secret || ''}
                   onChange={(e) => updateSectionField('payments', 'new_secret', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
                 />
               </FormField>
-              <label className="flex items-center gap-2.5 p-2.5 rounded-DEFAULT border border-outline-variant bg-surface-container-low cursor-pointer">
+              <label className="flex items-center gap-2.5 p-2.5 min-h-[44px] rounded-DEFAULT border border-outline-variant bg-surface-container-low cursor-pointer">
                 <input
                   type="checkbox"
                   checked={Boolean(draft.payments.display_upi_qr)}
@@ -515,7 +531,7 @@ export default function SettingsPage() {
                 />
                 <span>Display UPI QR on Counter &amp; Website</span>
               </label>
-              <label className="flex items-center gap-2.5 p-2.5 rounded-DEFAULT border border-outline-variant bg-surface-container-low cursor-pointer">
+              <label className="flex items-center gap-2.5 p-2.5 min-h-[44px] rounded-DEFAULT border border-outline-variant bg-surface-container-low cursor-pointer">
                 <input
                   type="checkbox"
                   checked={Boolean(draft.payments.require_day_close)}
@@ -534,7 +550,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.receipts_tax.receipt_prefix}
                   onChange={(e) => updateSectionField('receipts_tax', 'receipt_prefix', e.target.value.toUpperCase())}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline font-mono uppercase"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline font-mono uppercase"
                 />
               </FormField>
               <FormField label="Next Receipt Number">
@@ -542,14 +558,14 @@ export default function SettingsPage() {
                   type="number"
                   value={draft.receipts_tax.next_receipt_number}
                   onChange={(e) => updateSectionField('receipts_tax', 'next_receipt_number', Number(e.target.value))}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
                 />
               </FormField>
               <FormField label="Receipt Template Language">
                 <select
                   value={draft.receipts_tax.receipt_template_lang}
                   onChange={(e) => updateSectionField('receipts_tax', 'receipt_template_lang', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
                 >
                   <option value="bilingual">Bilingual (English + தமிழ்)</option>
                   <option value="en">English Only</option>
@@ -561,7 +577,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.receipts_tax.reg_80g_number}
                   onChange={(e) => updateSectionField('receipts_tax', 'reg_80g_number', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
                 />
               </FormField>
               <FormField label="GSTIN (if GST enabled)">
@@ -569,7 +585,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.receipts_tax.gstin}
                   onChange={(e) => updateSectionField('receipts_tax', 'gstin', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
                 />
               </FormField>
               <FormField label="Default GST %">
@@ -577,7 +593,7 @@ export default function SettingsPage() {
                   type="number"
                   value={draft.receipts_tax.default_tax_pct}
                   onChange={(e) => updateSectionField('receipts_tax', 'default_tax_pct', Number(e.target.value))}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
                 />
               </FormField>
               <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -586,7 +602,7 @@ export default function SettingsPage() {
                   ['enable_gst', 'GST Enabled'],
                   ['enable_fcra', 'FCRA Enabled'],
                 ].map(([k, lbl]) => (
-                  <label key={k} className="flex items-center gap-2 p-2.5 rounded-DEFAULT border border-outline-variant bg-surface-container-low cursor-pointer">
+                  <label key={k} className="flex items-center gap-2 p-2.5 min-h-[44px] rounded-DEFAULT border border-outline-variant bg-surface-container-low cursor-pointer">
                     <input
                       type="checkbox"
                       checked={Boolean(draft.receipts_tax[k])}
@@ -608,7 +624,7 @@ export default function SettingsPage() {
                       e.target.value.split(',').map((s) => s.trim()).filter(Boolean)
                     )
                   }
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
                 />
               </FormField>
             </div>
@@ -622,7 +638,7 @@ export default function SettingsPage() {
                     type="text"
                     value={draft.notifications.sender_name}
                     onChange={(e) => updateSectionField('notifications', 'sender_name', e.target.value)}
-                    className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
                   />
                 </FormField>
                 <FormField label="WhatsApp / SMS Sender Number">
@@ -630,7 +646,7 @@ export default function SettingsPage() {
                     type="text"
                     value={draft.notifications.sender_number}
                     onChange={(e) => updateSectionField('notifications', 'sender_number', e.target.value)}
-                    className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
                   />
                 </FormField>
               </div>
@@ -640,14 +656,14 @@ export default function SettingsPage() {
                   Channels Per Event
                 </h3>
                 <div className="overflow-x-auto border border-outline-variant rounded-DEFAULT">
-                  <table className="w-full text-left text-body-md">
+                  <table className="w-full min-w-[560px] text-left text-body-md">
                     <thead className="bg-surface-container text-label-md text-on-surface-variant">
                       <tr>
-                        <th className="px-4 py-2.5">Event</th>
-                        <th className="px-3 py-2.5 text-center">WhatsApp</th>
-                        <th className="px-3 py-2.5 text-center">SMS</th>
-                        <th className="px-3 py-2.5 text-center">Email</th>
-                        <th className="px-3 py-2.5 text-center">Push</th>
+                        <th className="px-4 py-2.5 whitespace-nowrap">Event</th>
+                        <th className="px-3 py-2.5 text-center whitespace-nowrap">WhatsApp</th>
+                        <th className="px-3 py-2.5 text-center whitespace-nowrap">SMS</th>
+                        <th className="px-3 py-2.5 text-center whitespace-nowrap">Email</th>
+                        <th className="px-3 py-2.5 text-center whitespace-nowrap">Push</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-outline-variant">
@@ -655,21 +671,24 @@ export default function SettingsPage() {
                         const row = draft.notifications.events?.[evKey] || {};
                         return (
                           <tr key={evKey}>
-                            <td className="px-4 py-2.5 font-medium">{EVENT_LABELS[evKey]}</td>
+                            <td className="px-4 py-2.5 font-medium whitespace-nowrap">{EVENT_LABELS[evKey]}</td>
                             {['whatsapp', 'sms', 'email', 'push'].map((ch) => (
-                              <td key={ch} className="px-3 py-2.5 text-center">
-                                <input
-                                  type="checkbox"
-                                  checked={Boolean(row[ch])}
-                                  onChange={(e) => {
-                                    const nextEvents = {
-                                      ...(draft.notifications.events || {}),
-                                      [evKey]: { ...row, [ch]: e.target.checked },
-                                    };
-                                    updateSectionField('notifications', 'events', nextEvents);
-                                  }}
-                                  className="w-4 h-4 accent-primary"
-                                />
+                              <td key={ch} className="px-3 py-1.5 text-center">
+                                <label className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={Boolean(row[ch])}
+                                    aria-label={`${EVENT_LABELS[evKey]} ${CHANNEL_LABELS[ch]} channel`}
+                                    onChange={(e) => {
+                                      const nextEvents = {
+                                        ...(draft.notifications.events || {}),
+                                        [evKey]: { ...row, [ch]: e.target.checked },
+                                      };
+                                      updateSectionField('notifications', 'events', nextEvents);
+                                    }}
+                                    className="w-4 h-4 accent-primary"
+                                  />
+                                </label>
                               </td>
                             ))}
                           </tr>
@@ -682,32 +701,35 @@ export default function SettingsPage() {
 
               <div className="p-4 rounded-DEFAULT bg-surface-container-low border border-outline-variant flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <select
+                      aria-label="Notification template event"
                       value={tplEvent}
                       onChange={(e) => setTplEvent(e.target.value)}
-                      className="min-h-[36px] px-2.5 py-1 rounded-DEFAULT border border-outline bg-surface-container-lowest text-label-md"
+                      className="min-h-[44px] sm:min-h-[36px] px-2.5 py-1 rounded-DEFAULT border border-outline bg-surface-container-lowest text-label-md"
                     >
                       <option value="booking_confirm">Booking Confirm</option>
                       <option value="booking_reminder">Booking Reminder</option>
                       <option value="receipt">Receipt</option>
                     </select>
                     <select
+                      aria-label="Notification template language"
                       value={tplLang}
                       onChange={(e) => setTplLang(e.target.value)}
-                      className="min-h-[36px] px-2.5 py-1 rounded-DEFAULT border border-outline bg-surface-container-lowest text-label-md"
+                      className="min-h-[44px] sm:min-h-[36px] px-2.5 py-1 rounded-DEFAULT border border-outline bg-surface-container-lowest text-label-md"
                     >
                       <option value="en">English</option>
                       <option value="ta">Tamil (தமிழ்)</option>
                       <option value="hi">Hindi (हिन्दी)</option>
                     </select>
                   </div>
-                  <span className="text-label-sm font-mono text-on-surface-variant">
+                  <span className="text-label-sm font-mono text-on-surface-variant min-w-0 break-words">
                     Variables: {'{{devotee_name}}'}, {'{{service_name}}'}, {'{{booking_code}}'}, {'{{date}}'}, {'{{time_slot}}'}
                   </span>
                 </div>
                 <textarea
                   rows={3}
+                  aria-label="Notification template message"
                   value={draft.notifications.templates?.[tplEvent]?.[tplLang] || ''}
                   onChange={(e) => {
                     const nextTpls = {
@@ -719,14 +741,15 @@ export default function SettingsPage() {
                     };
                     updateSectionField('notifications', 'templates', nextTpls);
                   }}
-                  className="px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest text-body-md"
+                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest text-body-md"
                 />
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="text"
+                    aria-label="Test phone number"
                     value={testPhone}
                     onChange={(e) => setTestPhone(e.target.value)}
-                    className="min-h-[36px] px-3 py-1 rounded-DEFAULT border border-outline bg-surface-container-lowest font-mono text-label-md"
+                    className="min-w-0 min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded-DEFAULT border border-outline bg-surface-container-lowest tabular-nums text-label-md"
                   />
                   <Button variant="outline" size="sm" icon="send" onClick={handleTestSend}>
                     Test Send
@@ -743,7 +766,7 @@ export default function SettingsPage() {
                   type="color"
                   value={draft.website_mobile.theme_color || '#7A1F2B'}
                   onChange={(e) => updateSectionField('website_mobile', 'theme_color', e.target.value)}
-                  className="h-10 w-24 rounded-DEFAULT border border-outline cursor-pointer"
+                  className="h-11 w-24 rounded-DEFAULT border border-outline cursor-pointer"
                 />
               </FormField>
               <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -757,7 +780,7 @@ export default function SettingsPage() {
                   ['online_booking_visible', 'Online Booking Visible'],
                   ['online_donation_visible', 'Online 80G Donation Visible'],
                 ].map(([k, lbl]) => (
-                  <label key={k} className="flex items-center gap-2.5 p-2.5 rounded-DEFAULT border border-outline-variant bg-surface-container-low cursor-pointer">
+                  <label key={k} className="flex items-center gap-2.5 p-2.5 min-h-[44px] rounded-DEFAULT border border-outline-variant bg-surface-container-low cursor-pointer">
                     <input
                       type="checkbox"
                       checked={Boolean(draft.website_mobile[k])}
@@ -774,31 +797,34 @@ export default function SettingsPage() {
           {activeSection === 'roles_users' && (
             <div className="flex flex-col gap-5">
               <div className="overflow-x-auto border border-outline-variant rounded-DEFAULT">
-                <table className="w-full text-left text-body-md">
+                <table className="w-full min-w-[760px] text-left text-body-md">
                   <thead className="bg-surface-container text-label-md text-on-surface-variant">
                     <tr>
-                      <th className="px-4 py-2.5">Role</th>
-                      <th className="px-4 py-2.5">Module</th>
-                      <th className="px-3 py-2.5 text-center">View</th>
-                      <th className="px-3 py-2.5 text-center">Create</th>
-                      <th className="px-3 py-2.5 text-center">Edit</th>
-                      <th className="px-3 py-2.5 text-center">Delete</th>
-                      <th className="px-3 py-2.5 text-center">Approve</th>
+                      <th className="px-4 py-2.5 whitespace-nowrap">Role</th>
+                      <th className="px-4 py-2.5 whitespace-nowrap">Module</th>
+                      <th className="px-3 py-2.5 text-center whitespace-nowrap">View</th>
+                      <th className="px-3 py-2.5 text-center whitespace-nowrap">Create</th>
+                      <th className="px-3 py-2.5 text-center whitespace-nowrap">Edit</th>
+                      <th className="px-3 py-2.5 text-center whitespace-nowrap">Delete</th>
+                      <th className="px-3 py-2.5 text-center whitespace-nowrap">Approve</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-outline-variant">
                     {permissions.map((p) => (
                       <tr key={p.id}>
-                        <td className="px-4 py-2 capitalize font-medium">{p.role_name.replace('_', ' ')}</td>
-                        <td className="px-4 py-2">{p.module}</td>
-                        {['can_view', 'can_create', 'can_edit', 'can_delete', 'can_approve'].map((f) => (
-                          <td key={f} className="px-3 py-2 text-center">
-                            <input
-                              type="checkbox"
-                              checked={Boolean(p[f])}
-                              onChange={() => togglePerm(p, f)}
-                              className="w-4 h-4 accent-primary"
-                            />
+                        <td className="px-4 py-2 capitalize font-medium whitespace-nowrap">{p.role_name.replace('_', ' ')}</td>
+                        <td className="px-4 py-2 whitespace-nowrap">{p.module}</td>
+                        {PERMISSION_FIELDS.map(([f, action]) => (
+                          <td key={f} className="px-3 py-1.5 text-center">
+                            <label className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(p[f])}
+                                aria-label={`${p.role_name.replace(/_/g, ' ')} ${p.module} ${action} permission`}
+                                onChange={() => togglePerm(p, f)}
+                                className="w-4 h-4 accent-primary"
+                              />
+                            </label>
                           </td>
                         ))}
                       </tr>
@@ -807,18 +833,27 @@ export default function SettingsPage() {
                 </table>
               </div>
               <div>
-                <h3 className="font-title text-title-md text-on-surface mb-2">Temple Staff ({staffUsers.length})</h3>
-                <div className="divide-y divide-outline-variant border border-outline-variant rounded-DEFAULT">
-                  {staffUsers.map((u) => (
-                    <div key={u.id} className="px-4 py-2.5 flex items-center justify-between gap-2 text-body-md">
-                      <div>
-                        <div className="font-medium">{u.full_name}</div>
-                        <div className="text-label-sm text-on-surface-variant">{u.email}</div>
+                <h3 className="font-title text-title-md text-on-surface mb-2">
+                  Temple Staff (<span className="tabular-nums">{staffUsers.length}</span>)
+                </h3>
+                {staffUsers.length ? (
+                  <div className="divide-y divide-outline-variant border border-outline-variant rounded-DEFAULT">
+                    {staffUsers.map((u) => (
+                      <div key={u.id} className="px-4 py-2.5 flex items-center justify-between gap-2 text-body-md">
+                        <div className="min-w-0">
+                          <div className="font-medium break-words">{u.full_name}</div>
+                          <div className="text-label-sm text-on-surface-variant break-all">{u.email}</div>
+                        </div>
+                        <StatusBadge status={u.is_active ? 'active' : 'inactive'} label={u.role.replace('_', ' ')} />
                       </div>
-                      <StatusBadge status={u.is_active ? 'active' : 'inactive'} label={u.role.replace('_', ' ')} />
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState
+                    title="No staff users assigned yet"
+                    description="Staff and priests added to this temple will appear here with their assigned roles."
+                  />
+                )}
               </div>
             </div>
           )}
@@ -829,7 +864,7 @@ export default function SettingsPage() {
                 <select
                   value={draft.localization.default_language}
                   onChange={(e) => updateSectionField('localization', 'default_language', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
                 >
                   <option value="en">English (en)</option>
                   <option value="ta">Tamil (ta)</option>
@@ -839,7 +874,7 @@ export default function SettingsPage() {
                 <select
                   value={draft.localization.currency}
                   onChange={(e) => updateSectionField('localization', 'currency', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
                 >
                   <option value="INR">INR (₹)</option>
                   <option value="USD">USD ($)</option>
@@ -851,14 +886,14 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.localization.timezone}
                   onChange={(e) => updateSectionField('localization', 'timezone', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
                 />
               </FormField>
               <FormField label="Date Format">
                 <select
                   value={draft.localization.date_format}
                   onChange={(e) => updateSectionField('localization', 'date_format', e.target.value)}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
                 >
                   <option value="DD/MM/YYYY">DD/MM/YYYY</option>
                   <option value="YYYY-MM-DD">YYYY-MM-DD</option>
@@ -888,14 +923,14 @@ export default function SettingsPage() {
                 </Button>
               </div>
               {draft.data_backup?.last_backup_at && (
-                <div className="text-label-md text-on-surface-variant">
+                <div className="text-label-md text-on-surface-variant tabular-nums">
                   Last backup: {new Date(draft.data_backup.last_backup_at).toLocaleString('en-IN')} by {draft.data_backup.last_backup_by}
                 </div>
               )}
               {subscription && (
                 <div className="p-4 rounded-DEFAULT bg-surface-container-low border border-outline-variant text-body-md">
                   <div className="font-label text-label-lg font-semibold mb-2">Subscription &amp; Plan Usage</div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-label-md">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-label-md tabular-nums">
                     <div>Devotees: <strong>{subscription.usage?.devotees ?? 0}</strong> / {subscription.effectiveLimits?.max_devotees ?? '∞'}</div>
                     <div>Monthly Bookings: <strong>{subscription.usage?.monthly_bookings ?? 0}</strong> / {subscription.effectiveLimits?.max_monthly_bookings ?? '∞'}</div>
                     <div>Services: <strong>{subscription.usage?.services ?? 0}</strong></div>
@@ -905,15 +940,22 @@ export default function SettingsPage() {
               )}
               <div>
                 <h3 className="font-title text-title-md mb-2">Recent Temple Audit Logs</h3>
-                <DataTable
-                  columns={[
-                    { key: 'created_at', label: 'Time', render: (r) => new Date(r.created_at).toLocaleString('en-IN') },
-                    { key: 'actor_email', label: 'Actor' },
-                    { key: 'action', label: 'Action', className: 'font-mono text-label-sm' },
-                  ]}
-                  rows={auditLogs}
-                  pageSize={6}
-                />
+                {auditLogs.length ? (
+                  <DataTable
+                    columns={[
+                      { key: 'created_at', label: 'Time', className: 'tabular-nums whitespace-nowrap', render: (r) => new Date(r.created_at).toLocaleString('en-IN') },
+                      { key: 'actor_email', label: 'Actor', className: 'whitespace-nowrap' },
+                      { key: 'action', label: 'Action', className: 'font-mono text-label-sm whitespace-nowrap' },
+                    ]}
+                    rows={auditLogs}
+                    pageSize={6}
+                  />
+                ) : (
+                  <EmptyState
+                    title="No audit log entries yet"
+                    description="Settings changes, backups, and staff actions will be recorded here automatically for temple oversight."
+                  />
+                )}
               </div>
             </div>
           )}

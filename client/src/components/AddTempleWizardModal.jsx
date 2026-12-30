@@ -331,7 +331,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-label-md text-on-surface-variant mb-1">Temple Name (English) *</label>
-                    <input
+                    <input aria-label="Temple Name (English)"
                       type="text"
                       value={form.name}
                       onChange={(e) => {
@@ -347,7 +347,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                   </div>
                   <div>
                     <label className="block text-label-md text-on-surface-variant mb-1">Temple Name (Local Language)</label>
-                    <input
+                    <input aria-label="Temple Name (Local Language)"
                       type="text"
                       value={form.name_local}
                       onChange={(e) => setForm({ ...form, name_local: e.target.value })}
@@ -357,7 +357,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                   </div>
                   <div>
                     <label className="block text-label-md text-on-surface-variant mb-1">Presiding Deity *</label>
-                    <input
+                    <input aria-label="Presiding Deity"
                       type="text"
                       value={form.deity}
                       onChange={(e) => setForm({ ...form, deity: e.target.value })}
@@ -368,7 +368,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="block text-label-md text-on-surface-variant mb-1">Category</label>
-                      <select
+                      <select aria-label="Category"
                         value={form.category}
                         onChange={(e) => setForm({ ...form, category: e.target.value })}
                         className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
@@ -380,7 +380,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                     </div>
                     <div>
                       <label className="block text-label-md text-on-surface-variant mb-1">Management Type</label>
-                      <select
+                      <select aria-label="Management Type"
                         value={form.management_type}
                         onChange={(e) => setForm({ ...form, management_type: e.target.value })}
                         className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
@@ -393,7 +393,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                   </div>
                   <div className="sm:col-span-2">
                     <label className="block text-label-md text-on-surface-variant mb-1">Street Address</label>
-                    <input
+                    <input aria-label="Street Address"
                       type="text"
                       value={form.address}
                       onChange={(e) => setForm({ ...form, address: e.target.value })}
@@ -403,7 +403,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="block text-label-md text-on-surface-variant mb-1">Country</label>
-                      <input
+                      <input aria-label="Country"
                         type="text"
                         value={form.country}
                         onChange={(e) => setForm({ ...form, country: e.target.value })}
@@ -412,7 +412,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                     </div>
                     <div>
                       <label className="block text-label-md text-on-surface-variant mb-1">State *</label>
-                      <input
+                      <input aria-label="State"
                         type="text"
                         value={form.state}
                         onChange={(e) => setForm({ ...form, state: e.target.value })}
@@ -423,7 +423,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="block text-label-md text-on-surface-variant mb-1">City *</label>
-                      <input
+                      <input aria-label="City"
                         type="text"
                         value={form.city}
                         onChange={(e) => setForm({ ...form, city: e.target.value })}
@@ -432,7 +432,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                     </div>
                     <div>
                       <label className="block text-label-md text-on-surface-variant mb-1">Pincode</label>
-                      <input
+                      <input aria-label="Pincode"
                         type="text"
                         value={form.pincode}
                         onChange={(e) => setForm({ ...form, pincode: e.target.value })}
@@ -442,7 +442,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                   </div>
                   <div>
                     <label className="block text-label-md text-on-surface-variant mb-1">Temple Phone</label>
-                    <input
+                    <input aria-label="Temple Phone"
                       type="text"
                       value={form.phone}
                       onChange={(e) => setForm({ ...form, phone: e.target.value })}
@@ -455,7 +455,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                   </div>
                   <div>
                     <label className="block text-label-md text-on-surface-variant mb-1">Temple Email</label>
-                    <input
+                    <input aria-label="Temple Email"
                       type="email"
                       value={form.email}
                       onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -528,7 +528,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                   </div>
                   <div>
                     <label className="block text-label-md text-on-surface-variant mb-1">Admin Full Name *</label>
-                    <input
+                    <input aria-label="Admin Full Name"
                       type="text"
                       value={form.admin_name}
                       onChange={(e) => setForm({ ...form, admin_name: e.target.value })}
@@ -538,7 +538,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                   </div>
                   <div>
                     <label className="block text-label-md text-on-surface-variant mb-1">Admin Login Email *</label>
-                    <input
+                    <input aria-label="Admin Login Email"
                       type="email"
                       value={form.admin_email}
                       onChange={(e) => setForm({ ...form, admin_email: e.target.value })}
@@ -552,7 +552,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                   </div>
                   <div>
                     <label className="block text-label-md text-on-surface-variant mb-1">Admin Phone</label>
-                    <input
+                    <input aria-label="Admin Phone"
                       type="text"
                       value={form.admin_phone}
                       onChange={(e) => setForm({ ...form, admin_phone: e.target.value })}
@@ -603,7 +603,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label className="block text-label-md text-on-surface-variant mb-1">Billing Cycle</label>
-                      <select
+                      <select aria-label="Billing Cycle"
                         value={form.billing_cycle}
                         onChange={(e) => setForm({ ...form, billing_cycle: e.target.value })}
                         className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
@@ -614,7 +614,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                     </div>
                     <div>
                       <label className="block text-label-md text-on-surface-variant mb-1">Trial Days</label>
-                      <input
+                      <input aria-label="Trial Days"
                         type="number"
                         min="0"
                         value={form.trial_days}
@@ -624,7 +624,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                     </div>
                     <div>
                       <label className="block text-label-md text-on-surface-variant mb-1">Start Date</label>
-                      <input
+                      <input aria-label="Start Date"
                         type="date"
                         value={form.start_date}
                         onChange={(e) => setForm({ ...form, start_date: e.target.value })}
@@ -636,7 +636,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-label-md text-on-surface-variant mb-1">Payment Status</label>
-                      <select
+                      <select aria-label="Payment Status"
                         value={form.payment_mode}
                         onChange={(e) => setForm({ ...form, payment_mode: e.target.value })}
                         className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
@@ -722,7 +722,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-label-md text-on-surface-variant mb-1">Temple Logo Upload</label>
-                    <input type="file" accept="image/*" onChange={handleLogoUpload} className="text-body-md" />
+                    <input aria-label="Temple Logo Upload" type="file" accept="image/*" onChange={handleLogoUpload} className="text-body-md" />
                     {form.branding.logo_url && (
                       <img
                         src={form.branding.logo_url}
@@ -747,7 +747,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                   </div>
                   <div>
                     <label className="block text-label-md text-on-surface-variant mb-1">Default Language</label>
-                    <select
+                    <select aria-label="Default Language"
                       value={form.branding.language}
                       onChange={(e) => setForm({ ...form, branding: { ...form.branding, language: e.target.value } })}
                       className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
@@ -760,7 +760,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                   </div>
                   <div>
                     <label className="block text-label-md text-on-surface-variant mb-1">Currency</label>
-                    <select
+                    <select aria-label="Currency"
                       value={form.branding.currency}
                       onChange={(e) => setForm({ ...form, branding: { ...form.branding, currency: e.target.value } })}
                       className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
@@ -772,7 +772,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                   </div>
                   <div>
                     <label className="block text-label-md text-on-surface-variant mb-1">Timezone</label>
-                    <input
+                    <input aria-label="Timezone"
                       type="text"
                       value={form.branding.timezone}
                       onChange={(e) => setForm({ ...form, branding: { ...form.branding, timezone: e.target.value } })}
@@ -781,7 +781,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                   </div>
                   <div>
                     <label className="block text-label-md text-on-surface-variant mb-1">Date Format</label>
-                    <select
+                    <select aria-label="Date Format"
                       value={form.branding.date_format}
                       onChange={(e) => setForm({ ...form, branding: { ...form.branding, date_format: e.target.value } })}
                       className="w-full px-3 py-2 rounded-DEFAULT border border-outline"

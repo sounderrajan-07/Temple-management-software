@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api, formatINR } from '../../api';
 import PlanEditorModal from '../../components/PlanEditorModal';
+import { Modal } from '../../components/ui';
 
 export default function SubscriptionPlansPage() {
   const [tab, setTab] = useState('plans');
@@ -105,8 +106,10 @@ export default function SubscriptionPlansPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-2">
+      <div className="flex gap-2" role="tablist" aria-label="Plans and coupons">
         <button
+          role="tab"
+          aria-selected={tab === 'plans'}
           onClick={() => setTab('plans')}
           className={`px-4 py-2 rounded-DEFAULT font-label text-label-md ${
             tab === 'plans' ? 'bg-primary-container text-on-primary-container' : 'bg-surface-container-lowest border border-outline-variant'
@@ -115,6 +118,8 @@ export default function SubscriptionPlansPage() {
           Plans ({plans.length})
         </button>
         <button
+          role="tab"
+          aria-selected={tab === 'coupons'}
           onClick={() => setTab('coupons')}
           className={`px-4 py-2 rounded-DEFAULT font-label text-label-md ${
             tab === 'coupons' ? 'bg-primary-container text-on-primary-container' : 'bg-surface-container-lowest border border-outline-variant'
@@ -212,7 +217,7 @@ export default function SubscriptionPlansPage() {
                       {c.discount_type === 'percent' ? `${c.discount_value}%` : formatINR(c.discount_value)}
                     </td>
                     <td className="px-4 py-3 capitalize">{c.apply_scope.replace('_', ' ')}</td>
-                    <td className="px-4 py-3 font-mono">{c.used_count} / {c.max_uses}</td>
+                    <td className="px-4 py-3 tabular-nums">{c.used_count} / {c.max_uses}</td>
                     <td className="px-4 py-3 text-right">
                       <button
                         onClick={() => toggleCoupon(c)}
@@ -238,6 +243,7 @@ export default function SubscriptionPlansPage() {
             <h2 className="font-title text-title-lg">Create Coupon</h2>
             <input
               type="text"
+              aria-label="Coupon code"
               placeholder="Coupon Code (e.g. KARTHIGAI20) *"
               value={couponForm.code}
               onChange={(e) => setCouponForm({ ...couponForm, code: e.target.value.toUpperCase() })}
@@ -246,6 +252,7 @@ export default function SubscriptionPlansPage() {
             />
             <div className="grid grid-cols-2 gap-2">
               <select
+                aria-label="Discount type"
                 value={couponForm.discount_type}
                 onChange={(e) => setCouponForm({ ...couponForm, discount_type: e.target.value })}
                 className="px-3 py-2 rounded-DEFAULT border border-outline"
@@ -256,6 +263,7 @@ export default function SubscriptionPlansPage() {
               <input
                 type="number"
                 min="1"
+                aria-label="Discount value"
                 placeholder="Value"
                 value={couponForm.discount_value}
                 onChange={(e) => setCouponForm({ ...couponForm, discount_value: e.target.value })}
@@ -266,12 +274,14 @@ export default function SubscriptionPlansPage() {
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="date"
+                aria-label="Coupon valid from date"
                 value={couponForm.valid_from}
                 onChange={(e) => setCouponForm({ ...couponForm, valid_from: e.target.value })}
                 className="px-3 py-2 rounded-DEFAULT border border-outline"
               />
               <input
                 type="date"
+                aria-label="Coupon valid until date"
                 value={couponForm.valid_until}
                 onChange={(e) => setCouponForm({ ...couponForm, valid_until: e.target.value })}
                 className="px-3 py-2 rounded-DEFAULT border border-outline"
@@ -281,12 +291,14 @@ export default function SubscriptionPlansPage() {
               <input
                 type="number"
                 min="1"
+                aria-label="Maximum coupon uses"
                 placeholder="Max Uses"
                 value={couponForm.max_uses}
                 onChange={(e) => setCouponForm({ ...couponForm, max_uses: e.target.value })}
                 className="px-3 py-2 rounded-DEFAULT border border-outline"
               />
               <select
+                aria-label="Coupon application scope"
                 value={couponForm.apply_scope}
                 onChange={(e) => setCouponForm({ ...couponForm, apply_scope: e.target.value })}
                 className="px-3 py-2 rounded-DEFAULT border border-outline"
@@ -313,14 +325,18 @@ export default function SubscriptionPlansPage() {
         />
       )}
 
-      {applyModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-6 max-w-lg w-full flex flex-col gap-4">
-            <h3 className="font-display text-headline-md">Apply {applyModal.plan.name} to Existing Temples</h3>
+      <Modal
+        open={Boolean(applyModal)}
+        onClose={() => setApplyModal(null)}
+        title={`Apply ${applyModal?.plan?.name || ''} to Existing Temples`}
+        maxWidth="max-w-lg"
+      >
+        {applyModal && (
+          <div className="flex flex-col gap-4">
             <p className="text-body-md text-on-surface-variant">
               Temples currently on this plan: <strong>{applyModal.preview.templesCount}</strong>
             </p>
-            <div className="max-h-40 overflow-y-auto divide-y divide-outline-variant border rounded-DEFAULT">
+            <div className="max-h-40 overflow-y-auto divide-y divide-outline-variant border border-outline-variant rounded-DEFAULT">
               {applyModal.preview.preview.map((t) => (
                 <div key={t.id} className="px-3 py-2 flex justify-between text-body-md">
                   <span>{t.name}</span>
@@ -340,16 +356,16 @@ export default function SubscriptionPlansPage() {
               Protect temples with custom overrides (recommended)
             </label>
             <div className="flex justify-end gap-2">
-              <button onClick={() => setApplyModal(null)} className="px-4 py-2 rounded-DEFAULT border border-outline">
+              <button type="button" onClick={() => setApplyModal(null)} className="px-4 py-2 min-h-[44px] rounded-DEFAULT border border-outline">
                 Cancel
               </button>
-              <button onClick={confirmApplyToTemples} className="px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
+              <button type="button" onClick={confirmApplyToTemples} className="px-4 py-2 min-h-[44px] rounded-DEFAULT bg-primary text-on-primary font-label">
                 Apply Changes
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 }

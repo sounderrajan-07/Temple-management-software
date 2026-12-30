@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api, formatINR } from '../../api';
 import { useToast } from '../../context/ToastContext';
-import { Button, DataTable, FormField, IstDateInput, StatusBadge } from '../../components/ui';
+import { Button, DataTable, EmptyState, FormField, IstDateInput, StatusBadge } from '../../components/ui';
 
 export default function DonationsPage() {
   const toast = useToast();
@@ -102,7 +102,7 @@ export default function DonationsPage() {
             Counter &amp; online offerings, recurring plans, Annadhanam sponsor calendar, and 80G tax receipts
           </p>
         </div>
-        <div className="flex flex-wrap gap-1.5 rounded-DEFAULT border border-outline-variant bg-surface-container-low p-0.5">
+        <div className="flex flex-wrap gap-1.5 rounded-DEFAULT border border-outline-variant bg-surface-container-low p-0.5 max-w-full">
           {[
             { id: 'register', label: 'Register' },
             { id: 'recurring', label: `Recurring (${summary.recurringPlans.length})` },
@@ -114,7 +114,7 @@ export default function DonationsPage() {
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`px-3 py-1.5 rounded-[6px] text-label-md font-label font-semibold ${
+              className={`min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-[6px] text-label-md font-label font-semibold ${
                 tab === t.id ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
               }`}
             >
@@ -151,29 +151,39 @@ export default function DonationsPage() {
       {tab === 'register' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           <section className="xl:col-span-8 bg-surface-container-lowest border border-outline-variant rounded-md shadow-card overflow-hidden">
-            <DataTable
-              columns={[
-                { key: 'receipt_no', label: 'Receipt', className: 'font-mono font-semibold text-primary' },
-                { key: 'donor_name', label: 'Donor', className: 'font-medium' },
-                { key: 'cause', label: 'Category' },
-                { key: 'payment_method', label: 'Mode' },
-                {
-                  key: 'amount',
-                  label: 'Amount',
-                  align: 'right',
-                  className: 'font-mono font-semibold text-status-confirmed',
-                  render: (d) => formatINR(d.amount),
-                },
-              ]}
-              rows={donations}
-              pageSize={10}
-            />
+            {donations.length === 0 ? (
+              <div className="p-4">
+                <EmptyState
+                  icon="volunteer_activism"
+                  title="No donations recorded yet"
+                  description="Record a donation using the form to issue an 80G receipt and start the donation register."
+                />
+              </div>
+            ) : (
+              <DataTable
+                columns={[
+                  { key: 'receipt_no', label: 'Receipt', className: 'font-mono font-semibold text-primary whitespace-nowrap' },
+                  { key: 'donor_name', label: 'Donor', className: 'font-medium' },
+                  { key: 'cause', label: 'Category' },
+                  { key: 'payment_method', label: 'Mode' },
+                  {
+                    key: 'amount',
+                    label: 'Amount',
+                    align: 'right',
+                    className: 'tabular-nums font-semibold text-status-confirmed whitespace-nowrap',
+                    render: (d) => formatINR(d.amount),
+                  },
+                ]}
+                rows={donations}
+                pageSize={10}
+              />
+            )}
           </section>
 
           <section className="xl:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-md shadow-card p-5">
             <h2 className="font-title text-title-lg mb-4">Record Donation</h2>
             <form onSubmit={handleDonate} className="flex flex-col gap-3">
-              <label className="flex items-center gap-2 text-label-md">
+              <label className="flex items-center gap-2 min-h-[44px] text-label-md">
                 <input
                   type="checkbox"
                   checked={form.is_anonymous}
@@ -188,7 +198,7 @@ export default function DonationsPage() {
                     type="text"
                     value={form.donor_name}
                     onChange={(e) => setForm({ ...form, donor_name: e.target.value })}
-                    className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
+                    className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
                     required
                   />
                 </FormField>
@@ -198,14 +208,14 @@ export default function DonationsPage() {
                   type="text"
                   value={form.donor_phone}
                   onChange={(e) => setForm({ ...form, donor_phone: e.target.value })}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
                 />
               </FormField>
               <FormField label="Category">
                 <select
                   value={form.cause}
                   onChange={(e) => setForm({ ...form, cause: e.target.value })}
-                  className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                  className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
                 >
                   {categories.map((c) => (
                     <option key={c} value={c}>{c}</option>
@@ -219,7 +229,7 @@ export default function DonationsPage() {
                     min="1"
                     value={form.amount}
                     onChange={(e) => setForm({ ...form, amount: e.target.value })}
-                    className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                    className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
                     required
                   />
                 </FormField>
@@ -227,7 +237,7 @@ export default function DonationsPage() {
                   <select
                     value={form.payment_method}
                     onChange={(e) => setForm({ ...form, payment_method: e.target.value })}
-                    className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                    className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
                   >
                     <option value="UPI">UPI</option>
                     <option value="Cash">Cash</option>
@@ -258,31 +268,39 @@ export default function DonationsPage() {
                 Run Due Reminders
               </Button>
             </div>
-            <DataTable
-              columns={[
-                { key: 'donor_name', label: 'Donor', className: 'font-medium' },
-                { key: 'cause', label: 'Cause' },
-                { key: 'frequency', label: 'Frequency', className: 'capitalize' },
-                { key: 'next_due_date', label: 'Next Due', render: (r) => new Date(r.next_due_date).toLocaleDateString('en-IN') },
-                { key: 'amount', label: 'Amount', align: 'right', className: 'font-mono font-semibold', render: (r) => formatINR(r.amount) },
-              ]}
-              rows={summary.recurringPlans}
-            />
+            {(summary.recurringPlans || []).length === 0 ? (
+              <EmptyState
+                icon="autorenew"
+                title="No recurring donation plans yet"
+                description="Create a monthly, quarterly, or yearly plan using the form to start tracking recurring donors."
+              />
+            ) : (
+              <DataTable
+                columns={[
+                  { key: 'donor_name', label: 'Donor', className: 'font-medium' },
+                  { key: 'cause', label: 'Cause' },
+                  { key: 'frequency', label: 'Frequency', className: 'capitalize' },
+                  { key: 'next_due_date', label: 'Next Due', className: 'tabular-nums whitespace-nowrap', render: (r) => new Date(r.next_due_date).toLocaleDateString('en-IN') },
+                  { key: 'amount', label: 'Amount', align: 'right', className: 'tabular-nums font-semibold whitespace-nowrap', render: (r) => formatINR(r.amount) },
+                ]}
+                rows={summary.recurringPlans || []}
+              />
+            )}
           </section>
           <section className="lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
             <h2 className="font-title text-title-lg mb-3">New Recurring Plan</h2>
             <form onSubmit={handleCreateRecurring} className="flex flex-col gap-3">
               <FormField label="Donor Name" required>
-                <input type="text" value={recForm.donor_name} onChange={(e) => setRecForm({ ...recForm, donor_name: e.target.value })} className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline" required />
+                <input type="text" value={recForm.donor_name} onChange={(e) => setRecForm({ ...recForm, donor_name: e.target.value })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline" required />
               </FormField>
               <FormField label="Phone">
-                <input type="text" value={recForm.donor_phone} onChange={(e) => setRecForm({ ...recForm, donor_phone: e.target.value })} className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline" />
+                <input type="text" value={recForm.donor_phone} onChange={(e) => setRecForm({ ...recForm, donor_phone: e.target.value })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline" />
               </FormField>
               <FormField label="Amount (₹)">
-                <input type="number" value={recForm.amount} onChange={(e) => setRecForm({ ...recForm, amount: Number(e.target.value) })} className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline font-mono" required />
+                <input type="number" value={recForm.amount} onChange={(e) => setRecForm({ ...recForm, amount: Number(e.target.value) })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums" required />
               </FormField>
               <FormField label="Frequency">
-                <select value={recForm.frequency} onChange={(e) => setRecForm({ ...recForm, frequency: e.target.value })} className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline">
+                <select value={recForm.frequency} onChange={(e) => setRecForm({ ...recForm, frequency: e.target.value })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline">
                   <option value="monthly">Monthly</option>
                   <option value="quarterly">Quarterly</option>
                   <option value="yearly">Yearly</option>
@@ -298,17 +316,25 @@ export default function DonationsPage() {
       {tab === 'sponsors' && (
         <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
           <h2 className="font-title text-title-lg mb-3">Annadhanam &amp; Festival Sponsor Calendar</h2>
-          <DataTable
-            columns={[
-              { key: 'sponsor_date', label: 'Sponsored Date', className: 'font-mono', render: (r) => new Date(r.sponsor_date).toLocaleDateString('en-IN') },
-              { key: 'donor_name', label: 'Sponsor', className: 'font-medium' },
-              { key: 'cause', label: 'Cause' },
-              { key: 'receipt_no', label: 'Receipt', className: 'font-mono text-primary' },
-              { key: 'amount', label: 'Amount', align: 'right', className: 'font-mono font-semibold', render: (r) => formatINR(r.amount) },
-            ]}
-            rows={summary.sponsorCalendar}
-            emptyMessage="No sponsored dates recorded yet."
-          />
+          {(summary.sponsorCalendar || []).length === 0 ? (
+            <EmptyState
+              icon="event"
+              title="No sponsor dates booked yet"
+              description="Assign a sponsor date when recording an Annadhanam or festival donation to populate the calendar."
+            />
+          ) : (
+            <DataTable
+              columns={[
+                { key: 'sponsor_date', label: 'Sponsored Date', className: 'tabular-nums whitespace-nowrap', render: (r) => new Date(r.sponsor_date).toLocaleDateString('en-IN') },
+                { key: 'donor_name', label: 'Sponsor', className: 'font-medium' },
+                { key: 'cause', label: 'Cause' },
+                { key: 'receipt_no', label: 'Receipt', className: 'font-mono text-primary whitespace-nowrap' },
+                { key: 'amount', label: 'Amount', align: 'right', className: 'tabular-nums font-semibold whitespace-nowrap', render: (r) => formatINR(r.amount) },
+              ]}
+              rows={summary.sponsorCalendar || []}
+              emptyMessage="No sponsored dates recorded yet."
+            />
+          )}
         </section>
       )}
 
@@ -316,25 +342,41 @@ export default function DonationsPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
             <h2 className="font-title text-title-lg mb-3">By Category</h2>
-            <DataTable
-              columns={[
-                { key: 'category', label: 'Category', className: 'font-medium' },
-                { key: 'count', label: 'Count', align: 'right' },
-                { key: 'total', label: 'Total', align: 'right', className: 'font-mono font-semibold', render: (r) => formatINR(r.total) },
-              ]}
-              rows={summary.byCategory}
-            />
+            {(summary.byCategory || []).length === 0 ? (
+              <EmptyState
+                icon="category"
+                title="No category totals yet"
+                description="Donation totals by category will appear here once donations are recorded."
+              />
+            ) : (
+              <DataTable
+                columns={[
+                  { key: 'category', label: 'Category', className: 'font-medium' },
+                  { key: 'count', label: 'Count', align: 'right', className: 'tabular-nums' },
+                  { key: 'total', label: 'Total', align: 'right', className: 'tabular-nums font-semibold', render: (r) => formatINR(r.total) },
+                ]}
+                rows={summary.byCategory || []}
+              />
+            )}
           </section>
           <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
             <h2 className="font-title text-title-lg mb-3">By Month</h2>
-            <DataTable
-              columns={[
-                { key: 'month', label: 'Month', className: 'font-mono' },
-                { key: 'count', label: 'Count', align: 'right' },
-                { key: 'total', label: 'Total', align: 'right', className: 'font-mono font-semibold', render: (r) => formatINR(r.total) },
-              ]}
-              rows={summary.byMonth}
-            />
+            {(summary.byMonth || []).length === 0 ? (
+              <EmptyState
+                icon="calendar_month"
+                title="No monthly totals yet"
+                description="Monthly donation totals will appear here once donations are recorded."
+              />
+            ) : (
+              <DataTable
+                columns={[
+                  { key: 'month', label: 'Month', className: 'tabular-nums whitespace-nowrap' },
+                  { key: 'count', label: 'Count', align: 'right', className: 'tabular-nums' },
+                  { key: 'total', label: 'Total', align: 'right', className: 'tabular-nums font-semibold', render: (r) => formatINR(r.total) },
+                ]}
+                rows={summary.byMonth || []}
+              />
+            )}
           </section>
         </div>
       )}
@@ -342,15 +384,23 @@ export default function DonationsPage() {
       {tab === 'top' && summary.topDonors && (
         <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
           <h2 className="font-title text-title-lg mb-3">Top Donors (Permission-Gated)</h2>
-          <DataTable
-            columns={[
-              { key: 'donor_name', label: 'Donor', className: 'font-medium' },
-              { key: 'donor_phone', label: 'Phone', className: 'font-mono' },
-              { key: 'count', label: 'Offerings', align: 'right' },
-              { key: 'total', label: 'Total Contributed', align: 'right', className: 'font-mono font-semibold text-status-confirmed', render: (r) => formatINR(r.total) },
-            ]}
-            rows={summary.topDonors}
-          />
+          {(summary.topDonors || []).length === 0 ? (
+            <EmptyState
+              icon="workspace_premium"
+              title="No top donor data available"
+              description="Top donors appear once donations are recorded and permissions allow viewing this report."
+            />
+          ) : (
+            <DataTable
+              columns={[
+                { key: 'donor_name', label: 'Donor', className: 'font-medium' },
+                { key: 'donor_phone', label: 'Phone', className: 'tabular-nums whitespace-nowrap' },
+                { key: 'count', label: 'Offerings', align: 'right', className: 'tabular-nums' },
+                { key: 'total', label: 'Total Contributed', align: 'right', className: 'tabular-nums font-semibold text-status-confirmed whitespace-nowrap', render: (r) => formatINR(r.total) },
+              ]}
+              rows={summary.topDonors}
+            />
+          )}
         </section>
       )}
     </div>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { I18nProvider } from './context/I18nContext';
@@ -6,45 +6,59 @@ import { DensityProvider } from './context/DensityContext';
 import { ToastProvider } from './context/ToastContext';
 import { api } from './api';
 import PortalLayout from './components/PortalLayout';
+import { SkeletonCard } from './components/ui';
 
-// Temple Admin Pages
-import OverviewPage from './pages/temple-admin/OverviewPage';
-import CounterHomePage from './pages/temple-admin/CounterHomePage';
-import PriestHomePage from './pages/temple-admin/PriestHomePage';
-import AccountantHomePage from './pages/temple-admin/AccountantHomePage';
-import DevoteesPage from './pages/temple-admin/DevoteesPage';
-import ServicesPage from './pages/temple-admin/ServicesPage';
-import CounterBookingPage from './pages/temple-admin/CounterBookingPage';
-import BookingCalendarPage from './pages/temple-admin/BookingCalendarPage';
-import FinancePage from './pages/temple-admin/FinancePage';
-import DonationsPage from './pages/temple-admin/DonationsPage';
-import FestivalsPage from './pages/temple-admin/FestivalsPage';
-import PriestsStaffPage from './pages/temple-admin/PriestsStaffPage';
-import AnnadhanamPage from './pages/temple-admin/AnnadhanamPage';
-import InventoryPage from './pages/temple-admin/InventoryPage';
-import WebsiteManagePage from './pages/temple-admin/WebsiteManagePage';
-import ReportsCentrePage from './pages/temple-admin/ReportsCentrePage';
-import CommunicationsPage from './pages/temple-admin/CommunicationsPage';
-import RolesPage from './pages/temple-admin/RolesPage';
-import TempleSupportPage from './pages/temple-admin/TempleSupportPage';
-import SettingsPage from './pages/temple-admin/SettingsPage';
+// Temple Admin Pages (route-level code splitting)
+const OverviewPage = lazy(() => import('./pages/temple-admin/OverviewPage'));
+const CounterHomePage = lazy(() => import('./pages/temple-admin/CounterHomePage'));
+const PriestHomePage = lazy(() => import('./pages/temple-admin/PriestHomePage'));
+const AccountantHomePage = lazy(() => import('./pages/temple-admin/AccountantHomePage'));
+const DevoteesPage = lazy(() => import('./pages/temple-admin/DevoteesPage'));
+const ServicesPage = lazy(() => import('./pages/temple-admin/ServicesPage'));
+const CounterBookingPage = lazy(() => import('./pages/temple-admin/CounterBookingPage'));
+const BookingCalendarPage = lazy(() => import('./pages/temple-admin/BookingCalendarPage'));
+const FinancePage = lazy(() => import('./pages/temple-admin/FinancePage'));
+const DonationsPage = lazy(() => import('./pages/temple-admin/DonationsPage'));
+const FestivalsPage = lazy(() => import('./pages/temple-admin/FestivalsPage'));
+const PriestsStaffPage = lazy(() => import('./pages/temple-admin/PriestsStaffPage'));
+const AnnadhanamPage = lazy(() => import('./pages/temple-admin/AnnadhanamPage'));
+const InventoryPage = lazy(() => import('./pages/temple-admin/InventoryPage'));
+const WebsiteManagePage = lazy(() => import('./pages/temple-admin/WebsiteManagePage'));
+const ReportsCentrePage = lazy(() => import('./pages/temple-admin/ReportsCentrePage'));
+const CommunicationsPage = lazy(() => import('./pages/temple-admin/CommunicationsPage'));
+const RolesPage = lazy(() => import('./pages/temple-admin/RolesPage'));
+const TempleSupportPage = lazy(() => import('./pages/temple-admin/TempleSupportPage'));
+const SettingsPage = lazy(() => import('./pages/temple-admin/SettingsPage'));
 
 // Super Admin Pages
-import SuperAdminOverviewPage from './pages/super-admin/SuperAdminOverviewPage';
-import AllTemplesPage from './pages/super-admin/AllTemplesPage';
-import Temple360Page from './pages/super-admin/Temple360Page';
-import TempleVerificationPage from './pages/super-admin/TempleVerificationPage';
-import SubscriptionPlansPage from './pages/super-admin/SubscriptionPlansPage';
-import SubscriptionsPage from './pages/super-admin/SubscriptionsPage';
-import RevenuePage from './pages/super-admin/RevenuePage';
-import PlatformUsersPage from './pages/super-admin/PlatformUsersPage';
-import PlatformSettingsPage from './pages/super-admin/PlatformSettingsPage';
-import SupportTicketsPage from './pages/super-admin/SupportTicketsPage';
-import AuditLogsPage from './pages/super-admin/AuditLogsPage';
+const SuperAdminOverviewPage = lazy(() => import('./pages/super-admin/SuperAdminOverviewPage'));
+const AllTemplesPage = lazy(() => import('./pages/super-admin/AllTemplesPage'));
+const Temple360Page = lazy(() => import('./pages/super-admin/Temple360Page'));
+const TempleVerificationPage = lazy(() => import('./pages/super-admin/TempleVerificationPage'));
+const SubscriptionPlansPage = lazy(() => import('./pages/super-admin/SubscriptionPlansPage'));
+const SubscriptionsPage = lazy(() => import('./pages/super-admin/SubscriptionsPage'));
+const RevenuePage = lazy(() => import('./pages/super-admin/RevenuePage'));
+const PlatformUsersPage = lazy(() => import('./pages/super-admin/PlatformUsersPage'));
+const PlatformSettingsPage = lazy(() => import('./pages/super-admin/PlatformSettingsPage'));
+const SupportTicketsPage = lazy(() => import('./pages/super-admin/SupportTicketsPage'));
+const AuditLogsPage = lazy(() => import('./pages/super-admin/AuditLogsPage'));
 
 // Public & Mobile Pages
-import PublicWebsitePage from './pages/public/PublicWebsitePage';
-import DevoteeMobilePage from './pages/public/DevoteeMobilePage';
+const PublicWebsitePage = lazy(() => import('./pages/public/PublicWebsitePage'));
+const DevoteeMobilePage = lazy(() => import('./pages/public/DevoteeMobilePage'));
+
+function RouteLoadingFallback() {
+  return (
+    <div className="w-full p-4 sm:p-6 flex flex-col gap-4" aria-busy="true" aria-label="Loading page">
+      <div className="h-8 w-64 rounded skeleton-shimmer" />
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <SkeletonCard rows={2} />
+        <SkeletonCard rows={2} />
+        <SkeletonCard rows={2} />
+      </div>
+    </div>
+  );
+}
 
 function RoleHomeRedirect() {
   const { user } = useAuth();
@@ -74,7 +88,8 @@ function AppRoutes() {
   }, []);
 
   return (
-    <Routes>
+    <Suspense fallback={<RouteLoadingFallback />}>
+      <Routes>
       <Route path="/" element={<RoleHomeRedirect />} />
       <Route path="/website" element={<PublicWebsitePage />} />
       <Route path="/website/:slug" element={<PublicWebsitePage />} />
@@ -123,7 +138,8 @@ function AppRoutes() {
       <Route path="/super/audit" element={<PortalLayout darshan={darshan}><AuditLogsPage /></PortalLayout>} />
 
       <Route path="*" element={<RoleHomeRedirect />} />
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }
 

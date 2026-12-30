@@ -16,6 +16,7 @@ export async function initDatabase({ forceReseed = false } = {}) {
            WHERE table_schema = 'public' AND table_name = 'platform_invoices' AND column_name = 'notes') AS has_latest_col
       `);
       if (check.rows[0]?.temple_cnt > 0 && check.rows[0]?.has_latest_col > 0) {
+        if (!forceReseed) await seedDemoOperationalData();
         return { seeded: false, fastPath: true };
       }
     } catch {
@@ -105,6 +106,15 @@ export async function initDatabase({ forceReseed = false } = {}) {
     UPDATE role_permissions
     SET can_view = FALSE, can_create = FALSE, can_edit = FALSE, can_delete = FALSE, can_approve = FALSE
     WHERE role_name = 'counter_staff' AND module IN ('Settings & RBAC', 'Finance Ledger');
+    UPDATE role_permissions
+    SET can_view = FALSE, can_create = FALSE, can_edit = FALSE, can_delete = FALSE, can_approve = FALSE
+    WHERE role_name = 'accountant' AND module = 'Settings & RBAC';
+
+    ALTER TABLE counter_day_closes ADD COLUMN IF NOT EXISTS opening_float NUMERIC(12, 2) NOT NULL DEFAULT 0;
+    ALTER TABLE counter_day_closes ADD COLUMN IF NOT EXISTS approved_by VARCHAR(140);
+    ALTER TABLE counter_day_closes ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ;
+    ALTER TABLE counter_day_closes DROP CONSTRAINT IF EXISTS counter_day_closes_status_check;
+    ALTER TABLE counter_day_closes ADD CONSTRAINT counter_day_closes_status_check CHECK (status IN ('locked', 'pending_approval', 'reopened'));
 
     ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_split JSONB;
     ALTER TABLE bookings ADD COLUMN IF NOT EXISTS quantity INTEGER NOT NULL DEFAULT 1;
@@ -326,10 +336,12 @@ export async function initDatabase({ forceReseed = false } = {}) {
   for (const [role, perms] of Object.entries(roleDefaults)) {
     for (const mod of modules) {
       const isRestrictedCounterSettings = role === 'counter_staff' && mod === 'Settings & RBAC';
+      const isRestrictedAccountantSettings = role === 'accountant' && mod === 'Settings & RBAC';
+      const deniedSettings = isRestrictedCounterSettings || isRestrictedAccountantSettings;
       await query(`
         INSERT INTO role_permissions (role_name, module, can_view, can_create, can_edit, can_delete, can_approve)
         VALUES ($1, $2, $3, $4, $5, $6, $7)
-      `, [role, mod, isRestrictedCounterSettings ? false : perms.view, isRestrictedCounterSettings ? false : perms.create, perms.edit, perms.del, perms.approve]);
+      `, [role, mod, deniedSettings ? false : perms.view, deniedSettings ? false : perms.create, deniedSettings ? false : perms.edit, deniedSettings ? false : perms.del, deniedSettings ? false : perms.approve]);
     }
   }
 
@@ -458,7 +470,267 @@ export async function initDatabase({ forceReseed = false } = {}) {
       (1, 'annadhanam', '/images/annadhanam-prasad.png', 'Daily Annadhanam Prasadam', 'தினசரி அன்னதான பிரசாதம்', 'Traditional South Indian Annadhanam served on fresh banana leaf', 'வாழை இலையில் பரிமாறப்படும் திருக்கோவில் அன்னதான பிரசாதம்', 'center', FALSE, TRUE)
   `);
 
+  await seedDemoOperationalData();
   return { seeded: true };
+}
+
+async function seedDemoOperationalData() {
+  // Never populate demo operational data in production.
+  if (process.env.NODE_ENV === 'production') return;
+  try {
+    const templeRes = await query('SELECT id FROM temples ORDER BY id ASC LIMIT 1');
+    const templeId = templeRes.rows[0]?.id;
+    if (!templeId) return;
+
+    const count = async (table, where = '', params = []) =>
+      (await query(`SELECT COUNT(*)::int AS cnt FROM ${table} ${where}`, params)).rows[0].cnt;
+
+    const usersRes = await query(
+      `SELECT id, email, full_name, role FROM users WHERE temple_id = $1 ORDER BY id ASC`,
+      [templeId]
+    );
+    const usersByEmail = Object.fromEntries(usersRes.rows.map((u) => [u.email, u.id]));
+    const adminUserId = usersByEmail['admin@kapaleeshwarar.org'] || null;
+    const superRes = await query(`SELECT id, email FROM users WHERE role = 'super_admin' ORDER BY id ASC LIMIT 1`);
+    const superUser = superRes.rows[0] || null;
+
+    // 1. Priests & staff roster / leave queue
+    if ((await count('staff_schedules_leaves', 'WHERE temple_id = $1', [templeId])) === 0) {
+      await query(
+        `INSERT INTO staff_schedules_leaves
+           (temple_id, user_id, staff_name, role_type, department, specialization, shift_date, shift_slot, duty_note, leave_status, attendance)
+         VALUES
+           ($1, $2, 'Pt. Subramanian Shastri', 'priest', 'Sanctum', 'Rudra Abhishekam & Veda Parayanam', CURRENT_DATE, 'Morning (06:00 - 12:30)', 'Sanctum abhishekam lead', 'on_duty', 'present'),
+           ($1, $3, 'Raghavan Iyer', 'accountant', 'Accounts', 'Trust ledger & 80G receipts', CURRENT_DATE, 'Morning (09:00 - 05:00)', 'Monthly ledger reconciliation', 'on_duty', 'present'),
+           ($1, $4, 'Karthik Venkat', 'counter_staff', 'Counter', 'Pooja counter & receipt printing', CURRENT_DATE + INTERVAL '1 day', 'Evening (04:00 - 09:30)', 'Festival counter support', 'leave_pending', 'pending'),
+           ($1, $2, 'Pt. Subramanian Shastri', 'priest', 'Sanctum', 'Pradosham special pooja', CURRENT_DATE + INTERVAL '2 days', 'Evening (04:00 - 09:30)', 'Pradosham abhishekam', 'leave_approved', 'on_leave')`,
+        [
+          templeId,
+          usersByEmail['priest@kapaleeshwarar.org'] || null,
+          usersByEmail['finance@kapaleeshwarar.org'] || null,
+          usersByEmail['counter@kapaleeshwarar.org'] || null,
+        ]
+      );
+    }
+
+    // 2. Annadhanam sessions
+    if ((await count('annadhanam_logs', 'WHERE temple_id = $1', [templeId])) === 0) {
+      await query(
+        `INSERT INTO annadhanam_logs (temple_id, service_date, session_name, meal_count, sponsor_name, volunteers, inventory_used, notes)
+         VALUES
+           ($1, CURRENT_DATE, 'Midday Annadhanam', 250, 'Lakshmi Narayanan', 'Meenakshi Sundaram, Karthik Venkat', 'Raw Rice 25 kg, Ghee 1.5 kg, Vegetables', 'Daily sacred meal served on banana leaf'),
+           ($1, CURRENT_DATE - INTERVAL '1 day', 'Evening Prasadam', 180, 'Ananya Krishnan', 'Karthik Venkat', 'Raw Rice 18 kg, Jaggery 4 kg', 'Special Friday evening prasadam distribution'),
+           ($1, CURRENT_DATE - INTERVAL '2 days', 'Midday Annadhanam', 320, 'Vikramaditya Rao', 'Meenakshi Sundaram, Volunteers', 'Raw Rice 32 kg, Ghee 2 kg, Vegetables', 'Karthigai Deepam seva meal')`,
+        [templeId]
+      );
+    }
+
+    // 3. Inventory items & movements
+    if ((await count('inventory_items', 'WHERE temple_id = $1', [templeId])) === 0) {
+      await query(
+        `INSERT INTO inventory_items (temple_id, name, category, unit, quantity, min_threshold, vendor_name, item_type, next_maintenance_date)
+         VALUES
+           ($1, 'Gingelly Oil (Deepam)', 'Pooja Samagri', 'litre', 8, 10, 'Sri Murugan Oil Traders', 'consumable', NULL),
+           ($1, 'Raw Rice (Annadhanam)', 'Annadhanam', 'kg', 120, 40, 'Mylapore Wholesale Grains', 'consumable', NULL),
+           ($1, 'Pure Ghee', 'Pooja Samagri', 'kg', 4.5, 5, 'Aavin Dairy', 'consumable', NULL),
+           ($1, 'Jasmine & Bilva Garland', 'Flowers', 'bunch', 40, 15, 'Mylapore Flower Market', 'consumable', NULL),
+           ($1, 'Brass Kuthuvilakku', 'Assets', 'unit', 12, 2, 'Swamimalai Brass Works', 'asset', CURRENT_DATE + INTERVAL '90 days')`,
+        [templeId]
+      );
+      if ((await count('inventory_movements', 'WHERE temple_id = $1', [templeId])) === 0) {
+        const itemRes = await query(`SELECT id, name FROM inventory_items WHERE temple_id = $1`, [templeId]);
+        const itemIdByName = Object.fromEntries(itemRes.rows.map((r) => [r.name, r.id]));
+        const actorEmail = 'admin@kapaleeshwarar.org';
+        const movements = [
+          ['Gingelly Oil (Deepam)', 'out', 2, 'Morning deeparadhana refill'],
+          ['Raw Rice (Annadhanam)', 'in', 50, 'Annadhanam stock replenishment'],
+          ['Pure Ghee', 'out', 1.5, 'Special abhishekam offering'],
+          ['Jasmine & Bilva Garland', 'in', 20, 'Daily flower delivery'],
+        ];
+        for (const [itemName, movementType, qty, reason] of movements) {
+          const itemId = itemIdByName[itemName];
+          if (!itemId) continue;
+          await query(
+            `INSERT INTO inventory_movements (temple_id, item_id, movement_type, quantity, reason, actor_email)
+             VALUES ($1, $2, $3, $4, $5, $6)`,
+            [templeId, itemId, movementType, qty, reason, actorEmail]
+          );
+        }
+      }
+    }
+
+    // 4. Reports Centre presets
+    if ((await count('saved_report_schedules', 'WHERE temple_id = $1', [templeId])) === 0) {
+      await query(
+        `INSERT INTO saved_report_schedules (temple_id, name, report_type, filters, schedule_cron, recipient_email)
+         VALUES
+           ($1, 'Daily Collection to Trustee', 'daily_collection', '{}'::jsonb, 'daily', 'trustee@kapaleeshwarar.org'),
+           ($1, 'Weekly Annadhanam & Inventory Summary', 'weekly_summary', '{}'::jsonb, 'weekly', 'trustee@kapaleeshwarar.org')`,
+        [templeId]
+      );
+    }
+
+    // 5. Support tickets (shared by temple-admin /admin/support and super-admin /super/tickets)
+    if ((await count('support_tickets')) === 0) {
+      const ticketRes = await query(
+        `INSERT INTO support_tickets
+           (ticket_code, temple_id, created_by_user_id, created_by_email, subject, category, priority, status, assigned_to_user_id, assigned_to_email, sla_due_at, resolved_at)
+         VALUES
+           ('TKT-2026-4101', $1, $2, 'admin@kapaleeshwarar.org', '80G receipt PDF not downloading on mobile', 'Technical', 'high', 'open', $3, $4, NOW() + INTERVAL '18 hours', NULL),
+           ('TKT-2026-4102', $1, $2, 'admin@kapaleeshwarar.org', 'Add Tamil receipt template for Karthigai Deepam', 'Customization', 'medium', 'in_progress', $3, $4, NOW() + INTERVAL '2 days', NULL)
+         RETURNING id, ticket_code`,
+        [templeId, adminUserId, superUser?.id || null, superUser?.email || 'superadmin@templeos.in']
+      );
+      if ((await count('support_ticket_messages')) === 0) {
+        const byCode = Object.fromEntries(ticketRes.rows.map((r) => [r.ticket_code, r.id]));
+        const t1 = byCode['TKT-2026-4101'];
+        const t2 = byCode['TKT-2026-4102'];
+        if (t1) {
+          await query(
+            `INSERT INTO support_ticket_messages (ticket_id, sender_user_id, sender_email, sender_role, is_internal_note, message)
+             VALUES
+               ($1, $2, 'admin@kapaleeshwarar.org', 'temple_admin', FALSE, 'Devotees on mobile cannot download the 80G receipt PDF after the latest update. Please check the print layout.'),
+               ($1, $3, 'superadmin@templeos.in', 'super_admin', FALSE, 'Namaste! We are reproducing the mobile PDF issue and will share a fix update shortly.'),
+               ($1, $3, 'superadmin@templeos.in', 'super_admin', TRUE, 'Internal: verify PDF font embedding before release.')`,
+            [t1, adminUserId, superUser?.id || null]
+          );
+        }
+        if (t2) {
+          await query(
+            `INSERT INTO support_ticket_messages (ticket_id, sender_user_id, sender_email, sender_role, is_internal_note, message)
+             VALUES
+               ($1, $2, 'admin@kapaleeshwarar.org', 'temple_admin', FALSE, 'Please add a Tamil receipt template for the upcoming Karthigai Deepam donation receipts.'),
+               ($1, $3, 'superadmin@templeos.in', 'super_admin', FALSE, 'We have scheduled this customization for the next maintenance window.')`,
+            [t2, adminUserId, superUser?.id || null]
+          );
+        }
+      }
+    }
+
+    // 6. Subscriptions across temples (powers /super/subscriptions, /super/revenue, /super/overview)
+    if ((await count('temple_subscriptions')) === 0) {
+      const templesRes = await query(`SELECT id FROM temples ORDER BY id ASC LIMIT 4`);
+      const plansRes = await query(`SELECT id, name FROM subscription_plans`);
+      const planId = Object.fromEntries(plansRes.rows.map((p) => [p.name, p.id]));
+      const configs = [
+        { plan: 'Professional', status: 'active', cycle: 'monthly', amount: 7999, startOffset: -25, endOffset: 5, paymentMode: 'UPI', ref: 'UTR-DEMO-1001', paid: true },
+        { plan: 'Professional', status: 'trial', cycle: 'monthly', amount: 0, startOffset: -3, endOffset: 11, paymentMode: 'pay_later', ref: null, paid: false },
+        { plan: 'Enterprise', status: 'active', cycle: 'yearly', amount: 189990, startOffset: -40, endOffset: 325, paymentMode: 'Bank Transfer', ref: 'NEFT-DEMO-2002', paid: true },
+        { plan: 'Standard', status: 'grace', cycle: 'monthly', amount: 3999, startOffset: -32, endOffset: -2, paymentMode: 'pay_later', ref: null, paid: false, failed: true },
+      ];
+      for (let i = 0; i < templesRes.rows.length; i += 1) {
+        const t = templesRes.rows[i];
+        const c = configs[i] || configs[configs.length - 1];
+        await query(
+          `INSERT INTO temple_subscriptions
+             (temple_id, plan_id, billing_cycle, status, trial_days, grace_days, payment_failed, start_date, end_date, payment_mode,
+              last_payment_at, last_payment_mode, last_payment_ref, is_free_pilot, amount, notes)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_DATE + ($8 * INTERVAL '1 day'), CURRENT_DATE + ($9 * INTERVAL '1 day'), $10,
+                   $11, $12, $13, FALSE, $14, $15)`,
+          [
+            t.id,
+            planId[c.plan] || null,
+            c.cycle,
+            c.status,
+            c.status === 'trial' ? 14 : 0,
+            c.status === 'grace' ? 7 : 7,
+            Boolean(c.failed),
+            c.startOffset,
+            c.endOffset,
+            c.paymentMode,
+            c.paid ? new Date() : null,
+            c.paid ? c.paymentMode : null,
+            c.paid ? c.ref : null,
+            c.amount,
+            'Demo seed subscription',
+          ]
+        );
+      }
+    }
+
+    // 7. Platform invoices (paid invoices feed /super/revenue collections & MRR)
+    if ((await count('platform_invoices')) === 0) {
+      const subsRes = await query(
+        `SELECT ts.id, ts.temple_id, ts.amount, ts.billing_cycle, sp.name AS plan_name
+         FROM temple_subscriptions ts
+         LEFT JOIN subscription_plans sp ON sp.id = ts.plan_id
+         ORDER BY ts.id ASC`
+      );
+      const subsByTemple = Object.fromEntries(subsRes.rows.map((r) => [r.temple_id, r]));
+      const invoiceSeeds = [
+        { templeId: 1, status: 'paid', amount: 7999, gstPct: 0, paidDaysAgo: 2, createdDaysAgo: 3, mode: 'UPI', ref: 'UTR-DEMO-1001' },
+        { templeId: 3, status: 'paid', amount: 189990, gstPct: 18, paidDaysAgo: 15, createdDaysAgo: 16, mode: 'Bank Transfer', ref: 'NEFT-DEMO-2002' },
+        { templeId: 4, status: 'pending', amount: 3999, gstPct: 18, paidDaysAgo: null, createdDaysAgo: 1, mode: null, ref: null },
+      ];
+      let invNum = 1001;
+      for (const inv of invoiceSeeds) {
+        const sub = subsByTemple[inv.templeId];
+        if (!sub) continue;
+        const subtotal = inv.gstPct > 0 ? Math.round((inv.amount / (1 + inv.gstPct / 100)) * 100) / 100 : inv.amount;
+        const gstAmount = Math.round((inv.amount - subtotal) * 100) / 100;
+        await query(
+          `INSERT INTO platform_invoices
+             (invoice_no, temple_id, subscription_id, subtotal, gst_pct, gst_amount, amount, status, payment_mode, payment_ref, notes, paid_at, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+                   CASE WHEN $12::int IS NULL THEN NULL ELSE NOW() - ($12 * INTERVAL '1 day') END,
+                   NOW() - ($13 * INTERVAL '1 day'))`,
+          [
+            `INV-2026-${invNum}`,
+            inv.templeId,
+            sub.id,
+            subtotal,
+            inv.gstPct,
+            gstAmount,
+            inv.amount,
+            inv.status,
+            inv.mode,
+            inv.ref,
+            inv.status === 'paid' ? 'Demo seed invoice' : 'Awaiting payment confirmation',
+            inv.paidDaysAgo,
+            inv.createdDaysAgo,
+          ]
+        );
+        invNum += 1;
+      }
+    }
+
+    // 8. Platform broadcasts (super-admin tickets/broadcast log)
+    if ((await count('platform_broadcasts')) === 0) {
+      await query(
+        `INSERT INTO platform_broadcasts (title, body, channel, segment, recipient_count, delivery_log, created_by, created_at)
+         VALUES
+           ('Karthigai Deepam Readiness Checklist', 'Please verify festival slots, annadhanam stock, and counter terminals ahead of Karthigai Deepam.', 'both', '{}'::jsonb, 4,
+            '[{"temple_id":1,"temple_name":"Sri Kapaleeshwarar Temple","email":"admin@kapaleeshwarar.org","status":"delivered"}]'::jsonb, 'superadmin@templeos.in', NOW() - INTERVAL '4 days'),
+           ('Platform Maintenance Window', 'Scheduled maintenance on Sunday 02:00–02:30 IST. No action needed from temple staff.', 'in_app', '{}'::jsonb, 3,
+            '[{"temple_id":1,"temple_name":"Sri Kapaleeshwarar Temple","email":"admin@kapaleeshwarar.org","status":"delivered"}]'::jsonb, 'superadmin@templeos.in', NOW() - INTERVAL '1 day')`
+      );
+    }
+
+    // 9. Coupons (super-admin plans/coupons widget)
+    if ((await count('coupons')) === 0) {
+      await query(
+        `INSERT INTO coupons (code, discount_type, discount_value, valid_from, valid_until, max_uses, used_count, applicable_plan_ids, apply_scope, is_active)
+         VALUES
+           ('KARTHIGAI20', 'percent', 20, CURRENT_DATE - INTERVAL '10 days', CURRENT_DATE + INTERVAL '60 days', 50, 3, '[3,4]'::jsonb, 'first_cycle', TRUE),
+           ('TEMPLE500', 'flat', 500, CURRENT_DATE - INTERVAL '30 days', CURRENT_DATE + INTERVAL '30 days', 25, 1, '[]'::jsonb, 'first_cycle', TRUE)`
+      );
+    }
+
+    // 10. Impersonation audit history (super-admin overview safety centre)
+    if ((await count('audit_logs', `WHERE action = 'support.impersonation_started'`)) === 0) {
+      await query(
+        `INSERT INTO audit_logs (actor_email, actor_role, action, entity_type, entity_id, temple_id, new_value)
+         VALUES
+           ('superadmin@templeos.in', 'super_admin', 'support.impersonation_started', 'temple', $2, $1,
+            '{"session_id":"demo-support-001","duration_minutes":30,"reason":"Verify 80G receipt printing with temple admin"}'::jsonb),
+           ('superadmin@templeos.in', 'super_admin', 'support.impersonation_ended', 'temple', $2, $1,
+            '{"session_id":"demo-support-001","reason":"Support task completed"}'::jsonb)`,
+        [templeId, String(templeId)]
+      );
+    }
+  } catch (err) {
+    console.warn('[seedDemoOperationalData] skipped:', err.message);
+  }
 }
 
 if (process.argv[1] && process.argv[1].endsWith('init.js')) {

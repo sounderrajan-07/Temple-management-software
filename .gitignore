@@ -17,3 +17,6 @@ dist/
 npm-debug.log*
 .DS_Store
 Thumbs.db
+
+# Local UI audit artifacts
+tmp-ui-audit/

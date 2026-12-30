@@ -28,6 +28,11 @@ const TRANSLATIONS = {
     'nav.roles_permissions': 'Roles & RBAC',
     'nav.support': 'Platform Support',
     'nav.settings': 'Settings',
+    'nav.priests_staff': 'Priests & Staff',
+    'nav.annadhanam': 'Annadhanam',
+    'nav.inventory': 'Inventory & Assets',
+    'nav.website_mobile': 'Website & Mobile',
+    'nav.reports': 'Reports Centre',
 
     // Header & Auth
     'header.language': 'Language',
@@ -42,6 +47,10 @@ const TRANSLATIONS = {
     'header.density_compact': 'Compact',
     'header.collapse_sidebar': 'Collapse sidebar',
     'header.expand_sidebar': 'Expand sidebar',
+    'header.open_menu': 'Open menu',
+    'header.account_menu': 'Account menu',
+    'header.quick': 'Quick',
+    'header.sign_in_required': 'Sign In Required',
 
     // Common Actions & Labels
     'common.search': 'Search',
@@ -144,6 +153,11 @@ const TRANSLATIONS = {
     'nav.roles_permissions': 'பதவி & அனுமதிகள்',
     'nav.support': 'உதவி மையம்',
     'nav.settings': 'அமைப்புகள்',
+    'nav.priests_staff': 'அர்ச்சகர்கள் & பணியாளர்கள்',
+    'nav.annadhanam': 'அன்னதானம்',
+    'nav.inventory': 'சரக்கு & சொத்துகள்',
+    'nav.website_mobile': 'இணையதளம் & செயலி',
+    'nav.reports': 'அறிக்கை மையம்',
 
     // Header & Auth
     'header.language': 'மொழி',
@@ -158,6 +172,10 @@ const TRANSLATIONS = {
     'header.density_compact': 'சுருக்கம்',
     'header.collapse_sidebar': 'பட்டியை சுருக்கு',
     'header.expand_sidebar': 'பட்டியை விரிவாக்கு',
+    'header.open_menu': 'மெனு திற',
+    'header.account_menu': 'கணக்கு மெனு',
+    'header.quick': 'விரைவு',
+    'header.sign_in_required': 'உள்நுழைவு தேவை',
 
     // Common Actions & Labels
     'common.search': 'தேடுக',

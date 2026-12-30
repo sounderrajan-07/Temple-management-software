@@ -164,7 +164,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-label-md text-on-surface-variant mb-1">Plan Name *</label>
-                <input
+                <input aria-label="Plan Name"
                   type="text"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -174,7 +174,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
               </div>
               <div>
                 <label className="block text-label-md text-on-surface-variant mb-1">Tagline</label>
-                <input
+                <input aria-label="Tagline"
                   type="text"
                   value={form.tagline}
                   onChange={(e) => setForm({ ...form, tagline: e.target.value })}
@@ -183,7 +183,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
               </div>
               <div className="sm:col-span-2">
                 <label className="block text-label-md text-on-surface-variant mb-1">Description</label>
-                <textarea
+                <textarea aria-label="Description"
                   rows={2}
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
@@ -192,7 +192,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
               </div>
               <div>
                 <label className="block text-label-md text-on-surface-variant mb-1">Monthly Price (₹ INR)</label>
-                <input
+                <input aria-label="Monthly Price (₹ INR)"
                   type="number"
                   min="0"
                   value={form.price_monthly}
@@ -202,7 +202,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
               </div>
               <div>
                 <label className="block text-label-md text-on-surface-variant mb-1">Annual Price (₹ INR)</label>
-                <input
+                <input aria-label="Annual Price (₹ INR)"
                   type="number"
                   min="0"
                   value={form.price_yearly}
@@ -212,7 +212,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
               </div>
               <div>
                 <label className="block text-label-md text-on-surface-variant mb-1">Monthly Price ($ USD)</label>
-                <input
+                <input aria-label="Monthly Price ($ USD)"
                   type="number"
                   min="0"
                   value={form.usd_monthly}
@@ -222,7 +222,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
               </div>
               <div>
                 <label className="block text-label-md text-on-surface-variant mb-1">Annual Price ($ USD)</label>
-                <input
+                <input aria-label="Annual Price ($ USD)"
                   type="number"
                   min="0"
                   value={form.usd_yearly}
@@ -233,7 +233,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
               <div className="grid grid-cols-3 gap-2 sm:col-span-2">
                 <div>
                   <label className="block text-label-md text-on-surface-variant mb-1">Trial Days</label>
-                  <input
+                  <input aria-label="Trial Days"
                     type="number"
                     min="0"
                     value={form.trial_days}
@@ -243,7 +243,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
                 </div>
                 <div>
                   <label className="block text-label-md text-on-surface-variant mb-1">Grace Days</label>
-                  <input
+                  <input aria-label="Grace Days"
                     type="number"
                     min="0"
                     value={form.grace_days}
@@ -253,7 +253,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
                 </div>
                 <div>
                   <label className="block text-label-md text-on-surface-variant mb-1">Setup Fee (₹)</label>
-                  <input
+                  <input aria-label="Setup Fee (₹)"
                     type="number"
                     min="0"
                     value={form.setup_fee}
@@ -264,7 +264,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
               </div>
               <div>
                 <label className="block text-label-md text-on-surface-variant mb-1">Status</label>
-                <select
+                <select aria-label="Status"
                   value={form.status}
                   onChange={(e) => setForm({ ...form, status: e.target.value })}
                   className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
@@ -275,7 +275,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
               </div>
               <div>
                 <label className="block text-label-md text-on-surface-variant mb-1">Sort Order</label>
-                <input
+                <input aria-label="Sort Order"
                   type="number"
                   value={form.sort_order}
                   onChange={(e) => setForm({ ...form, sort_order: e.target.value })}
@@ -366,7 +366,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
             Cancel
           </button>
           <button type="submit" disabled={saving} className="px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md">
-            {saving ? 'Saving...' : isEdit ? 'Save Plan' : 'Create Plan'}
+            {saving ? 'Saving…' : isEdit ? 'Save Plan' : 'Create Plan'}
           </button>
         </div>
       </form>

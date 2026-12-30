@@ -2,14 +2,278 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ==========================================================================
+   TempleOS — Sacred Modern Design System
+   Theme A: Sacred Ivory (default Admin / Counter / Super Admin portal)
+   Theme B: Karthigai Deepam Glow (Public Website / Festival / Donation pages)
+   Both themes are switchable purely through CSS custom properties.
+   ========================================================================== */
+:root,
+[data-theme="sacred-ivory"] {
+  /* Sacred Ivory core tokens */
+  --color-primary: #6B1D2A;
+  --color-primary-hover: #531620;
+  --color-accent: #D4A017;
+  --color-accent-text: #8C6508;
+  --color-accent-cta: #6B1D2A;
+  --color-bg: #FAF6EE;
+  --color-surface: #ffffff;
+  --color-surface-sandstone: #f7ede0;
+  --color-bg-ivory: #fff9f0;
+  --color-text: #2A1F21;
+  --color-text-muted: #6E5D60;
+  --color-text-primary: #1f1a17;
+  --color-text-secondary: #4a433e;
+  --color-text-on-dark: #FFFFFF;
+  --color-text-on-dark-muted: #E8D8DB;
+  --color-border: #E6DDD0;
+
+  /* Temple Palette named tokens (Sacred Ivory mapping) */
+  --color-temple-maroon: #7a1f2b;
+  --color-sacred-gold: #c9a227;
+  --color-saffron: #e8751a;
+  --color-sandstone: #f7ede0;
+  --color-warm-ivory: #fff9f0;
+  --color-white: #ffffff;
+  --color-charcoal: #1f1a17;
+  --color-muted-charcoal: #4a433e;
+
+  /* Shared semantic status tokens (never mixed with brand accents) */
+  --color-status-success: #15803D;
+  --color-status-success-bg: #DCFCE7;
+  --color-status-warning: #B45309;
+  --color-status-warning-bg: #FEF3C7;
+  --color-status-danger: #B91C1C;
+  --color-status-danger-bg: #FEE2E2;
+  --color-status-info: #1D4ED8;
+  --color-status-info-bg: #DBEAFE;
+
+  /* Legacy semantic aliases mapped to the same theme variables */
+  --color-on-primary: #FFFFFF;
+  --color-primary-container: #FCE8EB;
+  --color-on-primary-container: #520F18;
+  --color-secondary: var(--color-accent);
+  --color-on-secondary: #2A1F21;
+  --color-secondary-container: #FBF0D3;
+  --color-on-secondary-container: #4A3600;
+  --color-tertiary: var(--color-accent);
+  --color-on-tertiary: #2A1F21;
+  --color-tertiary-container: #FBF0D3;
+  --color-on-tertiary-container: #4A3600;
+  --color-surface-container-lowest: var(--color-surface);
+  --color-surface-container-low: #F5EFE4;
+  --color-surface-container: #F0E8DA;
+  --color-surface-container-high: #E7DCCC;
+  --color-outline: #D8CCBC;
+  --color-outline-variant: var(--color-border);
+  --color-error: #B91C1C;
+  --color-on-error: #FFFFFF;
+  --color-error-container: #FEE2E2;
+  --color-on-error-container: #7F1D1D;
+}
+
+[data-theme="karthigai-deepam"] {
+  /* Karthigai Deepam Glow core tokens */
+  --color-primary: #4A1228;
+  --color-primary-hover: #360D1D;
+  --color-accent: #E05A1E;
+  --color-accent-text: #B8430D;
+  --color-accent-cta: #C2410C;
+  --color-bg: #FFF4E2;
+  --color-surface: #ffffff;
+  --color-surface-warm: #FFFDF8;
+  --color-surface-sandstone: #f7ede0;
+  --color-bg-ivory: #fff9f0;
+  --color-text: #241018;
+  --color-text-muted: #6B4E58;
+  --color-text-primary: #1f1a17;
+  --color-text-secondary: #4a433e;
+  --color-text-on-dark: #FFFFFF;
+  --color-text-on-dark-muted: #E5D2D8;
+  --color-border: #EBD9C3;
+
+  /* Temple Palette named tokens (Karthigai Deepam mapping) */
+  --color-saffron: #e8751a;
+  --color-temple-maroon: #7a1f2b;
+  --color-sacred-gold: #c9a227;
+  --color-sandstone: #f7ede0;
+  --color-warm-ivory: #fff9f0;
+  --color-white: #ffffff;
+  --color-charcoal: #1f1a17;
+  --color-muted-charcoal: #4a433e;
+
+  --color-on-primary: #FFFFFF;
+  --color-primary-container: #F8E3E8;
+  --color-on-primary-container: #4A1228;
+  --color-secondary: var(--color-accent);
+  --color-on-secondary: #241018;
+  --color-secondary-container: #FCE3CE;
+  --color-on-secondary-container: #5A2408;
+  --color-tertiary: var(--color-accent);
+  --color-on-tertiary: #241018;
+  --color-tertiary-container: #FCE3CE;
+  --color-on-tertiary-container: #5A2408;
+  --color-surface-container-lowest: var(--color-surface);
+  --color-surface-container-low: #FFF8EC;
+  --color-surface-container: #FAEBD3;
+  --color-surface-container-high: #F3DFC0;
+  --color-outline: #DCC6A9;
+  --color-outline-variant: var(--color-border);
+}
+
+/* RGB channel mirrors for Tailwind opacity modifiers (bg-primary/20, border-outline/60, etc.) */
+:root,
+[data-theme="sacred-ivory"] {
+  --color-primary-rgb: 107 29 42;
+  --color-primary-hover-rgb: 83 22 32;
+  --color-accent-rgb: 212 160 23;
+  --color-accent-text-rgb: 140 101 8;
+  --color-accent-cta-rgb: 107 29 42;
+  --color-bg-rgb: 250 246 238;
+  --color-surface-rgb: 255 255 255;
+  --color-surface-sandstone-rgb: 247 237 224;
+  --color-bg-ivory-rgb: 255 249 240;
+  --color-text-rgb: 42 31 33;
+  --color-text-muted-rgb: 110 93 96;
+  --color-text-primary-rgb: 31 26 23;
+  --color-text-secondary-rgb: 74 67 62;
+  --color-text-on-dark-rgb: 255 255 255;
+  --color-text-on-dark-muted-rgb: 232 216 219;
+  --color-border-rgb: 230 221 208;
+  --color-temple-maroon-rgb: 122 31 43;
+  --color-sacred-gold-rgb: 201 162 39;
+  --color-saffron-rgb: 232 117 26;
+  --color-sandstone-rgb: 247 237 224;
+  --color-warm-ivory-rgb: 255 249 240;
+  --color-white-rgb: 255 255 255;
+  --color-charcoal-rgb: 31 26 23;
+  --color-muted-charcoal-rgb: 74 67 62;
+  --color-on-primary-rgb: 255 255 255;
+  --color-primary-container-rgb: 252 232 235;
+  --color-on-primary-container-rgb: 82 15 24;
+  --color-secondary-rgb: 212 160 23;
+  --color-on-secondary-rgb: 42 31 33;
+  --color-secondary-container-rgb: 251 240 211;
+  --color-on-secondary-container-rgb: 74 54 0;
+  --color-tertiary-rgb: 212 160 23;
+  --color-on-tertiary-rgb: 42 31 33;
+  --color-tertiary-container-rgb: 251 240 211;
+  --color-on-tertiary-container-rgb: 74 54 0;
+  --color-surface-container-lowest-rgb: 255 255 255;
+  --color-surface-container-low-rgb: 245 239 228;
+  --color-surface-container-rgb: 240 232 218;
+  --color-surface-container-high-rgb: 231 220 204;
+  --color-outline-rgb: 216 204 188;
+  --color-outline-variant-rgb: 230 221 208;
+  --color-error-rgb: 185 28 28;
+  --color-on-error-rgb: 255 255 255;
+  --color-error-container-rgb: 254 226 226;
+  --color-on-error-container-rgb: 127 29 29;
+}
+
+[data-theme="karthigai-deepam"] {
+  --color-primary-rgb: 74 18 40;
+  --color-primary-hover-rgb: 54 13 29;
+  --color-accent-rgb: 224 90 30;
+  --color-accent-text-rgb: 184 67 13;
+  --color-accent-cta-rgb: 194 65 12;
+  --color-bg-rgb: 255 244 226;
+  --color-surface-rgb: 255 255 255;
+  --color-surface-warm-rgb: 255 253 248;
+  --color-surface-sandstone-rgb: 247 237 224;
+  --color-bg-ivory-rgb: 255 249 240;
+  --color-text-rgb: 36 16 24;
+  --color-text-muted-rgb: 107 78 88;
+  --color-text-primary-rgb: 31 26 23;
+  --color-text-secondary-rgb: 74 67 62;
+  --color-text-on-dark-rgb: 255 255 255;
+  --color-text-on-dark-muted-rgb: 229 210 216;
+  --color-border-rgb: 235 217 195;
+  --color-saffron-rgb: 232 117 26;
+  --color-temple-maroon-rgb: 122 31 43;
+  --color-sacred-gold-rgb: 201 162 39;
+  --color-sandstone-rgb: 247 237 224;
+  --color-warm-ivory-rgb: 255 249 240;
+  --color-white-rgb: 255 255 255;
+  --color-charcoal-rgb: 31 26 23;
+  --color-muted-charcoal-rgb: 74 67 62;
+  --color-on-primary-rgb: 255 255 255;
+  --color-primary-container-rgb: 248 227 232;
+  --color-on-primary-container-rgb: 74 18 40;
+  --color-secondary-rgb: 224 90 30;
+  --color-on-secondary-rgb: 36 16 24;
+  --color-secondary-container-rgb: 252 227 206;
+  --color-on-secondary-container-rgb: 90 36 8;
+  --color-tertiary-rgb: 224 90 30;
+  --color-on-tertiary-rgb: 36 16 24;
+  --color-tertiary-container-rgb: 252 227 206;
+  --color-on-tertiary-container-rgb: 90 36 8;
+  --color-surface-container-lowest-rgb: 255 255 255;
+  --color-surface-container-low-rgb: 255 248 236;
+  --color-surface-container-rgb: 250 235 211;
+  --color-surface-container-high-rgb: 243 223 192;
+  --color-outline-rgb: 220 198 169;
+  --color-outline-variant-rgb: 235 217 195;
+  --color-error-rgb: 185 28 28;
+  --color-on-error-rgb: 255 255 255;
+  --color-error-container-rgb: 254 226 226;
+  --color-on-error-container-rgb: 127 29 29;
+}
+
 @layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 84px;
+    scrollbar-color: var(--color-outline) transparent;
+  }
+
+  ::selection {
+    background-color: rgb(var(--color-primary-rgb) / 0.18);
+    color: var(--color-text-primary);
+  }
+
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-text-primary);
+    caret-color: var(--color-primary);
+    font-family: 'Inter', 'Noto Sans Tamil', system-ui, sans-serif;
+    transition: background-color 300ms ease-in-out, color 300ms ease-in-out;
+  }
+
+  a {
+    text-underline-offset: 3px;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  button, a, [role='button'] {
+    touch-action: manipulation;
+  }
+
   :focus-visible {
-    outline: 2px solid #7A1F2B;
+    outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }
 
   html[lang='ta'] body {
-    line-height: 1.55;
+    line-height: 1.6;
+  }
+
+  html[lang='ta'] h1,
+  html[lang='ta'] h2,
+  html[lang='ta'] h3 {
+    line-height: 1.35;
+  }
+
+  html[lang='ta'] button,
+  html[lang='ta'] a {
+    line-height: 1.35;
   }
 }
 
@@ -23,11 +287,38 @@
   white-space: nowrap;
   direction: ltr;
   vertical-align: middle;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+.material-symbols-filled {
+  font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
 }
 
 @layer utilities {
+  .rounded-DEFAULT {
+    border-radius: 8px;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+
+  .theme-surface-card {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+  }
+
+  .text-serif-accent {
+    font-family: 'Playfair Display', 'Noto Serif Tamil', Georgia, serif;
   }
 
   .animate-page-enter {
@@ -58,13 +349,22 @@
   }
 
   .skeleton-shimmer {
-    background: linear-gradient(90deg, #f7ede0 25%, #fff9f0 50%, #f7ede0 75%);
+    background: linear-gradient(
+      90deg,
+      var(--color-surface-container) 25%,
+      var(--color-surface) 50%,
+      var(--color-surface-container) 75%
+    );
     background-size: 200% 100%;
     animation: shimmerSlide 1.4s ease-in-out infinite;
   }
 
   .animate-celebrate {
     animation: celebratePop 420ms cubic-bezier(0.18, 0.89, 0.32, 1.28) both;
+  }
+
+  .hero-strip-text {
+    animation: highlightSwap 600ms ease-in-out both;
   }
 }
 
@@ -92,4 +392,40 @@
   0% { opacity: 0; transform: scale(0.92); }
   60% { opacity: 1; transform: scale(1.03); }
   100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes highlightSwap {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Mobile touch-target floor: primary controls stay >= 44px on small screens */
+@media (max-width: 639px) {
+  main button,
+  main select,
+  main textarea,
+  main input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
+  .mobile-app-shell button,
+  .mobile-app-shell select,
+  .mobile-app-shell textarea,
+  .mobile-app-shell input:not([type='checkbox']):not([type='radio']):not([type='hidden']) {
+    min-height: 44px !important;
+  }
+  main a.inline-flex,
+  main a[class*='rounded-pill'],
+  .mobile-app-shell a.inline-flex,
+  .mobile-app-shell a[class*='rounded-pill'] {
+    min-height: 44px;
+  }
 }

@@ -86,22 +86,22 @@ export default function SacredArtefactEngine({ festival, templeName = 'Sri Kapal
         <div className="lg:col-span-5 flex flex-col gap-3 p-4 rounded-md bg-surface-container-low border border-outline-variant">
           <div>
             <label className="block text-label-sm text-on-surface-variant mb-1">Devotee / Sponsor Name</label>
-            <input type="text" value={devoteeName} onChange={(e) => setDevoteeName(e.target.value)} className="w-full px-3 py-2 rounded border border-outline bg-surface-container-lowest" />
+            <input aria-label="Devotee / Sponsor Name" type="text" value={devoteeName} onChange={(e) => setDevoteeName(e.target.value)} className="w-full px-3 py-2 rounded border border-outline bg-surface-container-lowest" />
           </div>
           <div>
             <label className="block text-label-sm text-on-surface-variant mb-1">Reference / Pass Code</label>
-            <input type="text" value={code} onChange={(e) => setCode(e.target.value)} className="w-full px-3 py-2 rounded border border-outline font-mono bg-surface-container-lowest" />
+            <input aria-label="Reference / Pass Code" type="text" value={code} onChange={(e) => setCode(e.target.value)} className="w-full px-3 py-2 rounded border border-outline font-mono bg-surface-container-lowest" />
           </div>
           <div>
             <label className="block text-label-sm text-on-surface-variant mb-1">Amount (INR)</label>
-            <input type="number" value={amount} onChange={(e) => setAmount(Number(e.target.value))} className="w-full px-3 py-2 rounded border border-outline font-mono bg-surface-container-lowest" />
+            <input aria-label="Amount (INR)" type="number" value={amount} onChange={(e) => setAmount(Number(e.target.value))} className="w-full px-3 py-2 rounded border border-outline font-mono bg-surface-container-lowest" />
           </div>
           <div className="flex flex-wrap gap-2 pt-2">
             <a
               href={`https://wa.me/?text=${encodeURIComponent(whatsappText)}`}
               target="_blank"
               rel="noreferrer"
-              className="px-3.5 py-2 rounded-DEFAULT bg-status-confirmed text-white font-label text-label-md"
+              className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-DEFAULT bg-status-confirmed text-white font-label text-label-md"
             >
               Share to WhatsApp
             </a>
