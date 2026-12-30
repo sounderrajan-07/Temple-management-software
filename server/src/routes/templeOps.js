@@ -1,6 +1,13 @@
 import express from 'express';
-import { query } from '../db/pool.js';
-import { requireAuth, enforceTenantScope, requireModule, requireAdminPermission } from '../middleware/auth.js';
+import { getPgPool, query } from '../db/pool.js';
+import {
+  PLATFORM_ROLES,
+  requireAuth,
+  enforceTenantScope,
+  requireModule,
+  requireAdminPermission,
+  blockFinanceDuringImpersonation,
+} from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -68,29 +75,123 @@ router.patch('/ops/festivals/:id', requireAuth, enforceTenantScope, requireModul
   }
 });
 
-router.post('/ops/festivals/:id/register', async (req, res, next) => {
+const FEST_SERVER_DERIVED_FIELDS = [
+  'amount',
+  'total_amount',
+  'totalAmount',
+  'unit_price',
+  'unitPrice',
+  'price',
+  'tax_amount',
+  'taxAmount',
+  'discount_amount',
+  'discountAmount',
+  'paid_amount',
+  'paidAmount',
+];
+
+const FEST_ALLOWED_STAFF_ROLES = new Set([
+  'temple_admin',
+  'accountant',
+  'counter_staff',
+  'event_lead',
+  'priest_coordinator',
+  'volunteer',
+]);
+
+router.post('/ops/festivals/:id/register', requireAuth, blockFinanceDuringImpersonation, async (req, res, next) => {
+  const forbiddenFields = FEST_SERVER_DERIVED_FIELDS.filter(
+    (field) =>
+      req.body &&
+      Object.prototype.hasOwnProperty.call(req.body, field) &&
+      req.body[field] !== undefined &&
+      req.body[field] !== null
+  );
+  if (forbiddenFields.length > 0) {
+    return res.status(422).json({
+      error: `Pricing and financial totals are computed server-side: ${forbiddenFields.join(', ')}`,
+      code: 'SERVER_DERIVED_FIELD',
+    });
+  }
+
+  const role = req.user.role;
+  if (PLATFORM_ROLES.includes(role) && !req.user.impersonated_by) {
+    return res.status(403).json({
+      error: 'Direct platform writes to tenant routes are forbidden. Use an approved support grant.',
+      code: 'PLATFORM_DIRECT_WRITE_FORBIDDEN',
+    });
+  }
+  const isDevotee = role === 'devotee';
+  if (!isDevotee && !FEST_ALLOWED_STAFF_ROLES.has(role)) {
+    return res.status(403).json({ error: 'Insufficient permissions to register for festival' });
+  }
+
+  const { devotee_name, devotee_phone, members_count = 1 } = req.body || {};
+  if (!devotee_name || !devotee_phone) {
+    return res.status(400).json({ error: 'Devotee name and phone required' });
+  }
+
+  const bodyTempleId = req.body?.temple_id !== undefined ? Number(req.body.temple_id) : null;
+  const temple_id = isDevotee
+    ? Number(bodyTempleId || req.user.temple_id || 1)
+    : Number(req.user.temple_id);
+
+  if (!isDevotee && bodyTempleId !== null && bodyTempleId !== temple_id) {
+    return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
+  }
+
+  const festivalId = Number(req.params.id);
+  if (!Number.isInteger(festivalId) || festivalId <= 0 || !Number.isInteger(temple_id) || temple_id <= 0) {
+    return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
+  }
+
+  const count = Number(members_count);
+  if (!Number.isInteger(count) || count < 1 || count > 100) {
+    return res.status(422).json({ error: 'members_count must be an integer between 1 and 100' });
+  }
+
+  const pool = await getPgPool();
+  const client = await pool.connect();
   try {
-    const { temple_id = 1, devotee_name, devotee_phone, members_count = 1 } = req.body || {};
-    if (!devotee_name || !devotee_phone) return res.status(400).json({ error: 'Devotee name and phone required' });
+    await client.query('BEGIN');
 
-    const fRes = await query(`SELECT * FROM festivals WHERE id = $1 AND temple_id = $2`, [req.params.id, temple_id]);
+    // Lock festival row so concurrent registrations cannot exceed capacity.
+    const fRes = await client.query(
+      `SELECT * FROM festivals WHERE id = $1 AND temple_id = $2 FOR UPDATE`,
+      [festivalId, temple_id]
+    );
     const fest = fRes.rows[0];
-    if (!fest) return res.status(404).json({ error: 'Festival not found' });
+    if (!fest) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
+    }
 
-    const count = Math.max(1, Number(members_count || 1));
     if (Number(fest.registered_count || 0) + count > Number(fest.capacity || 500)) {
+      await client.query('ROLLBACK');
       return res.status(409).json({ error: 'Festival registration capacity reached.' });
     }
 
-    const { rows } = await query(
+    const { rows } = await client.query(
       `INSERT INTO festival_registrations (temple_id, festival_id, devotee_name, devotee_phone, members_count)
        VALUES ($1,$2,$3,$4,$5) RETURNING *`,
       [temple_id, fest.id, devotee_name, devotee_phone, count]
     );
-    await query(`UPDATE festivals SET registered_count = COALESCE(registered_count,0) + $1 WHERE id = $2`, [count, fest.id]);
+    await client.query(
+      `UPDATE festivals SET registered_count = COALESCE(registered_count,0) + $1 WHERE id = $2`,
+      [count, fest.id]
+    );
+
+    await client.query('COMMIT');
     res.status(201).json(rows[0]);
   } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      // Preserve original error
+    }
     next(err);
+  } finally {
+    client.release();
   }
 });
 

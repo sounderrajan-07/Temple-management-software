@@ -735,59 +735,138 @@ router.get('/bookings', requireAuth, enforceTenantScope, requireModule('bookings
   }
 });
 
-router.post('/bookings', async (req, res, next) => {
-  try {
-    const {
-      temple_id = 1,
-      devotee_id,
-      devotee_name,
-      devotee_phone,
-      gotra,
-      nakshatra,
-      service_id,
-      service_name,
-      booking_date,
-      time_slot,
-      priest_name = 'Pt. Subramanian Shastri',
-      payment_mode = 'UPI',
-      payment_split = null,
-      amount,
-      quantity = 1,
-      family_members = [],
-      discount_amount = 0,
-      discount_reason = '',
-      channel = 'counter',
-      status: requestedStatus = 'confirmed',
-      allow_waitlist = false,
-      sankalpa_notes,
-    } = req.body;
+const SERVER_DERIVED_FINANCIAL_FIELDS = [
+  'amount',
+  'total_amount',
+  'totalAmount',
+  'unit_price',
+  'unitPrice',
+  'price',
+  'tax_amount',
+  'taxAmount',
+  'discount_amount',
+  'discountAmount',
+  'paid_amount',
+  'paidAmount',
+];
 
-    if (!devotee_name || !devotee_phone || !service_name || !booking_date || !time_slot) {
-      return res.status(400).json({ error: 'Missing required booking fields' });
-    }
+const BOOKING_STAFF_ROLES = new Set([
+  'temple_admin',
+  'accountant',
+  'counter_staff',
+  'event_lead',
+  'priest_coordinator',
+]);
+
+function findForbiddenPriceFields(body) {
+  if (!body || typeof body !== 'object') return [];
+  return SERVER_DERIVED_FINANCIAL_FIELDS.filter(
+    (field) => Object.prototype.hasOwnProperty.call(body, field) && body[field] !== undefined && body[field] !== null
+  );
+}
+
+router.post('/bookings', requireAuth, blockFinanceDuringImpersonation, async (req, res, next) => {
+  const forbiddenFields = findForbiddenPriceFields(req.body);
+  if (forbiddenFields.length > 0) {
+    return res.status(422).json({
+      error: `Pricing and financial totals are computed server-side: ${forbiddenFields.join(', ')}`,
+      code: 'SERVER_DERIVED_FIELD',
+    });
+  }
+
+  const role = req.user.role;
+  const isDirectPlatform = ['super_admin', 'platform_admin', 'support_executive', 'platform_finance', 'read_only_auditor'].includes(role) && !req.user.impersonated_by;
+  if (isDirectPlatform) {
+    return res.status(403).json({
+      error: 'Direct platform writes to tenant routes are forbidden. Use an approved support grant.',
+      code: 'PLATFORM_DIRECT_WRITE_FORBIDDEN',
+    });
+  }
+  const isDevotee = role === 'devotee';
+  if (!isDevotee && !BOOKING_STAFF_ROLES.has(role)) {
+    return res.status(403).json({ error: 'Insufficient permissions to create booking' });
+  }
+
+  const bodyTempleId = req.body?.temple_id !== undefined ? Number(req.body.temple_id) : null;
+  const temple_id = isDevotee
+    ? Number(bodyTempleId || req.user.temple_id || 1)
+    : Number(req.user.temple_id);
+
+  if (!isDevotee && bodyTempleId !== null && bodyTempleId !== temple_id) {
+    return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
+  }
+  if (!Number.isInteger(temple_id) || temple_id <= 0) {
+    return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
+  }
+
+  const {
+    devotee_id,
+    devotee_name,
+    devotee_phone,
+    gotra,
+    nakshatra,
+    service_id,
+    service_name,
+    booking_date,
+    time_slot,
+    priest_name = 'Pt. Subramanian Shastri',
+    payment_mode = 'UPI',
+    payment_split = null,
+    quantity = 1,
+    family_members = [],
+    channel = isDevotee ? 'online' : 'counter',
+    allow_waitlist = false,
+    sankalpa_notes,
+  } = req.body || {};
+
+  if (!devotee_name || !devotee_phone || (!service_id && !service_name) || !booking_date || !time_slot) {
+    return res.status(400).json({ error: 'Missing required booking fields' });
+  }
+
+  const qty = Number(quantity);
+  if (!Number.isInteger(qty) || qty < 1 || qty > 100) {
+    return res.status(422).json({ error: 'quantity must be an integer between 1 and 100' });
+  }
+
+  const pool = (await import('../db/pool.js')).getPgPool;
+  const pgPool = await pool();
+  const client = await pgPool.connect();
+  try {
     const quota = await checkQuota(temple_id, 'max_monthly_bookings');
     if (!quota.allowed) return res.status(403).json({ error: quota.message });
 
-    const discAmt = Number(discount_amount || 0);
-    if (discAmt > 0) {
-      if (!req.user) {
-        return res.status(403).json({ error: 'Discount/waiver requires staff approval' });
-      }
-      if (!['super_admin', 'platform_admin', 'temple_admin', 'accountant'].includes(req.user.role)) {
-        const permRes = await query(
-          `SELECT can_approve FROM role_permissions WHERE role_name = $1 AND module = 'Bookings' LIMIT 1`,
-          [req.user.role]
-        );
-        if (!permRes.rows[0]?.can_approve) {
-          return res.status(403).json({ error: 'Discount/waiver requires Bookings approval permission' });
-        }
-      }
+    await client.query('BEGIN');
+
+    const templeRes = await client.query(`SELECT * FROM temples WHERE id = $1 LIMIT 1`, [temple_id]);
+    const templeRow = templeRes.rows[0];
+    if (!templeRow) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
     }
 
-    const templeRes = await query(`SELECT * FROM temples WHERE id = $1 LIMIT 1`, [temple_id]);
-    const templeRow = templeRes.rows[0];
-    const mergedSettings = templeRow ? buildMergedTempleSettings(templeRow) : null;
-    const rules = mergedSettings?.booking_rules || { advance_window_days: 30, booking_code_format: 'BK-{YYYY}-{SEQ}', default_slot_capacity: 10, capacity_enforcement: true };
+    // Derive authoritative price strictly from poojas_services in DB (scoped to temple_id).
+    const svcRes = service_id
+      ? await client.query(
+          `SELECT id, name, price FROM poojas_services WHERE id = $1 AND temple_id = $2 AND is_active = TRUE LIMIT 1`,
+          [Number(service_id), temple_id]
+        )
+      : await client.query(
+          `SELECT id, name, price FROM poojas_services WHERE name = $1 AND temple_id = $2 AND is_active = TRUE LIMIT 1`,
+          [service_name, temple_id]
+        );
+    const serviceRow = svcRes.rows[0];
+    if (!serviceRow) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
+    }
+
+    const mergedSettings = buildMergedTempleSettings(templeRow);
+    const rules = mergedSettings?.booking_rules || {
+      advance_window_days: 30,
+      booking_code_format: 'BK-{YYYY}-{SEQ}',
+      default_slot_capacity: 10,
+      capacity_enforcement: true,
+    };
 
     // Enforce advance booking window
     const advDays = Number(rules.advance_window_days || 30);
@@ -795,36 +874,50 @@ router.post('/bookings', async (req, res, next) => {
     const targetUtc = new Date(String(booking_date).slice(0, 10) + 'T00:00:00Z');
     const diffDays = Math.round((targetUtc - todayUtc) / (1000 * 60 * 60 * 24));
     if (diffDays < 0) {
+      await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Booking date cannot be in the past.' });
     }
     if (diffDays > advDays) {
+      await client.query('ROLLBACK');
       return res.status(400).json({
         error: `Bookings can only be made up to ${advDays} days in advance.`,
       });
     }
 
-    // Capacity & double-booking check
-    const qty = Math.max(1, Number(quantity || 1));
-    let finalStatus = ['confirmed', 'pending', 'waitlist'].includes(requestedStatus) ? requestedStatus : 'confirmed';
+    // Pre-payment safety: always start in 'pending' until payment verification completes.
+    // (Wave 1 will introduce dedicated seva_slots table with held_qty / hold_expires_at.)
+    let finalStatus = 'pending';
+
+    // Serialize slot capacity checks per (temple, date, slot, service) using a txn-scoped advisory lock.
+    const lockKey = `${booking_date}|${time_slot}|${serviceRow.name}`;
+    await client.query(`SELECT pg_advisory_xact_lock($1, hashtext($2))`, [temple_id, lockKey]);
+
     if (rules.capacity_enforcement) {
       const cap = Number(rules.default_slot_capacity || 10);
-      const capRes = await query(
+      const capRes = await client.query(
         `SELECT COALESCE(SUM(quantity), 0)::int AS booked
          FROM bookings
-         WHERE temple_id = $1 AND booking_date = $2 AND time_slot = $3 AND service_name = $4 AND status NOT IN ('cancelled', 'waitlist', 'no_show')`,
-        [temple_id, booking_date, time_slot, service_name]
+         WHERE temple_id = $1 AND booking_date = $2 AND time_slot = $3 AND service_name = $4
+           AND status NOT IN ('cancelled', 'waitlist', 'no_show')`,
+        [temple_id, booking_date, time_slot, serviceRow.name]
       );
       const booked = capRes.rows[0]?.booked || 0;
       if (booked + qty > cap) {
         if (rules.waitlist_enabled && allow_waitlist) {
           finalStatus = 'waitlist';
         } else {
+          await client.query('ROLLBACK');
           return res.status(409).json({
-            error: `Slot capacity reached (${booked}/${cap} booked) for ${service_name} at ${time_slot}.`,
+            error: `Slot capacity reached (${booked}/${cap} booked) for ${serviceRow.name} at ${time_slot}.`,
           });
         }
       }
     }
+
+    // Exact integer-paise calculation to avoid floating-point drift.
+    const unitPaise = Math.round(Number(serviceRow.price) * 100);
+    const totalPaise = unitPaise * qty;
+    const netAmount = (totalPaise / 100).toFixed(2);
 
     const seq = Math.floor(1000 + Math.random() * 9000);
     const codeFormat = rules.booking_code_format || 'BK-{YYYY}-{SEQ}';
@@ -832,24 +925,25 @@ router.post('/bookings', async (req, res, next) => {
       .replace('{YYYY}', String(new Date().getFullYear()))
       .replace('{SEQ}', String(seq));
 
-    const netAmount = Math.max(0, Number(amount || 0) - discAmt);
-    const { rows } = await query(
+    const safeDevoteeId = isDevotee ? null : devotee_id || null;
+
+    const { rows } = await client.query(
       `INSERT INTO bookings (
         temple_id, booking_code, devotee_id, devotee_name, devotee_phone, gotra, nakshatra,
         service_id, service_name, booking_date, time_slot, priest_name, payment_mode, payment_split,
         amount, quantity, family_members, discount_amount, discount_reason, channel, created_by_user_id,
-        status, sankalpa_notes
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17::jsonb,$18,$19,$20,$21,$22,$23) RETURNING *`,
+        payment_expires_at, status, sankalpa_notes
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17::jsonb,0,NULL,$18,$19,NOW() + INTERVAL '10 minutes',$20,$21) RETURNING *`,
       [
         temple_id,
         code,
-        devotee_id || null,
+        safeDevoteeId,
         devotee_name,
         devotee_phone,
         gotra || null,
         nakshatra || null,
-        service_id || null,
-        service_name,
+        serviceRow.id,
+        serviceRow.name,
         booking_date,
         time_slot,
         priest_name,
@@ -858,10 +952,8 @@ router.post('/bookings', async (req, res, next) => {
         netAmount,
         qty,
         JSON.stringify(Array.isArray(family_members) ? family_members : []),
-        discAmt,
-        discount_reason || null,
         channel,
-        req.user?.id || null,
+        req.user.id,
         finalStatus,
         sankalpa_notes || null,
       ]
@@ -869,30 +961,23 @@ router.post('/bookings', async (req, res, next) => {
 
     const booking = rows[0];
 
-    // Auto-record in Trust Ledger if confirmed
-    if (finalStatus === 'confirmed' && netAmount > 0) {
-      await query(
-        `INSERT INTO ledger_entries (temple_id, entry_date, entry_type, category, description, reference_code, amount, payment_mode, status)
-         VALUES ($1, $2, 'income', 'Pooja & Seva', $3, $4, $5, $6, 'reconciled')`,
-        [temple_id, booking_date, `${service_name} (x${qty}) — ${devotee_name}`, code, netAmount, payment_split ? 'Split' : payment_mode]
-      );
-    }
-
-    // Check notification channel toggle for booking_confirm
+    // Do NOT post ledger_entries or issue a confirmed receipt on creation (stays pending).
     const confirmWaEnabled = mergedSettings?.notifications?.events?.booking_confirm?.whatsapp ?? true;
-    const preview = `Namaste ${devotee_name}! Your ${service_name} (${code}) on ${booking_date} at ${time_slot} is ${finalStatus}.${gotra ? ` Gotra: ${gotra}.` : ''}`;
+    const preview = `Namaste ${devotee_name}! Your ${serviceRow.name} (${code}) on ${booking_date} at ${time_slot} is ${finalStatus}.${gotra ? ` Gotra: ${gotra}.` : ''}`;
     if (confirmWaEnabled) {
-      await query(
+      await client.query(
         `INSERT INTO notification_logs (temple_id, recipient_name, recipient_phone, channel, template_name, message_preview, status)
-         VALUES ($1, $2, $3, 'WhatsApp', 'pooja_booking_confirmed', $4, 'delivered')`,
+         VALUES ($1, $2, $3, 'WhatsApp', 'pooja_booking_pending', $4, 'queued')`,
         [temple_id, devotee_name, String(devotee_phone).slice(0, 30), preview]
       );
     }
 
+    await client.query('COMMIT');
+
     res.status(201).json({
       booking,
       notificationPreview: preview,
-      notificationSent: confirmWaEnabled,
+      notificationSent: false,
       receiptMeta: {
         templeName: templeRow?.name || 'Sri Kapaleeshwarar Temple',
         templeNameLocal: templeRow?.name_local || '',
@@ -902,7 +987,14 @@ router.post('/bookings', async (req, res, next) => {
       },
     });
   } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      // Preserve original error
+    }
     next(err);
+  } finally {
+    client.release();
   }
 });
 
