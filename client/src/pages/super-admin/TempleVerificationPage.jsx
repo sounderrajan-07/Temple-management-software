@@ -123,10 +123,11 @@ export default function TempleVerificationPage() {
               </div>
 
               <div>
-                <label className="block text-label-md text-on-surface-variant mb-1">
+                <label htmlFor="verification-notes" className="block text-label-md text-on-surface-variant mb-1">
                   Verification Notes / Reason (required for Reject or Request Changes)
                 </label>
                 <textarea
+                  id="verification-notes"
                   rows={3}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}

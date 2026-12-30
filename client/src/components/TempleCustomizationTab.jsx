@@ -280,7 +280,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-label-md text-on-surface-variant mb-1">Logo Upload (or URL)</label>
-              <input type="file" accept="image/*" onChange={(e) => handleFileDataUrl('logo_url', e)} className="text-body-md mb-2" />
+              <input aria-label="Logo Upload (or URL)" type="file" accept="image/*" onChange={(e) => handleFileDataUrl('logo_url', e)} className="text-body-md mb-2" />
               <input
                 type="text"
                 value={cfg.branding.logo_url || ''}
@@ -290,7 +290,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
             </div>
             <div>
               <label className="block text-label-md text-on-surface-variant mb-1">Favicon Upload (or URL)</label>
-              <input type="file" accept="image/*" onChange={(e) => handleFileDataUrl('favicon_url', e)} className="text-body-md mb-2" />
+              <input aria-label="Favicon Upload (or URL)" type="file" accept="image/*" onChange={(e) => handleFileDataUrl('favicon_url', e)} className="text-body-md mb-2" />
               <input
                 type="text"
                 value={cfg.branding.favicon_url || ''}
@@ -324,7 +324,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
             </div>
             <div>
               <label className="block text-label-md text-on-surface-variant mb-1">Website Theme</label>
-              <select
+              <select aria-label="Website Theme"
                 value={cfg.branding.theme || 'sacred-ivory'}
                 onChange={(e) => setCfg({ ...cfg, branding: { ...cfg.branding, theme: e.target.value } })}
                 className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
@@ -336,7 +336,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
             </div>
             <div>
               <label className="block text-label-md text-on-surface-variant mb-1">Subdomain / Slug</label>
-              <input
+              <input aria-label="Subdomain / Slug"
                 type="text"
                 value={cfg.slug}
                 onChange={(e) => setCfg({ ...cfg, slug: e.target.value })}
@@ -348,7 +348,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
             </div>
             <div>
               <label className="block text-label-md text-on-surface-variant mb-1">Custom Domain</label>
-              <input
+              <input aria-label="Custom Domain"
                 type="text"
                 placeholder="e.g. temple.kapaleeshwarar.org"
                 value={cfg.branding.custom_domain || ''}
@@ -358,7 +358,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
             </div>
             <div>
               <label className="block text-label-md text-on-surface-variant mb-1">Custom Domain Status</label>
-              <select
+              <select aria-label="Custom Domain Status"
                 value={cfg.branding.custom_domain_status || 'not_configured'}
                 onChange={(e) => setCfg({ ...cfg, branding: { ...cfg.branding, custom_domain_status: e.target.value } })}
                 className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
@@ -510,7 +510,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-label-md text-on-surface-variant mb-1">Default Language</label>
-              <select
+              <select aria-label="Default Language"
                 value={cfg.branding.language || 'en'}
                 onChange={(e) => setCfg({ ...cfg, branding: { ...cfg.branding, language: e.target.value } })}
                 className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
@@ -524,7 +524,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
             </div>
             <div>
               <label className="block text-label-md text-on-surface-variant mb-1">Currency</label>
-              <select
+              <select aria-label="Currency"
                 value={cfg.branding.currency || 'INR'}
                 onChange={(e) => setCfg({ ...cfg, branding: { ...cfg.branding, currency: e.target.value } })}
                 className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
@@ -537,7 +537,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
             </div>
             <div>
               <label className="block text-label-md text-on-surface-variant mb-1">Timezone</label>
-              <input
+              <input aria-label="Timezone"
                 type="text"
                 value={cfg.branding.timezone || 'Asia/Kolkata'}
                 onChange={(e) => setCfg({ ...cfg, branding: { ...cfg.branding, timezone: e.target.value } })}
@@ -546,7 +546,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
             </div>
             <div>
               <label className="block text-label-md text-on-surface-variant mb-1">Date Format</label>
-              <select
+              <select aria-label="Date Format"
                 value={cfg.branding.date_format || 'DD/MM/YYYY'}
                 onChange={(e) => setCfg({ ...cfg, branding: { ...cfg.branding, date_format: e.target.value } })}
                 className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
@@ -558,7 +558,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
             </div>
             <div>
               <label className="block text-label-md text-on-surface-variant mb-1">Time Format</label>
-              <select
+              <select aria-label="Time Format"
                 value={cfg.branding.time_format || '12h'}
                 onChange={(e) => setCfg({ ...cfg, branding: { ...cfg.branding, time_format: e.target.value } })}
                 className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
@@ -569,7 +569,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
             </div>
             <div>
               <label className="block text-label-md text-on-surface-variant mb-1">Financial Year Start Month</label>
-              <select
+              <select aria-label="Financial Year Start Month"
                 value={cfg.branding.fy_start_month || 4}
                 onChange={(e) => setCfg({ ...cfg, branding: { ...cfg.branding, fy_start_month: Number(e.target.value) } })}
                 className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
@@ -599,7 +599,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-label-md text-on-surface-variant mb-1">Receipt Prefix</label>
-              <input
+              <input aria-label="Receipt Prefix"
                 type="text"
                 value={cfg.receipt_tax_settings.receipt_prefix || 'TMP'}
                 onChange={(e) => setCfg({ ...cfg, receipt_tax_settings: { ...cfg.receipt_tax_settings, receipt_prefix: e.target.value } })}
@@ -608,7 +608,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
             </div>
             <div>
               <label className="block text-label-md text-on-surface-variant mb-1">Next Receipt Number</label>
-              <input
+              <input aria-label="Next Receipt Number"
                 type="number"
                 value={cfg.receipt_tax_settings.next_receipt_number || 1001}
                 onChange={(e) => setCfg({ ...cfg, receipt_tax_settings: { ...cfg.receipt_tax_settings, next_receipt_number: Number(e.target.value) } })}
@@ -739,7 +739,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-label-md text-on-surface-variant mb-1">Payment Provider</label>
-              <select
+              <select aria-label="Payment Provider"
                 value={cfg.payment_settings.provider || 'manual'}
                 onChange={(e) => setCfg({ ...cfg, payment_settings: { ...cfg.payment_settings, provider: e.target.value } })}
                 className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
@@ -752,7 +752,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
             </div>
             <div>
               <label className="block text-label-md text-on-surface-variant mb-1">Mode</label>
-              <select
+              <select aria-label="Mode"
                 value={cfg.payment_settings.mode || 'test'}
                 onChange={(e) => setCfg({ ...cfg, payment_settings: { ...cfg.payment_settings, mode: e.target.value } })}
                 className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
@@ -763,7 +763,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
             </div>
             <div>
               <label className="block text-label-md text-on-surface-variant mb-1">Public Key ID</label>
-              <input
+              <input aria-label="Public Key ID"
                 type="text"
                 value={cfg.payment_settings.key_id || ''}
                 onChange={(e) => setCfg({ ...cfg, payment_settings: { ...cfg.payment_settings, key_id: e.target.value } })}
@@ -784,7 +784,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
             </div>
             <div>
               <label className="block text-label-md text-on-surface-variant mb-1">Temple UPI ID</label>
-              <input
+              <input aria-label="Temple UPI ID"
                 type="text"
                 placeholder="e.g. temple@icici"
                 value={cfg.payment_settings.upi_id || ''}

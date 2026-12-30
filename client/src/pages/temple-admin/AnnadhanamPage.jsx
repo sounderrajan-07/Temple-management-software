@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api, formatINR } from '../../api';
 import { useToast } from '../../context/ToastContext';
-import { Button, DataTable, FormField, IstDateInput, KpiCard } from '../../components/ui';
+import { Button, DataTable, EmptyState, FormField, IstDateInput, KpiCard } from '../../components/ui';
 
 export default function AnnadhanamPage() {
   const toast = useToast();
@@ -54,30 +54,48 @@ export default function AnnadhanamPage() {
         <section className="lg:col-span-8 flex flex-col gap-6">
           <div className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-card overflow-hidden">
             <div className="px-5 py-3.5 border-b border-outline-variant font-title text-title-lg">Daily Meal Register</div>
-            <DataTable
-              rows={data.logs}
-              emptyMessage="No Annadhanam sessions recorded yet."
-              columns={[
-                { key: 'service_date', label: 'Date', className: 'font-mono', render: (r) => new Date(r.service_date).toLocaleDateString('en-IN') },
-                { key: 'session_name', label: 'Session' },
-                { key: 'meal_count', label: 'Meals', align: 'right', className: 'font-mono font-bold' },
-                { key: 'sponsor_name', label: 'Sponsor', render: (r) => r.sponsor_name || 'Temple Trust' },
-                { key: 'inventory_used', label: 'Inventory Used', render: (r) => r.inventory_used || '—' },
-              ]}
-            />
+            {data.logs.length ? (
+              <DataTable
+                rows={data.logs}
+                emptyMessage="No Annadhanam sessions recorded yet."
+                columns={[
+                  { key: 'service_date', label: 'Date', className: 'tabular-nums whitespace-nowrap', render: (r) => new Date(r.service_date).toLocaleDateString('en-IN') },
+                  { key: 'session_name', label: 'Session', className: 'whitespace-nowrap' },
+                  { key: 'meal_count', label: 'Meals', align: 'right', className: 'tabular-nums font-bold whitespace-nowrap' },
+                  { key: 'sponsor_name', label: 'Sponsor', className: 'whitespace-nowrap', render: (r) => r.sponsor_name || 'Temple Trust' },
+                  { key: 'inventory_used', label: 'Inventory Used', className: 'min-w-[160px]', render: (r) => r.inventory_used || '—' },
+                ]}
+              />
+            ) : (
+              <div className="p-4">
+                <EmptyState
+                  title="No Annadhanam sessions recorded yet"
+                  description="Record today's meal count, sponsor, and kitchen provisions using the Log Annadhanam Session form to start the register."
+                />
+              </div>
+            )}
           </div>
 
           <div className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-card overflow-hidden">
             <div className="px-5 py-3.5 border-b border-outline-variant font-title text-title-lg">Recent Annadhanam Sponsors</div>
-            <DataTable
-              rows={data.sponsors}
-              columns={[
-                { key: 'receipt_no', label: 'Receipt', className: 'font-mono text-primary' },
-                { key: 'donor_name', label: 'Sponsor' },
-                { key: 'amount', label: 'Amount', align: 'right', className: 'font-mono font-semibold text-status-confirmed', render: (s) => formatINR(s.amount) },
-              ]}
-              pageSize={5}
-            />
+            {data.sponsors.length ? (
+              <DataTable
+                rows={data.sponsors}
+                columns={[
+                  { key: 'receipt_no', label: 'Receipt', className: 'font-mono text-primary whitespace-nowrap' },
+                  { key: 'donor_name', label: 'Sponsor', className: 'whitespace-nowrap' },
+                  { key: 'amount', label: 'Amount', align: 'right', className: 'tabular-nums font-semibold text-status-confirmed whitespace-nowrap', render: (s) => formatINR(s.amount) },
+                ]}
+                pageSize={5}
+              />
+            ) : (
+              <div className="p-4">
+                <EmptyState
+                  title="No linked Annadhanam sponsors yet"
+                  description="Sponsor donations linked to Annadhanam sessions will appear here with their receipt numbers and amounts."
+                />
+              </div>
+            )}
           </div>
         </section>
 
@@ -85,17 +103,17 @@ export default function AnnadhanamPage() {
           <h2 className="font-title text-title-lg mb-4">Log Annadhanam Session</h2>
           <form onSubmit={handleAdd} className="flex flex-col gap-3">
             <IstDateInput label="Date" value={form.service_date} onChange={(e) => setForm({ ...form, service_date: e.target.value })} required />
-            <FormField label="Session">
-              <input type="text" value={form.session_name} onChange={(e) => setForm({ ...form, session_name: e.target.value })} className="min-h-[40px] px-3 py-2 rounded border border-outline" required />
+            <FormField label="Session" required>
+              <input type="text" value={form.session_name} onChange={(e) => setForm({ ...form, session_name: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline" required />
             </FormField>
             <FormField label="Meal Count" required>
-              <input type="number" min="1" value={form.meal_count} onChange={(e) => setForm({ ...form, meal_count: Number(e.target.value) })} className="min-h-[40px] px-3 py-2 rounded border border-outline font-mono" required />
+              <input type="number" min="1" value={form.meal_count} onChange={(e) => setForm({ ...form, meal_count: Number(e.target.value) })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline tabular-nums" required />
             </FormField>
             <FormField label="Sponsor Name">
-              <input type="text" value={form.sponsor_name} onChange={(e) => setForm({ ...form, sponsor_name: e.target.value })} className="min-h-[40px] px-3 py-2 rounded border border-outline" />
+              <input type="text" value={form.sponsor_name} onChange={(e) => setForm({ ...form, sponsor_name: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline" />
             </FormField>
             <FormField label="Inventory Consumed">
-              <input type="text" placeholder="Rice 25kg, Dal 8kg..." value={form.inventory_used} onChange={(e) => setForm({ ...form, inventory_used: e.target.value })} className="min-h-[40px] px-3 py-2 rounded border border-outline" />
+              <input type="text" placeholder="Rice 25kg, Dal 8kg..." value={form.inventory_used} onChange={(e) => setForm({ ...form, inventory_used: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline" />
             </FormField>
             <Button type="submit" variant="primary" size="md">Save Annadhanam Log</Button>
           </form>

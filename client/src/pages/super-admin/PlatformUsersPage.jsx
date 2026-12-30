@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../api';
+import { Modal } from '../../components/ui';
 
 const PLATFORM_ROLES = [
   { value: 'super_admin', label: 'Super Admin' },
@@ -126,7 +127,7 @@ export default function PlatformUsersPage() {
       )}
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Platform users sections">
         {[
           { id: 'users', label: `Platform Users (${users.length})` },
           { id: 'matrix', label: 'Role Permission Matrix' },
@@ -134,6 +135,8 @@ export default function PlatformUsersPage() {
         ].map((t) => (
           <button
             key={t.id}
+            role="tab"
+            aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
             className={`px-4 py-2 rounded-DEFAULT font-label text-label-md ${
               tab === t.id ? 'bg-primary-container text-on-primary-container' : 'bg-surface-container-lowest border border-outline-variant'
@@ -221,6 +224,7 @@ export default function PlatformUsersPage() {
                       <td key={f} className="px-3 py-2.5 text-center">
                         <input
                           type="checkbox"
+                          aria-label={`Toggle ${f.replace(/_/g, ' ')} for ${p.role_name.replace(/_/g, ' ')} in ${p.area}`}
                           checked={Boolean(p[f])}
                           onChange={() => togglePerm(p, f)}
                           className="w-4 h-4 accent-primary cursor-pointer"
@@ -267,7 +271,7 @@ export default function PlatformUsersPage() {
                       </span>
                     </td>
                     <td className="px-4 py-3 font-mono text-label-sm">{s.ip_address || '—'}</td>
-                    <td className="px-4 py-3 font-mono text-label-sm">{new Date(s.expires_at).toLocaleString('en-IN')}</td>
+                    <td className="px-4 py-3 tabular-nums text-label-sm">{new Date(s.expires_at).toLocaleString('en-IN')}</td>
                     <td className="px-4 py-3 text-right">
                       <button onClick={() => revokeSession(s)} className="px-3 py-1 rounded border border-error text-error text-label-sm">
                         Revoke
@@ -284,28 +288,32 @@ export default function PlatformUsersPage() {
         </section>
       )}
 
-      {showCreate && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <form onSubmit={handleCreate} className="bg-surface-container-lowest rounded-md p-6 max-w-md w-full flex flex-col gap-3">
-            <h3 className="font-display text-headline-md">Invite / Create Platform User</h3>
-            <input type="text" placeholder="Full Name *" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" required />
-            <input type="email" placeholder="Email *" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" required />
-            <input type="text" placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" />
-            <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline">
-              {PLATFORM_ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-            </select>
-            <div className="flex justify-end gap-2 mt-2">
-              <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 rounded-DEFAULT border border-outline">Cancel</button>
-              <button type="submit" className="px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">Create User</button>
-            </div>
-          </form>
-        </div>
-      )}
+      <Modal
+        open={showCreate}
+        onClose={() => setShowCreate(false)}
+        title="Invite / Create Platform User"
+      >
+        <form onSubmit={handleCreate} className="flex flex-col gap-3">
+          <input type="text" aria-label="Full name" placeholder="Full Name *" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline" required />
+          <input type="email" aria-label="Email address" placeholder="Email *" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline" required />
+          <input type="text" aria-label="Phone number" placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline" />
+          <select aria-label="Platform role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline">
+            {PLATFORM_ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+          </select>
+          <div className="flex justify-end gap-2 mt-2">
+            <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 min-h-[44px] rounded-DEFAULT border border-outline">Cancel</button>
+            <button type="submit" className="px-4 py-2 min-h-[44px] rounded-DEFAULT bg-primary text-on-primary font-label">Create User</button>
+          </div>
+        </form>
+      </Modal>
 
-      {twoFaModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <form onSubmit={verify2Fa} className="bg-surface-container-lowest rounded-md p-6 max-w-md w-full flex flex-col gap-3">
-            <h3 className="font-display text-headline-md">Enable 2FA (TOTP)</h3>
+      <Modal
+        open={Boolean(twoFaModal)}
+        onClose={() => setTwoFaModal(null)}
+        title="Enable 2FA (TOTP)"
+      >
+        {twoFaModal && (
+          <form onSubmit={verify2Fa} className="flex flex-col gap-3">
             <p className="text-body-md text-on-surface-variant">
               Add this secret key to Google Authenticator or Authy, then enter the 6-digit code to verify:
             </p>
@@ -314,19 +322,20 @@ export default function PlatformUsersPage() {
             </div>
             <input
               type="text"
+              aria-label="6-digit TOTP verification code"
               placeholder="6-digit TOTP code"
               value={totpCode}
               onChange={(e) => setTotpCode(e.target.value)}
-              className="px-3 py-2 rounded-DEFAULT border border-outline font-mono text-center"
+              className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline font-mono text-center"
               required
             />
             <div className="flex justify-end gap-2 mt-2">
-              <button type="button" onClick={() => setTwoFaModal(null)} className="px-4 py-2 rounded-DEFAULT border border-outline">Cancel</button>
-              <button type="submit" className="px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">Verify &amp; Enable</button>
+              <button type="button" onClick={() => setTwoFaModal(null)} className="px-4 py-2 min-h-[44px] rounded-DEFAULT border border-outline">Cancel</button>
+              <button type="submit" className="px-4 py-2 min-h-[44px] rounded-DEFAULT bg-primary text-on-primary font-label">Verify &amp; Enable</button>
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 }

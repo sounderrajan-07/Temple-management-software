@@ -22,8 +22,24 @@ export function AuthProvider({ children }) {
         .get('/auth/me')
         .then((res) => {
           if (res?.user) {
-            setUser(res.user);
-            localStorage.setItem('templeos_user', JSON.stringify(res.user));
+            // Preserve support-session metadata across reloads: /auth/me returns the
+            // base user row, while the support grant lives on the JWT + stored user.
+            let merged = res.user;
+            try {
+              const stored = JSON.parse(localStorage.getItem('templeos_user') || 'null');
+              if (stored && stored.id === res.user.id && stored.impersonated_by) {
+                merged = {
+                  ...res.user,
+                  impersonated_by: stored.impersonated_by,
+                  impersonation_reason: stored.impersonation_reason,
+                  impersonation_expires_at:
+                    stored.impersonation_expires_at ||
+                    localStorage.getItem('templeos_impersonation_expires_at'),
+                };
+              }
+            } catch {}
+            setUser(merged);
+            localStorage.setItem('templeos_user', JSON.stringify(merged));
           }
         })
         .catch(() => {
@@ -60,7 +76,7 @@ export function AuthProvider({ children }) {
     }
   }
 
-  function startImpersonation(token, impUser) {
+  function startImpersonation(token, impUser, expiresAt) {
     const parentToken = localStorage.getItem('templeos_token');
     const parentRefreshToken = localStorage.getItem('templeos_refresh_token');
     const parentUser = localStorage.getItem('templeos_user');
@@ -70,10 +86,16 @@ export function AuthProvider({ children }) {
         JSON.stringify({ token: parentToken, refreshToken: parentRefreshToken, user: JSON.parse(parentUser) })
       );
     }
+    const expiresIso = expiresAt || null;
+    const enrichedUser = expiresIso
+      ? { ...impUser, impersonation_expires_at: expiresIso }
+      : { ...impUser };
     localStorage.setItem('templeos_token', token);
     localStorage.removeItem('templeos_refresh_token');
-    localStorage.setItem('templeos_user', JSON.stringify(impUser));
-    setUser(impUser);
+    if (expiresIso) localStorage.setItem('templeos_impersonation_expires_at', expiresIso);
+    else localStorage.removeItem('templeos_impersonation_expires_at');
+    localStorage.setItem('templeos_user', JSON.stringify(enrichedUser));
+    setUser(enrichedUser);
   }
 
   function exitImpersonation() {
@@ -87,6 +109,7 @@ export function AuthProvider({ children }) {
       }
       localStorage.setItem('templeos_user', JSON.stringify(parentUser));
       localStorage.removeItem('templeos_parent_session');
+      localStorage.removeItem('templeos_impersonation_expires_at');
       setUser(parentUser);
     } else {
       logout();

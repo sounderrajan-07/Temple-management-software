@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useId, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { STATUS_STYLES, TOKENS } from '../../styles/tokens';
 import { useDensity } from '../../context/DensityContext';
@@ -7,18 +7,29 @@ import { useI18n } from '../../context/I18nContext';
 export function AnimatedNumber({ value, formatter }) {
   const num = Number(value) || 0;
   const [display, setDisplay] = useState(num);
+  const prevRef = useRef(num);
 
   useEffect(() => {
-    const start = display;
+    const start = prevRef.current;
     const diff = num - start;
     if (diff === 0) return;
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) {
+      prevRef.current = num;
+      setDisplay(num);
+      return;
+    }
     const duration = 380;
     const startTime = performance.now();
     let raf = 0;
     const tick = (now) => {
       const t = Math.min(1, (now - startTime) / duration);
       const eased = 1 - Math.pow(1 - t, 3);
-      setDisplay(Math.round(start + diff * eased));
+      const next = Math.round(start + diff * eased);
+      prevRef.current = next;
+      setDisplay(next);
       if (t < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -66,64 +77,170 @@ export function EmptyState({
   );
 }
 
+export function PageHeader({
+  title,
+  subtitle,
+  badges,
+  actions,
+  accentLabel,
+  className = '',
+}) {
+  return (
+    <div className={`flex flex-wrap items-start sm:items-center justify-between gap-4 ${className}`}>
+      <div className="min-w-0 flex-1">
+        {accentLabel && (
+          <p className="font-serif text-subheading-accent text-accent-text mb-0.5">{accentLabel}</p>
+        )}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="font-display text-heading-md sm:text-headline-lg text-text-primary leading-tight break-words">
+            {title}
+          </h1>
+          {badges}
+        </div>
+        {subtitle && (
+          <p className="text-body-md text-text-secondary mt-1 max-w-3xl break-words">{subtitle}</p>
+        )}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2 max-w-full">{actions}</div>}
+    </div>
+  );
+}
+
+export function ChartCard({ title, subtitle, action, children, empty, emptyMessage = 'No data available for this period.', className = '' }) {
+  return (
+    <section className={`bg-surface border border-border rounded-md shadow-card p-5 flex flex-col gap-3.5 ${className}`}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="font-display text-title-lg text-text-primary leading-snug">{title}</h2>
+          {subtitle && <p className="text-label-sm text-text-secondary mt-0.5">{subtitle}</p>}
+        </div>
+        {action && <div className="shrink-0">{action}</div>}
+      </div>
+      {empty ? (
+        <div className="flex-1 min-h-[120px] flex items-center justify-center rounded-sm bg-surface-sandstone/45 border border-dashed border-border px-4 py-6 text-center text-body-sm text-text-secondary">
+          {emptyMessage}
+        </div>
+      ) : (
+        <div className="flex-1 flex flex-col justify-between gap-2">{children}</div>
+      )}
+    </section>
+  );
+}
+
+export function FilterBar({ children, className = '' }) {
+  return (
+    <div className={`p-3.5 sm:p-4 rounded-md bg-surface-sandstone/60 border border-border flex flex-wrap items-center gap-2.5 ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+export function SupportGrantBanner({
+  operatorEmail,
+  reason,
+  countdown,
+  expired = false,
+  onExit,
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="bg-status-review-bg text-status-review border-b border-status-review/30 px-4 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-label-md"
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 min-w-0">
+        <span className="inline-flex items-center gap-1.5 font-label font-semibold">
+          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">support_agent</span>
+          Support Grant Impersonation
+        </span>
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-pill bg-status-review text-on-dark font-label text-label-sm font-semibold">
+          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">lock</span>
+          Finance Locked
+        </span>
+        <span className="text-label-md">
+          Operator: <strong>{operatorEmail}</strong>
+          {reason ? ` · Reason: ${reason}` : ''}
+        </span>
+        {countdown && (
+          <span
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-pill border tabular-nums text-label-sm font-semibold ${
+              expired
+                ? 'bg-status-cancelled-bg text-status-cancelled border-status-cancelled/30'
+                : 'bg-surface text-status-review border-status-review/30'
+            }`}
+            title="Support session expiry countdown"
+          >
+            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">timer</span>
+            {expired ? 'Expired' : countdown}
+          </span>
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="hidden xl:inline text-label-sm text-status-review/85">
+          Actions are audit-logged; finance mutations remain blocked.
+        </span>
+        <button
+          type="button"
+          onClick={onExit}
+          className="px-3.5 py-1.5 rounded-pill bg-status-review text-on-dark font-label text-label-sm font-semibold hover:opacity-90 transition-opacity shrink-0"
+        >
+          Exit Support Session
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function PanchangamCard({ panchangam, compact = false }) {
   const { lang } = useI18n();
   if (!panchangam) return null;
   const pick = (obj) => (lang === 'ta' && obj?.ta ? obj.ta : obj?.en || '');
+  const cells = [
+    { label: lang === 'ta' ? 'திதி' : 'Tithi', value: pick(panchangam.tithi), tone: 'text-text-primary' },
+    { label: lang === 'ta' ? 'நட்சத்திரம்' : 'Nakshatra', value: pick(panchangam.nakshatra), tone: 'text-text-primary' },
+    { label: lang === 'ta' ? 'ராகு காலம்' : 'Rahu Kalam', value: panchangam.rahu_kalam, tone: 'text-status-cancelled', tabular: true },
+    { label: lang === 'ta' ? 'சூரிய உதயம் / அஸ்தமனம்' : 'Sun Rise / Set', value: `${panchangam.sunrise} / ${panchangam.sunset}`, tone: 'text-text-primary', tabular: true },
+  ];
+  if (!compact) {
+    cells.push(
+      { label: lang === 'ta' ? 'எமகண்டம்' : 'Yamagandam', value: panchangam.yamagandam, tone: 'text-text-primary', tabular: true },
+      { label: lang === 'ta' ? 'குளிகை' : 'Kuligai', value: panchangam.kuligai, tone: 'text-text-primary', tabular: true }
+    );
+  }
   return (
-    <div className="rounded-md border border-tertiary/40 bg-gradient-to-br from-surface-container-lowest to-tertiary-container/35 p-4 shadow-card">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-2">
-          <span className="w-8 h-8 rounded-DEFAULT bg-tertiary-container text-on-tertiary-container flex items-center justify-center">
-            <span className="material-symbols-outlined text-[18px]">wb_twilight</span>
+    <div className="rounded-md border border-border bg-surface-sandstone/55 p-4 sm:p-5 shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+        <div className="flex items-center gap-2.5">
+          <span className="w-9 h-9 rounded-md bg-sacred-gold/20 border border-sacred-gold/40 text-charcoal flex items-center justify-center shrink-0">
+            <span className="material-symbols-outlined text-[19px]" aria-hidden="true">wb_twilight</span>
           </span>
           <div>
-            <div className="font-title text-title-md text-on-surface">
+            <h2 className="font-display text-title-md text-text-primary leading-snug">
               {lang === 'ta' ? 'இன்றைய பஞ்சாங்கம்' : "Today's Panchangam"}
-            </div>
-            <div className="text-label-sm text-on-surface-variant">
+            </h2>
+            <div className="text-label-sm text-text-secondary tabular-nums">
               {panchangam.date} • {pick(panchangam.weekday)} • {panchangam.city}
             </div>
           </div>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {(panchangam.auspicious || []).slice(0, 2).map((a, i) => (
-            <span key={i} className="px-2 py-0.5 rounded-full bg-primary-container text-on-primary-container text-label-sm font-label">
+            <span key={i} className="px-2.5 py-0.5 rounded-pill bg-surface border border-border text-text-primary text-label-sm font-label font-semibold">
               {pick(a)}
             </span>
           ))}
         </div>
       </div>
 
-      <div className={`grid ${compact ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'} gap-2.5 text-body-md`}>
-        <div className="p-2.5 rounded-DEFAULT bg-surface-container-lowest border border-outline-variant">
-          <div className="text-label-sm text-on-surface-variant">{lang === 'ta' ? 'திதி' : 'Tithi'}</div>
-          <div className="font-semibold text-on-surface text-label-md mt-0.5">{pick(panchangam.tithi)}</div>
-        </div>
-        <div className="p-2.5 rounded-DEFAULT bg-surface-container-lowest border border-outline-variant">
-          <div className="text-label-sm text-on-surface-variant">{lang === 'ta' ? 'நட்சத்திரம்' : 'Nakshatra'}</div>
-          <div className="font-semibold text-on-surface text-label-md mt-0.5">{pick(panchangam.nakshatra)}</div>
-        </div>
-        <div className="p-2.5 rounded-DEFAULT bg-surface-container-lowest border border-outline-variant">
-          <div className="text-label-sm text-on-surface-variant">{lang === 'ta' ? 'ராகு காலம்' : 'Rahu Kalam'}</div>
-          <div className="font-mono text-label-md text-error font-semibold mt-0.5">{panchangam.rahu_kalam}</div>
-        </div>
-        <div className="p-2.5 rounded-DEFAULT bg-surface-container-lowest border border-outline-variant">
-          <div className="text-label-sm text-on-surface-variant">{lang === 'ta' ? 'சூரிய உதயம் / அஸ்தமனம்' : 'Sun Rise / Set'}</div>
-          <div className="font-mono text-label-sm text-on-surface mt-0.5">{panchangam.sunrise} / {panchangam.sunset}</div>
-        </div>
-        {!compact && (
-          <>
-            <div className="p-2.5 rounded-DEFAULT bg-surface-container-lowest border border-outline-variant">
-              <div className="text-label-sm text-on-surface-variant">{lang === 'ta' ? 'எமகண்டம்' : 'Yamagandam'}</div>
-              <div className="font-mono text-label-sm text-on-surface mt-0.5">{panchangam.yamagandam}</div>
+      <div className={`grid ${compact ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'} gap-2.5`}>
+        {cells.map((cell) => (
+          <div key={cell.label} className="p-3 rounded-sm bg-surface border border-border flex flex-col justify-between gap-1">
+            <div className="text-label-sm text-text-secondary font-medium">{cell.label}</div>
+            <div className={`font-semibold text-label-md leading-snug ${cell.tone} ${cell.tabular ? 'tabular-nums' : ''}`}>
+              {cell.value}
             </div>
-            <div className="p-2.5 rounded-DEFAULT bg-surface-container-lowest border border-outline-variant">
-              <div className="text-label-sm text-on-surface-variant">{lang === 'ta' ? 'குளிகை' : 'Kuligai'}</div>
-              <div className="font-mono text-label-sm text-on-surface mt-0.5">{panchangam.kuligai}</div>
-            </div>
-          </>
-        )}
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -138,8 +255,8 @@ const BUTTON_VARIANTS = {
 };
 
 const BUTTON_SIZES = {
-  sm: 'px-3 py-1.5 text-label-md min-h-[34px]',
-  md: 'px-4 py-2 text-label-md min-h-[40px]',
+  sm: 'px-3 py-1.5 text-label-md min-h-[44px] sm:min-h-[34px]',
+  md: 'px-4 py-2 text-label-md min-h-[44px] sm:min-h-[40px]',
   lg: 'px-5 py-2.5 text-label-lg min-h-[44px]',
   touch: 'px-4 py-3 text-label-lg min-h-[48px]',
 };
@@ -198,59 +315,90 @@ export function KpiCard({
   subtext,
   info,
 }) {
+  const [showInfo, setShowInfo] = useState(false);
+
   const accentStyles = {
-    default: 'bg-surface-container-lowest border-outline-variant',
-    primary: 'bg-primary-container/60 border-primary/30',
-    success: 'bg-surface-container-lowest border-status-confirmed/30',
-    warning: 'bg-status-pending-bg/50 border-status-pending/30',
+    default: 'bg-surface border-border',
+    primary: 'bg-primary-container/50 border-primary/25',
+    success: 'bg-surface border-status-confirmed/30',
+    warning: 'bg-status-pending-bg/45 border-status-pending/30',
   };
 
+  // Enforce neutral muted styling for flat/zero deltas (₹0, +0, 0)
+  const isZeroDelta =
+    delta !== undefined &&
+    delta !== null &&
+    /^[+\-₹\s0.,%]+$/.test(String(delta).trim()) &&
+    !/[1-9]/.test(String(delta));
+  const resolvedDirection = isZeroDelta ? 'neutral' : deltaDirection;
+
   const deltaColor =
-    deltaDirection === 'up'
+    resolvedDirection === 'up'
       ? 'text-status-confirmed bg-status-confirmed-bg'
-      : deltaDirection === 'down'
+      : resolvedDirection === 'down'
       ? 'text-status-cancelled bg-status-cancelled-bg'
-      : 'text-on-surface-variant bg-surface-container';
+      : 'text-text-secondary bg-surface-sandstone/80';
 
   const content = (
     <div
-      className={`h-full rounded-md border p-4 shadow-card transition-all flex flex-col justify-between gap-2 ${
+      className={`h-full min-h-[132px] rounded-md border p-4 shadow-card transition-[box-shadow,border-color] flex flex-col justify-between gap-2.5 ${
         accentStyles[accent] || accentStyles.default
       } ${to || onClick ? 'hover:shadow-card-hover hover:border-primary/40 cursor-pointer' : ''}`}
     >
       <div className="flex items-start justify-between gap-2">
-        <span className="text-label-md font-label text-on-surface-variant leading-snug break-words flex items-center gap-1">
-          <span>{label}</span>
+        <div className="flex items-start gap-1.5 min-w-0 flex-1">
+          <span className="text-label-md font-label font-medium text-text-secondary leading-snug break-words">
+            {label}
+          </span>
           {info && (
-            <span
-              title={info}
-              aria-label={info}
-              className="material-symbols-outlined text-[15px] text-on-surface-variant/70 hover:text-primary cursor-help"
-            >
-              info
+            <span className="relative shrink-0 -mt-0.5">
+              <button
+                type="button"
+                aria-label={`${label}: ${info}`}
+                title={info}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setShowInfo((v) => !v);
+                }}
+                onBlur={() => setShowInfo(false)}
+                className="inline-flex items-center justify-center w-6 h-6 rounded-full text-text-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+              >
+                <span className="material-symbols-outlined text-[17px]" aria-hidden="true">info</span>
+              </button>
+              {showInfo && (
+                <span
+                  role="tooltip"
+                  className="absolute left-0 top-6 z-30 w-56 p-2.5 rounded-sm bg-charcoal text-white text-label-sm font-normal shadow-popover leading-snug"
+                >
+                  {info}
+                </span>
+              )}
             </span>
           )}
-        </span>
+        </div>
         {icon && (
-          <span className="w-8 h-8 rounded-DEFAULT bg-surface-container-low text-primary flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-[18px]">{icon}</span>
+          <span className="w-8 h-8 rounded-md bg-surface-sandstone/75 text-primary flex items-center justify-center shrink-0">
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">{icon}</span>
           </span>
         )}
       </div>
-      <div className="font-display text-headline-lg text-on-surface tabular-nums leading-tight break-words">
+
+      <div className="font-display text-heading-md text-text-primary tabular-nums leading-tight break-words">
         {value}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1">
+
+      <div className="flex items-center justify-between gap-2 pt-1 mt-auto min-h-[24px]">
         {delta !== undefined && delta !== null ? (
-          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-label-sm font-label ${deltaColor}`}>
-            <span>{delta}</span>
-            {deltaLabel && <span className="opacity-85 font-normal">{deltaLabel}</span>}
+          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-pill text-label-sm font-label tabular-nums min-w-0 max-w-full ${deltaColor}`}>
+            <span className="truncate">{delta}</span>
+            {deltaLabel && <span className="font-normal truncate">{deltaLabel}</span>}
           </span>
         ) : (
-          <span className="text-label-sm text-on-surface-variant">{subtext || ''}</span>
+          <span className="text-label-sm text-text-secondary tabular-nums truncate">{subtext || ''}</span>
         )}
         {(to || onClick) && (
-          <span className="material-symbols-outlined text-[16px] text-primary shrink-0">arrow_forward</span>
+          <span className="material-symbols-outlined text-[16px] text-primary shrink-0" aria-hidden="true">arrow_forward</span>
         )}
       </div>
     </div>
@@ -258,14 +406,14 @@ export function KpiCard({
 
   if (to) {
     return (
-      <Link to={to} className={`block rounded-md ${TOKENS.shadows.focus}`}>
+      <Link to={to} className={`block h-full rounded-md ${TOKENS.shadows.focus}`}>
         {content}
       </Link>
     );
   }
   if (onClick) {
     return (
-      <button type="button" onClick={onClick} className={`block text-left w-full rounded-md ${TOKENS.shadows.focus}`}>
+      <button type="button" onClick={onClick} className={`block h-full text-left w-full rounded-md ${TOKENS.shadows.focus}`}>
         {content}
       </button>
     );
@@ -287,6 +435,7 @@ export function DataTable({
   loading = false,
   error = null,
   emptyMessage = 'No records found',
+  emptyDescription = 'Records will appear here once available. Try adjusting your filters or check back later.',
   pageSize = 8,
   keyField = 'id',
   renderRowActions,
@@ -307,8 +456,8 @@ export function DataTable({
   if (loading) {
     return (
       <div className="p-8 text-center text-body-md text-on-surface-variant flex flex-col items-center gap-2">
-        <span className="material-symbols-outlined text-[24px] animate-spin text-primary">progress_activity</span>
-        <span>Loading...</span>
+        <span className="material-symbols-outlined text-[24px] animate-spin text-primary" aria-hidden="true">progress_activity</span>
+        <span>Loading…</span>
       </div>
     );
   }
@@ -333,7 +482,7 @@ export function DataTable({
         <EmptyState
           title={emptyMessage}
           titleTa="பதிவுகள் இல்லை"
-          description="Use the primary action button above or adjust your filters."
+          description={emptyDescription}
         />
       </div>
     );
@@ -341,9 +490,6 @@ export function DataTable({
 
   return (
     <div>
-<<<<<<< HEAD
-      <div className="overflow-x-auto max-h-[55vh] lg:max-h-[64vh]">
-=======
       {/* Mobile Card View (<768px) — prevents horizontal clipping */}
       <div className="md:hidden divide-y divide-outline-variant">
         {pagedRows.map((row, idx) => (
@@ -369,40 +515,39 @@ export function DataTable({
       </div>
 
       {/* Desktop / Tablet Table View (>=768px) with sticky first + sticky actions column */}
-      <div className="hidden md:block overflow-x-auto max-h-[460px]">
->>>>>>> 86956507ab58bc052d0386c73a498a4985fdd0eb
+      <div role="region" aria-label="Scrollable data table" tabIndex={0} className="hidden md:block overflow-x-auto max-h-[55vh] lg:max-h-[64vh] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40">
         <table className="w-full text-left border-collapse">
-          <thead className="sticky top-0 z-10 bg-surface-container text-label-md font-label text-on-surface-variant border-b border-outline-variant">
+          <thead className="sticky top-0 z-10 bg-surface-sandstone text-label-md font-label text-text-primary border-b border-border">
             <tr>
               {columns.map((col, cIdx) => (
                 <th
                   key={col.key}
                   className={`${cellPad} font-semibold whitespace-nowrap ${col.align === 'right' ? 'text-right' : ''} ${
-                    cIdx === 0 ? 'sticky left-0 z-20 bg-surface-container' : ''
+                    cIdx === 0 ? 'sticky left-0 z-20 bg-surface-sandstone' : ''
                   }`}
                 >
                   {col.label}
                 </th>
               ))}
               {renderRowActions && (
-                <th className={`${cellPad} text-right font-semibold sticky right-0 z-20 bg-surface-container border-l border-outline-variant/60`}>
+                <th className={`${cellPad} text-right font-semibold sticky right-0 z-20 bg-surface-sandstone border-l border-border`}>
                   Actions
                 </th>
               )}
             </tr>
           </thead>
-          <tbody className="divide-y divide-outline-variant">
+          <tbody className="divide-y divide-border">
             {pagedRows.map((row, idx) => (
               <tr
                 key={row[keyField] ?? idx}
-                className="group odd:bg-surface-container-lowest even:bg-surface-container-low/45 hover:bg-primary-container/25 transition-colors"
+                className="group odd:bg-surface even:bg-surface-sandstone/25 hover:bg-primary-container/25 transition-colors"
               >
                 {columns.map((col, cIdx) => (
                   <td
                     key={col.key}
-                    className={`${cellPad} text-on-surface ${col.align === 'right' ? 'text-right' : ''} ${
+                    className={`${cellPad} text-text-primary ${col.align === 'right' ? 'text-right tabular-nums' : ''} ${
                       cIdx === 0
-                        ? 'sticky left-0 z-[5] bg-surface-container-lowest group-even:bg-surface-container-low group-hover:bg-primary-container/25'
+                        ? 'sticky left-0 z-[5] bg-surface group-even:bg-surface-sandstone/25 group-hover:bg-primary-container/25'
                         : ''
                     } ${col.className || ''}`}
                   >
@@ -410,7 +555,7 @@ export function DataTable({
                   </td>
                 ))}
                 {renderRowActions && (
-                  <td className={`${cellPad} text-right whitespace-nowrap sticky right-0 z-[6] bg-surface-container-lowest border-l border-outline-variant/60`}>
+                  <td className={`${cellPad} text-right whitespace-nowrap sticky right-0 z-[6] bg-surface group-hover:bg-primary-container/25 border-l border-border`}>
                     {renderRowActions(row)}
                   </td>
                 )}
@@ -434,7 +579,7 @@ export function DataTable({
             >
               Prev
             </Button>
-            <span className="px-2 font-mono text-label-sm">
+            <span className="px-2 tabular-nums text-label-sm">
               {safePage}/{totalPages}
             </span>
             <Button
@@ -452,16 +597,32 @@ export function DataTable({
   );
 }
 
-export function FormField({ label, required, hint, error, children, className = '' }) {
+export function FormField({ label, htmlFor, required, hint, error, children, className = '' }) {
+  const autoId = useId();
+  let control = children;
+  let labelFor = htmlFor;
+
+  // Auto-wire label→control association when a single native form control is passed.
+  if (!labelFor && React.isValidElement(children) && typeof children.type === 'string') {
+    if (['input', 'select', 'textarea'].includes(children.type)) {
+      labelFor = children.props.id || autoId;
+      if (!children.props.id) {
+        control = React.cloneElement(children, { id: labelFor });
+      }
+    }
+  } else if (!labelFor && React.isValidElement(children) && children.props?.id && ['input', 'select', 'textarea'].includes(children.type)) {
+    labelFor = children.props.id;
+  }
+
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
       {label && (
-        <label className="text-label-md font-label text-on-surface leading-snug">
+        <label htmlFor={labelFor} className="text-label-md font-label text-on-surface leading-snug">
           {label}
           {required && <span className="text-error ml-0.5">*</span>}
         </label>
       )}
-      {children}
+      {control}
       {error ? (
         <span className="text-label-sm text-error flex items-center gap-1">
           <span className="material-symbols-outlined text-[14px]">error</span>
@@ -489,30 +650,106 @@ export function StickySaveBar({ dirty, saving, onSave, onReset, message = 'You h
           </Button>
         )}
         <Button variant="primary" size="sm" onClick={onSave} disabled={saving} icon="save">
-          {saving ? 'Saving...' : 'Save Changes'}
+          {saving ? 'Saving…' : 'Save Changes'}
         </Button>
       </div>
     </div>
   );
 }
 
+function useDialogBehavior(open, onClose) {
+  const panelRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const previouslyFocused = document.activeElement;
+    const panel = panelRef.current;
+    const focusableSelector =
+      'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    const getFocusable = () =>
+      Array.from(panel?.querySelectorAll(focusableSelector) || []).filter(
+        (el) => el.getClientRects().length > 0
+      );
+
+    const focusTimer = window.setTimeout(() => {
+      const els = getFocusable();
+      (els[0] || panel)?.focus();
+    }, 0);
+
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onCloseRef.current?.();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const els = getFocusable();
+      if (!els.length) {
+        e.preventDefault();
+        panel?.focus();
+        return;
+      }
+      const first = els[0];
+      const last = els[els.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !panel?.contains(document.activeElement))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !panel?.contains(document.activeElement))) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+      if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
+        previouslyFocused.focus();
+      }
+    };
+  }, [open]);
+
+  return panelRef;
+}
+
 export function Modal({ open, onClose, title, children, footer, maxWidth = 'max-w-lg' }) {
+  const titleId = useId();
+  const panelRef = useDialogBehavior(open, onClose);
+
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-      <div className={`bg-surface-container-lowest border border-outline-variant rounded-md shadow-popover w-full ${maxWidth} overflow-hidden flex flex-col max-h-[90vh]`}>
+    <div
+      className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      onClick={onClose}
+    >
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className={`bg-surface-container-lowest border border-outline-variant rounded-lg shadow-popover w-full ${maxWidth} overflow-hidden flex flex-col max-h-[90vh] outline-none`}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="px-5 py-4 border-b border-outline-variant flex items-center justify-between gap-3">
-          <h3 className="font-title text-title-lg text-on-surface">{title}</h3>
+          <h3 id={titleId} className="font-title text-title-lg text-on-surface">{title}</h3>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-DEFAULT hover:bg-surface-container-low text-on-surface-variant"
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-DEFAULT hover:bg-surface-container-low text-on-surface-variant"
             aria-label="Close modal"
           >
-            <span className="material-symbols-outlined text-[20px]">close</span>
+            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
           </button>
         </div>
-        <div className="p-5 overflow-y-auto flex-1">{children}</div>
+        <div className="p-5 overflow-y-auto overscroll-contain flex-1">{children}</div>
         {footer && <div className="px-5 py-3 border-t border-outline-variant bg-surface-container-low flex justify-end gap-2">{footer}</div>}
       </div>
     </div>
@@ -520,22 +757,36 @@ export function Modal({ open, onClose, title, children, footer, maxWidth = 'max-
 }
 
 export function Drawer({ open, onClose, title, children, footer }) {
+  const titleId = useId();
+  const panelRef = useDialogBehavior(open, onClose);
+
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 bg-black/45 flex justify-end" role="dialog" aria-modal="true">
-      <div className="bg-surface-container-lowest border-l border-outline-variant shadow-popover w-full max-w-md h-full flex flex-col">
+    <div
+      className="fixed inset-0 z-50 bg-black/45 flex justify-end"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      onClick={onClose}
+    >
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="bg-surface-container-lowest border-l border-outline-variant shadow-popover w-full max-w-md h-full flex flex-col outline-none"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="px-5 py-4 border-b border-outline-variant flex items-center justify-between gap-3">
-          <h3 className="font-title text-title-lg text-on-surface">{title}</h3>
+          <h3 id={titleId} className="font-title text-title-lg text-on-surface">{title}</h3>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-DEFAULT hover:bg-surface-container-low text-on-surface-variant"
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-DEFAULT hover:bg-surface-container-low text-on-surface-variant"
             aria-label="Close drawer"
           >
-            <span className="material-symbols-outlined text-[20px]">close</span>
+            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
           </button>
         </div>
-        <div className="p-5 overflow-y-auto flex-1">{children}</div>
+        <div className="p-5 overflow-y-auto overscroll-contain flex-1">{children}</div>
         {footer && <div className="px-5 py-3 border-t border-outline-variant bg-surface-container-low flex justify-end gap-2">{footer}</div>}
       </div>
     </div>
@@ -543,9 +794,11 @@ export function Drawer({ open, onClose, title, children, footer }) {
 }
 
 export function IstDateInput({ label, value, onChange, required, error, min, max, className = '' }) {
+  const inputId = useId();
   return (
-    <FormField label={label} required={required} error={error} hint="IST (UTC+5:30)" className={className}>
+    <FormField label={label} htmlFor={inputId} required={required} error={error} hint="IST (UTC+5:30)" className={className}>
       <input
+        id={inputId}
         type="date"
         value={value}
         onChange={onChange}

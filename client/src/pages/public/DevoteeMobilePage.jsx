@@ -6,7 +6,7 @@ import { useI18n } from '../../context/I18nContext';
 import { PanchangamCard } from '../../components/ui';
 
 /** Deterministic SVG QR-style matrix for a booking/queue code (works offline). */
-function QrPassSvg({ code }) {
+function QrPassSvg({ code, className = 'w-28 h-28' }) {
   const cells = useMemo(() => {
     const str = String(code || 'TEMPLEOS');
     const grid = [];
@@ -23,9 +23,9 @@ function QrPassSvg({ code }) {
   }, [code]);
 
   return (
-    <svg viewBox="0 0 110 110" className="w-28 h-28 bg-white p-2 rounded-DEFAULT border border-outline-variant mx-auto">
+    <svg viewBox="0 0 110 110" className={`${className} bg-white p-1.5 rounded-sm border border-border mx-auto shrink-0`} aria-label={`QR code for ${code}`}>
       {cells.map((cell, i) => (
-        <rect key={i} x={cell.c * 10} y={cell.r * 10} width="8.5" height="8.5" rx="1.5" fill="#1F1A17" />
+        <rect key={i} x={cell.c * 10} y={cell.r * 10} width="8.5" height="8.5" rx="1.5" fill="var(--color-text)" />
       ))}
     </svg>
   );
@@ -35,7 +35,6 @@ export default function DevoteeMobilePage() {
   const { user, login, logout } = useAuth();
   const { lang, setLang } = useI18n();
   const [tab, setTab] = useState('home');
-  const [phonePreview, setPhonePreview] = useState(false);
   const [darshan, setDarshan] = useState(null);
   const [panchangam, setPanchangam] = useState(null);
   const [media, setMedia] = useState([]);
@@ -114,6 +113,11 @@ export default function DevoteeMobilePage() {
       }
     }).catch(() => {});
   }
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', 'karthigai-deepam');
+    return () => document.documentElement.setAttribute('data-theme', 'sacred-ivory');
+  }, []);
 
   useEffect(() => {
     loadPublic();
@@ -251,97 +255,33 @@ export default function DevoteeMobilePage() {
   const familyList = Array.isArray(homeData?.profile?.family_members) ? homeData.profile.family_members : [];
 
   return (
-<<<<<<< HEAD
-    <div className={`min-h-screen bg-surface-container flex flex-col ${phonePreview ? 'items-center py-6 px-4' : 'w-full'}`}>
-      <div className={`w-full flex flex-wrap items-center justify-between gap-3 ${phonePreview ? 'max-w-md mb-4' : 'px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-20 py-3 bg-surface-container-lowest border-b border-outline-variant'}`}>
-        <div className="flex items-center gap-2 sm:gap-3">
-          <Link to="/admin/overview" className="px-3 py-1.5 rounded-DEFAULT bg-surface-container-lowest border border-outline text-label-md hover:bg-surface-container-low">
-            ← Back to Admin
-          </Link>
-          <Link to="/website" className="px-3 py-1.5 rounded-DEFAULT bg-surface-container-lowest border border-outline text-label-md hover:bg-surface-container-low">
-            Public Website
-          </Link>
-        </div>
-        <button
-          type="button"
-          onClick={() => setPhonePreview((v) => !v)}
-          className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-DEFAULT border border-outline bg-surface-container-lowest text-label-md hover:bg-surface-container-low"
-        >
-          <span className="material-symbols-outlined text-[16px]">
-            {phonePreview ? 'desktop_windows' : 'smartphone'}
-          </span>
-          <span>{phonePreview ? 'Full Screen View' : 'Phone Frame Preview'}</span>
-        </button>
-      </div>
-
-      {/* Responsive App Container (Full-width on desktop, or 448px Phone Preview when toggled) */}
-      <div
-        className={`w-full bg-surface flex flex-col overflow-hidden ${
-          phonePreview
-            ? 'max-w-md border border-outline-variant rounded-xl shadow-xl min-h-[720px]'
-            : 'flex-1'
-        }`}
-      >
-        <header className={`bg-primary text-on-primary py-4 flex items-center justify-between ${phonePreview ? 'px-5' : 'px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-20'}`}>
-          <div>
-            <div className="font-display text-title-lg">TempleOS Devotee</div>
-            <div className="text-label-sm opacity-90">Namaste, {donorName}</div>
-          </div>
-          <div className="flex items-center gap-4">
-            {!phonePreview && (
-              <nav className="hidden md:flex items-center gap-1.5 bg-white/10 p-1 rounded-DEFAULT">
-                {[
-                  { id: 'home', icon: 'home', label: 'Home' },
-                  { id: 'donate', icon: 'volunteer_activism', label: 'Donate' },
-                  { id: 'messages', icon: 'chat', label: 'Seva Chat' },
-                ].map((b) => (
-                  <button
-                    key={b.id}
-                    onClick={() => setTab(b.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-label-md font-label transition-colors ${
-                      tab === b.id ? 'bg-white text-primary font-semibold' : 'text-white/90 hover:bg-white/10'
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-[17px]">{b.icon}</span>
-                    <span>{b.label}</span>
-                  </button>
-                ))}
-              </nav>
-            )}
-            <span className="material-symbols-outlined">notifications_active</span>
-          </div>
-        </header>
-
-        {toast && (
-          <div className={`${phonePreview ? 'mx-4' : 'mx-4 sm:mx-6 lg:mx-10 xl:mx-14 2xl:mx-20'} mt-3 p-3 rounded-DEFAULT bg-status-confirmed-bg text-status-confirmed text-label-md`}>
-=======
-    <div className={`min-h-screen bg-surface-container flex flex-col items-center py-4 px-3 sm:py-6 sm:px-4 ${elderlyMode ? 'text-[17px]' : ''}`}>
+    <div data-theme="karthigai-deepam" className={`mobile-app-shell min-h-screen bg-canvas text-ink flex flex-col items-center py-4 px-3 sm:py-6 sm:px-4 ${elderlyMode ? 'text-[17px]' : ''}`}>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {user && user.role !== 'devotee' && (
-          <Link to="/admin/overview" className="px-3 py-1.5 rounded-DEFAULT bg-surface-container-lowest border border-outline text-label-md">
+          <Link to="/admin/overview" className="min-h-[44px] inline-flex items-center px-3.5 py-1.5 rounded-pill bg-surface border border-border text-label-md">
             ← Admin
           </Link>
         )}
-        <Link to="/website" className="px-3 py-1.5 rounded-DEFAULT bg-surface-container-lowest border border-outline text-label-md">
+        <Link to="/website" className="min-h-[44px] inline-flex items-center px-3.5 py-1.5 rounded-pill bg-surface border border-border text-label-md">
           {lang === 'ta' ? 'கோவில் இணையதளம்' : 'Public Website'}
         </Link>
         <button
           type="button"
           onClick={() => setLang(lang === 'en' ? 'ta' : 'en')}
-          className="px-3 py-1.5 rounded-DEFAULT bg-surface-container-lowest border border-outline text-label-md"
+          className="min-h-[44px] inline-flex items-center px-3.5 py-1.5 rounded-pill bg-surface border border-border text-label-md"
         >
           {lang === 'en' ? 'தமிழ்' : 'EN'}
         </button>
       </div>
 
       {/* Mobile App Frame (390px friendly) */}
-      <div className="w-full max-w-md bg-surface border border-outline-variant rounded-xl shadow-xl overflow-hidden flex flex-col min-h-[740px]">
-        <header className="bg-primary text-on-primary px-4 py-3.5 flex items-center justify-between gap-2">
+      <div className="w-full max-w-md bg-surface border border-border rounded-xl shadow-xl overflow-hidden flex flex-col min-h-[740px]">
+        <header className="bg-primary text-on-dark px-4 py-3.5 flex items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <div className="font-display text-title-lg truncate">TempleOS Bhakti</div>
+              <h1 className="font-display text-title-lg truncate">TempleOS Bhakti</h1>
               {demoEnabled && (
-                <span className="px-1.5 py-0.5 rounded bg-white/20 text-[10px] font-label shrink-0">Seed / Demo</span>
+                <span className="px-1.5 py-0.5 rounded bg-white/20 text-[10px] font-label shrink-0">Demo Data</span>
               )}
             </div>
             <div className="text-label-sm opacity-90 truncate">
@@ -349,49 +289,35 @@ export default function DevoteeMobilePage() {
             </div>
           </div>
           {user ? (
-            <button onClick={logout} className="px-2.5 py-1 rounded bg-white/15 text-label-sm hover:bg-white/25 shrink-0">
+            <button onClick={logout} className="min-h-[44px] inline-flex items-center px-3 py-1 rounded bg-white/15 text-label-sm hover:bg-white/25 shrink-0">
               {lang === 'ta' ? 'வெளியேறு' : 'Sign Out'}
             </button>
           ) : (
-            <button onClick={() => setTab('signin')} className="px-2.5 py-1 rounded bg-white/15 text-label-sm hover:bg-white/25 shrink-0">
+            <button onClick={() => setTab('signin')} className="min-h-[44px] inline-flex items-center px-3 py-1 rounded bg-white/15 text-label-sm hover:bg-white/25 shrink-0">
               {lang === 'ta' ? 'உள்நுழைக' : 'Sign In'}
             </button>
           )}
         </header>
 
         {toast && (
-          <div className="mx-4 mt-3 p-3 rounded-DEFAULT bg-status-confirmed-bg text-status-confirmed text-label-md animate-celebrate">
->>>>>>> 86956507ab58bc052d0386c73a498a4985fdd0eb
+          <div role="status" aria-live="polite" className="mx-4 mt-3 p-3 rounded-sm bg-status-confirmed-bg text-status-confirmed text-label-md animate-celebrate">
             {toast}
           </div>
         )}
 
-<<<<<<< HEAD
-        <div className={`flex-1 overflow-y-auto flex flex-col gap-5 ${phonePreview ? 'p-4' : 'w-full px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-20 py-6'}`}>
-          {tab === 'home' && (
-            <div className={`grid grid-cols-1 gap-5 ${phonePreview ? '' : 'lg:grid-cols-12 items-start'}`}>
-              <div className={`flex flex-col gap-5 ${phonePreview ? '' : 'lg:col-span-7'}`}>
-                {darshan && (
-                  <div className="p-4 sm:p-5 rounded-md bg-secondary text-on-secondary">
-                    <div className="text-label-sm uppercase opacity-80">Live Darshan Status</div>
-                    <div className="font-display text-title-lg sm:text-headline-md mt-0.5">{darshan.darshan_status}</div>
-                    <div className="text-label-md mt-1">
-                      Queue Wait: ~{darshan.queue_wait_mins} mins • Next: {darshan.next_aarti_name} ({darshan.next_aarti_time})
-                    </div>
-=======
         <div className="flex-1 p-4 overflow-y-auto flex flex-col gap-4">
           {/* TAB 1: HOME (Guest vs Devotee) */}
           {tab === 'home' && (
             <>
               {darshan && (
                 <div className="p-4 rounded-md bg-secondary text-on-secondary">
-                  <div className="flex items-center justify-between text-label-sm uppercase opacity-85">
+                  <div className="flex items-center justify-between text-label-sm uppercase">
                     <span className="flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-green-300 live-pulse-ring" />
+                      <span className="w-2 h-2 rounded-full bg-on-secondary live-pulse-ring" aria-hidden="true" />
                       <span>{lang === 'ta' ? 'நேரடி தரிசனம்' : 'Live Darshan'}</span>
                     </span>
                     {darshan.updated_at && (
-                      <span className="font-mono">
+                      <span className="tabular-nums">
                         {new Date(darshan.updated_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     )}
@@ -399,56 +325,40 @@ export default function DevoteeMobilePage() {
                   <div className="font-display text-title-lg mt-1">{darshan.darshan_status}</div>
                   <div className="text-label-md mt-1">
                     Wait: ~{darshan.queue_wait_mins} mins • Next: {darshan.next_aarti_name} ({darshan.next_aarti_time})
->>>>>>> 86956507ab58bc052d0386c73a498a4985fdd0eb
                   </div>
-                )}
+                </div>
+              )}
 
-<<<<<<< HEAD
-                <div className="rounded-md overflow-hidden border border-outline-variant bg-surface-container-lowest">
-                  <img src="/images/asset_1.png" alt="Karthigai Deepam" className={`w-full object-cover ${phonePreview ? 'h-36' : 'h-48 sm:h-64'}`} />
-                  <div className="p-4 sm:p-6">
-                    <span className="px-2 py-0.5 rounded bg-tertiary-container text-on-tertiary-container text-label-sm">Upcoming Festival</span>
-                    <h2 className="font-display text-title-lg sm:text-headline-md mt-1.5">Karthigai Deepam Mahotsavam</h2>
-                    <p className="text-body-md text-on-surface-variant mt-1">
-                      Sponsor 1,008 sacred ghee lamps &amp; join Maha Deeparadhana.
-                    </p>
-                    <button
-                      onClick={() => setTab('donate')}
-                      className="mt-4 w-full sm:w-auto px-5 py-2.5 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md"
-                    >
-                      Make an Offering
-                    </button>
-                  </div>
-=======
               {/* Logged-in Devotee Exclusive Home */}
               {user ? (
                 <>
                   {/* Upcoming Seva + QR Pass Preview */}
                   {activePass ? (
-                    <div className="p-4 rounded-md bg-surface-container-lowest border border-primary/30 shadow-card flex items-center justify-between gap-3">
+                    <div className="p-4 rounded-md bg-surface border border-primary/30 shadow-card flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <span className="px-2 py-0.5 rounded bg-primary-container text-on-primary-container text-label-sm">
                           {lang === 'ta' ? 'வரவிருக்கும் சேவை' : 'Upcoming Seva Pass'}
                         </span>
                         <div className="font-display text-title-md mt-1 truncate">{activePass.service_name}</div>
-                        <div className="text-label-sm text-on-surface-variant font-mono">
-                          {activePass.booking_code} • {String(activePass.booking_date).slice(0, 10)} {activePass.time_slot}
+                        <div className="text-label-sm text-text-secondary font-mono mt-0.5 whitespace-nowrap">
+                          {activePass.booking_code}
+                        </div>
+                        <div className="text-label-sm text-text-secondary tabular-nums whitespace-nowrap">
+                          {String(activePass.booking_date).slice(0, 10)} • {activePass.time_slot}
                         </div>
                         <button onClick={() => setTab('pass')} className="mt-2 text-label-sm text-primary-text font-semibold underline">
                           {lang === 'ta' ? 'QR பாஸ் திறக்கவும்' : 'Open QR Darshan Pass →'}
                         </button>
                       </div>
-                      <div className="shrink-0 scale-75 origin-right">
-                        <QrPassSvg code={activePass.booking_code} />
-                      </div>
+                      <QrPassSvg code={activePass.booking_code} className="w-20 h-20" />
                     </div>
                   ) : (
-                    <div className="p-4 rounded-md bg-surface-container-lowest border border-outline-variant flex items-center justify-between gap-3">
+                    <div className="p-4 rounded-md bg-surface border border-border flex items-center justify-between gap-3">
                       <div>
                         <div className="font-title text-title-md">{lang === 'ta' ? 'சேவை முன்பதிவு' : 'Book Your Next Seva'}</div>
-                        <div className="text-label-sm text-on-surface-variant">Get instant Sankalpa &amp; QR Darshan Pass</div>
+                        <div className="text-label-sm text-muted">Get instant Sankalpa &amp; QR Darshan Pass</div>
                       </div>
-                      <button onClick={() => setTab('book')} className="px-3 py-1.5 rounded-DEFAULT bg-primary text-on-primary text-label-md">
+                      <button onClick={() => setTab('book')} className="px-3 py-1.5 rounded-sm bg-primary text-on-dark text-label-md">
                         Book
                       </button>
                     </div>
@@ -461,18 +371,18 @@ export default function DevoteeMobilePage() {
                         <div>
                           <div className="font-title text-title-md">{lang === 'ta' ? 'மெய்நிகர் வரிசை' : 'Remote Darshan Queue'}</div>
                           {homeData.queueToken ? (
-                            <div className="text-label-sm text-on-surface-variant mt-0.5">
+                            <div className="text-label-sm text-muted mt-0.5">
                               Token <strong className="font-mono text-primary-text">{homeData.queueToken.token_code}</strong> • Pos #{homeData.queueToken.position_number} • ETA ~{homeData.queueToken.estimated_wait_mins}m
                               <div className="text-status-confirmed font-medium mt-1">
                                 🔔 Leave-Home Alert: Start when ETA reaches 15 mins!
                               </div>
                             </div>
                           ) : (
-                            <div className="text-label-sm text-on-surface-variant">Join queue remotely &amp; get Leave-Home alert</div>
+                            <div className="text-label-sm text-muted">Join queue remotely &amp; get Leave-Home alert</div>
                           )}
                         </div>
                         {!homeData.queueToken && (
-                          <button onClick={handleJoinQueue} className="px-3 py-1.5 rounded-DEFAULT bg-primary text-on-primary text-label-md shrink-0">
+                          <button onClick={handleJoinQueue} className="px-3 py-1.5 rounded-sm bg-primary text-on-dark text-label-md shrink-0">
                             Join Queue
                           </button>
                         )}
@@ -482,15 +392,15 @@ export default function DevoteeMobilePage() {
 
                   {/* One-Tap Repeat Booking */}
                   {lastBooking && (
-                    <div className="p-3.5 rounded-md bg-surface-container-lowest border border-outline-variant flex items-center justify-between gap-3">
+                    <div className="p-3.5 rounded-md bg-surface border border-border flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <div className="text-label-sm text-primary-text font-semibold">1-TAP REPEAT SEVA</div>
                         <div className="font-medium truncate">{lastBooking.service_name}</div>
-                        <div className="text-label-sm text-on-surface-variant">{formatINR(lastBooking.amount)} • {lastBooking.gotra || 'Family Sankalpa'}</div>
+                        <div className="text-label-sm text-muted">{formatINR(lastBooking.amount)} • {lastBooking.gotra || 'Family Sankalpa'}</div>
                       </div>
                       <button
                         onClick={() => handleRepeatBooking(lastBooking.id)}
-                        className="px-3 py-1.5 rounded-DEFAULT bg-secondary text-on-secondary text-label-md font-label shrink-0"
+                        className="px-3 py-1.5 rounded-sm bg-secondary text-on-secondary text-label-md font-label shrink-0"
                       >
                         Repeat
                       </button>
@@ -499,13 +409,13 @@ export default function DevoteeMobilePage() {
 
                   {/* Notifications Centre */}
                   {homeData?.notifications?.length > 0 && (
-                    <div className="p-3.5 rounded-md bg-surface-container-lowest border border-outline-variant">
+                    <div className="p-3.5 rounded-md bg-surface border border-border">
                       <div className="font-title text-label-lg mb-2">{lang === 'ta' ? 'அறிவிப்புகள்' : 'Notifications Centre'}</div>
                       <div className="flex flex-col gap-2">
                         {homeData.notifications.slice(0, 3).map((n) => (
-                          <div key={n.id} className="text-label-sm p-2 rounded bg-surface-container-low">
-                            <div className="font-semibold text-on-surface">{n.title}</div>
-                            <div className="text-on-surface-variant">{n.body}</div>
+                          <div key={n.id} className="text-label-sm p-2 rounded bg-canvas">
+                            <div className="font-semibold text-ink">{n.title}</div>
+                            <div className="text-muted">{n.body}</div>
                           </div>
                         ))}
                       </div>
@@ -513,24 +423,23 @@ export default function DevoteeMobilePage() {
                   )}
                 </>
               ) : (
-                <div className="p-4 rounded-md bg-surface-container-lowest border border-outline-variant flex items-center justify-between gap-3">
+                <div className="p-4 rounded-md bg-surface border border-border flex items-center justify-between gap-3">
                   <div>
                     <div className="font-title text-title-md">Personal Sankalpa &amp; QR Pass</div>
-                    <p className="text-label-sm text-on-surface-variant">
+                    <p className="text-label-sm text-muted">
                       Sign in as a devotee for your QR Darshan Pass, Sankalpa Passport, 1-tap repeat &amp; family vault.
                     </p>
                   </div>
-                  <button onClick={() => setTab('signin')} className="px-3 py-1.5 rounded-DEFAULT bg-primary text-on-primary text-label-md shrink-0">
+                  <button onClick={() => setTab('signin')} className="px-3 py-1.5 rounded-sm bg-primary text-on-dark text-label-md shrink-0">
                     Sign In
                   </button>
->>>>>>> 86956507ab58bc052d0386c73a498a4985fdd0eb
                 </div>
               )}
 
               {panchangam && <PanchangamCard panchangam={panchangam} compact />}
 
               {media.length > 0 && (
-                <div className="rounded-md overflow-hidden border border-outline-variant bg-surface-container-lowest">
+                <div className="rounded-md overflow-hidden border border-border bg-surface">
                   <img
                     src={(media.find((m) => m.category === 'festival') || media[0]).url}
                     alt={(media.find((m) => m.category === 'festival') || media[0]).alt_en}
@@ -542,142 +451,27 @@ export default function DevoteeMobilePage() {
                 </div>
               )}
 
-<<<<<<< HEAD
-              <div className={phonePreview ? '' : 'lg:col-span-5'}>
-                <h2 className="font-title text-title-lg mb-3">Nearby Verified Temples</h2>
-                <div className={`grid grid-cols-1 gap-3 ${phonePreview ? '' : 'sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2'}`}>
-                  {temples.map((t) => (
-                    <div key={t.id} className="p-3.5 rounded-DEFAULT bg-surface-container-lowest border border-outline-variant">
-                      <div className="font-medium text-on-surface">{t.name}</div>
-                      <div className="text-label-sm text-on-surface-variant mt-0.5">{t.city}, {t.state} • {t.deity}</div>
-                    </div>
-=======
               <div>
                 <h2 className="font-title text-title-md mb-2">Verified Temples</h2>
                 <div className="flex flex-col gap-2">
                   {temples.map((t) => (
-                    <Link key={t.id} to={`/website/${t.slug}`} className="p-3 rounded-DEFAULT bg-surface-container-lowest border border-outline-variant hover:border-primary transition">
+                    <Link key={t.id} to={`/website/${t.slug}`} className="p-3 rounded-sm bg-surface border border-border hover:border-primary transition">
                       <div className="font-medium">{t.name}</div>
-                      <div className="text-label-sm text-on-surface-variant">{t.city}, {t.state} • {t.deity}</div>
+                      <div className="text-label-sm text-muted">{t.city}, {t.state} • {t.deity}</div>
                     </Link>
->>>>>>> 86956507ab58bc052d0386c73a498a4985fdd0eb
                   ))}
                 </div>
               </div>
-            </div>
+            </>
           )}
 
-<<<<<<< HEAD
-          {tab === 'donate' && (
-            <form onSubmit={handleDonate} className={`grid grid-cols-1 gap-5 ${phonePreview ? '' : 'lg:grid-cols-12 items-start'}`}>
-              <div className={`flex flex-col gap-4 bg-surface-container-lowest p-5 rounded-md border border-outline-variant ${phonePreview ? 'p-0 border-0 bg-transparent' : 'lg:col-span-7'}`}>
-                <h2 className="font-display text-headline-md">Make an Offering</h2>
-                <div>
-                  <div className="text-label-md text-on-surface-variant mb-1.5">Select Cause</div>
-                  <div className={`grid grid-cols-1 gap-2 ${phonePreview ? '' : 'sm:grid-cols-3'}`}>
-                    {['Daily Annadhanam', 'Goshala & Cow Care', 'Gopuram Heritage Restoration'].map((c) => (
-                      <button
-                        type="button"
-                        key={c}
-                        onClick={() => setCause(c)}
-                        className={`p-3 rounded-DEFAULT border text-left text-label-md ${
-                          cause === c ? 'border-primary bg-primary-container text-on-primary-container' : 'border-outline-variant bg-surface-container-lowest'
-                        }`}
-                      >
-                        {c}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <div className="text-label-md text-on-surface-variant mb-1.5">Select Amount</div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {[251, 501, 1100, 5001].map((amt) => (
-                      <button
-                        type="button"
-                        key={amt}
-                        onClick={() => setAmount(amt)}
-                        className={`py-2.5 rounded-DEFAULT border font-mono text-label-md ${
-                          Number(amount) === amt ? 'bg-primary text-on-primary border-primary' : 'bg-surface-container-lowest border-outline-variant'
-                        }`}
-                      >
-                        {formatINR(amt)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className={`flex flex-col gap-4 bg-surface-container-lowest p-5 rounded-md border border-outline-variant ${phonePreview ? 'p-0 border-0 bg-transparent' : 'lg:col-span-5'}`}>
-                <div>
-                  <div className="text-label-md text-on-surface-variant mb-1.5">Payment Method</div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {['UPI', 'Card', 'NetBanking'].map((m) => (
-                      <button
-                        type="button"
-                        key={m}
-                        onClick={() => setMethod(m)}
-                        className={`py-2.5 rounded-DEFAULT border text-label-md ${
-                          method === m ? 'bg-secondary text-on-secondary border-secondary' : 'bg-surface-container-lowest border-outline-variant'
-                        }`}
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <button type="submit" className="py-3 rounded-DEFAULT bg-primary text-on-primary font-label text-label-lg">
-                  Donate {formatINR(amount)} (80G Receipt)
-                </button>
-              </div>
-            </form>
-          )}
-
-          {tab === 'messages' && (
-            <div className={`grid grid-cols-1 gap-5 ${phonePreview ? '' : 'lg:grid-cols-12 items-start'}`}>
-              <div className={`flex flex-col gap-3 ${phonePreview ? '' : 'lg:col-span-5'}`}>
-                <h2 className="font-display text-headline-md">Ask Priest / Seva Desk</h2>
-                <form onSubmit={handleSendMessage} className="flex flex-col gap-2.5 bg-surface-container-lowest p-4 rounded-md border border-outline-variant">
-                  <input
-                    type="text"
-                    placeholder="Subject (e.g. Gotra Sankalpa)"
-                    value={msgForm.subject}
-                    onChange={(e) => setMsgForm({ ...msgForm, subject: e.target.value })}
-                    className="px-3 py-2 rounded-DEFAULT border border-outline"
-                    required
-                  />
-                  <textarea
-                    rows={3}
-                    placeholder="Ask your question..."
-                    value={msgForm.message}
-                    onChange={(e) => setMsgForm({ ...msgForm, message: e.target.value })}
-                    className="px-3 py-2 rounded-DEFAULT border border-outline"
-                    required
-                  />
-                  <button type="submit" className="py-2.5 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md">
-                    Send to Temple Desk
-                  </button>
-                </form>
-              </div>
-
-              <div className={`grid grid-cols-1 gap-3 ${phonePreview ? '' : 'lg:col-span-7 xl:grid-cols-2'}`}>
-                {messages.map((m) => (
-                  <div key={m.id} className="p-3.5 rounded-md bg-surface-container-lowest border border-outline-variant">
-                    <div className="font-title text-label-lg">{m.subject}</div>
-                    <p className="text-body-md text-on-surface-variant mt-1">{m.message}</p>
-                    {m.reply_text && (
-                      <div className="mt-2 p-2.5 rounded bg-status-confirmed-bg/60 text-body-md">
-                        <strong className="text-status-confirmed">{m.replied_by}:</strong> {m.reply_text}
-=======
           {/* TAB 2: BOOK SEVA (Logged-in Devotee) */}
           {tab === 'book' && user && (
             <form onSubmit={handleBookSeva} className="flex flex-col gap-3.5">
               <h2 className="font-display text-headline-md">{lang === 'ta' ? 'சேவை முன்பதிவு' : 'Book Pooja / Seva'}</h2>
               <div>
-                <label className="block text-label-md text-on-surface-variant mb-1">Select Seva</label>
-                <select value={bookServiceId} onChange={(e) => setBookServiceId(e.target.value)} className="w-full px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest">
+                <label htmlFor="mobile-book-service" className="block text-label-md text-muted mb-1">Select Seva</label>
+                <select id="mobile-book-service" value={bookServiceId} onChange={(e) => setBookServiceId(e.target.value)} className="w-full px-3 py-2 rounded-sm border border-border bg-surface">
                   {services.map((s) => (
                     <option key={s.id} value={s.id}>{s.name} — {formatINR(s.price)}</option>
                   ))}
@@ -685,8 +479,9 @@ export default function DevoteeMobilePage() {
               </div>
               {familyList.length > 0 && (
                 <div>
-                  <label className="block text-label-md text-on-surface-variant mb-1">Auto-fill from Family Profile</label>
+                  <label htmlFor="mobile-family-profile" className="block text-label-md text-muted mb-1">Auto-fill from Family Profile</label>
                   <select
+                    id="mobile-family-profile"
                     onChange={(e) => {
                       const fam = familyList.find((f) => String(f.id) === e.target.value);
                       if (fam) {
@@ -694,7 +489,7 @@ export default function DevoteeMobilePage() {
                         setBookNakshatra(fam.nakshatra || '');
                       }
                     }}
-                    className="w-full px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                    className="w-full px-3 py-2 rounded-sm border border-border bg-surface"
                   >
                     <option value="">-- Choose Family Member --</option>
                     {familyList.map((f) => (
@@ -704,8 +499,8 @@ export default function DevoteeMobilePage() {
                 </div>
               )}
               <div className="grid grid-cols-2 gap-2">
-                <input type="date" value={bookDate} onChange={(e) => setBookDate(e.target.value)} className="px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest" required />
-                <select value={bookSlot} onChange={(e) => setBookSlot(e.target.value)} className="px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest">
+                <input type="date" aria-label="Booking date" value={bookDate} onChange={(e) => setBookDate(e.target.value)} className="px-3 py-2 rounded-sm border border-border bg-surface" required />
+                <select aria-label="Time slot" value={bookSlot} onChange={(e) => setBookSlot(e.target.value)} className="px-3 py-2 rounded-sm border border-border bg-surface">
                   <option>06:30 AM</option>
                   <option>08:30 AM</option>
                   <option>10:30 AM</option>
@@ -713,10 +508,10 @@ export default function DevoteeMobilePage() {
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <input type="text" placeholder="Gotra" value={bookGotra} onChange={(e) => setBookGotra(e.target.value)} className="px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest" />
-                <input type="text" placeholder="Nakshatra" value={bookNakshatra} onChange={(e) => setBookNakshatra(e.target.value)} className="px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest" />
+                <input type="text" aria-label="Gotra" placeholder="Gotra" value={bookGotra} onChange={(e) => setBookGotra(e.target.value)} className="px-3 py-2 rounded-sm border border-border bg-surface" />
+                <input type="text" aria-label="Nakshatra" placeholder="Nakshatra" value={bookNakshatra} onChange={(e) => setBookNakshatra(e.target.value)} className="px-3 py-2 rounded-sm border border-border bg-surface" />
               </div>
-              <button type="submit" className="py-3 rounded-DEFAULT bg-primary text-on-primary font-label text-label-lg">
+              <button type="submit" className="py-3 rounded-sm bg-primary text-on-dark font-label text-label-lg">
                 Confirm Seva &amp; Generate QR Pass
               </button>
             </form>
@@ -727,17 +522,17 @@ export default function DevoteeMobilePage() {
             <div className="flex flex-col gap-4">
               <h2 className="font-display text-headline-md">{lang === 'ta' ? 'தரிசன பாஸ் & பாஸ்போர்ட்' : 'Darshan Pass & Sankalpa Passport'}</h2>
               {activePass ? (
-                <div className="p-4 rounded-md bg-surface-container-lowest border-2 border-primary text-center flex flex-col gap-2 shadow-card">
+                <div className="p-4 rounded-md bg-surface border-2 border-primary text-center flex flex-col gap-2 shadow-card">
                   <div className="text-label-sm uppercase text-primary-text font-semibold">Offline-Ready QR Darshan Pass</div>
                   <QrPassSvg code={activePass.booking_code} />
                   <div className="font-mono text-title-md font-bold">{activePass.booking_code}</div>
                   <div className="font-medium">{activePass.service_name}</div>
-                  <div className="text-label-sm text-on-surface-variant">
+                  <div className="text-label-sm text-muted">
                     {String(activePass.booking_date).slice(0, 10)} • {activePass.time_slot} • Scan at Temple Counter
                   </div>
                 </div>
               ) : (
-                <div className="p-4 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface-variant">
+                <div className="p-4 rounded-md bg-surface border border-border text-body-md text-muted">
                   No active pass yet. Book a Seva to generate an offline-ready QR pass.
                 </div>
               )}
@@ -746,11 +541,11 @@ export default function DevoteeMobilePage() {
                 <h3 className="font-title text-title-md mb-2">Sankalpa Passport Timeline</h3>
                 <div className="flex flex-col gap-2">
                   {(homeData?.bookings || []).map((b) => (
-                    <div key={`b-${b.id}`} className="p-3 rounded-DEFAULT bg-surface-container-lowest border border-outline-variant flex items-center justify-between gap-2">
+                    <div key={`b-${b.id}`} className="p-3 rounded-sm bg-surface border border-border flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <div className="font-medium truncate">{b.service_name}</div>
-                        <div className="text-label-sm text-on-surface-variant font-mono">
-                          {b.booking_code} • {String(b.booking_date).slice(0, 10)} • {formatINR(b.amount)}
+                        <div className="text-label-sm text-muted tabular-nums">
+                          <span className="font-mono">{b.booking_code}</span> • {String(b.booking_date).slice(0, 10)} • {formatINR(b.amount)}
                         </div>
                       </div>
                       <button
@@ -763,10 +558,10 @@ export default function DevoteeMobilePage() {
                     </div>
                   ))}
                   {(homeData?.donations || []).map((d) => (
-                    <div key={`d-${d.id}`} className="p-3 rounded-DEFAULT bg-surface-container-lowest border border-outline-variant">
+                    <div key={`d-${d.id}`} className="p-3 rounded-sm bg-surface border border-border">
                       <div className="font-medium">{d.cause} (80G Receipt)</div>
-                      <div className="text-label-sm text-on-surface-variant font-mono">
-                        {d.receipt_no} • {formatINR(d.amount)}
+                      <div className="text-label-sm text-muted tabular-nums">
+                        <span className="font-mono">{d.receipt_no}</span> • {formatINR(d.amount)}
                       </div>
                     </div>
                   ))}
@@ -781,29 +576,29 @@ export default function DevoteeMobilePage() {
               <form onSubmit={handleDonate} className="flex flex-col gap-3">
                 <h2 className="font-display text-headline-md">{lang === 'ta' ? 'டிஜிட்டல் உண்டியல் & அன்னதானம்' : 'Digital Hundi & Annadhanam'}</h2>
                 {!user && (
-                  <input type="text" placeholder="Your Full Name *" value={guestDonorName} onChange={(e) => setGuestDonorName(e.target.value)} className="px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest" required />
+                  <input type="text" aria-label="Your full name" placeholder="Your Full Name *" value={guestDonorName} onChange={(e) => setGuestDonorName(e.target.value)} className="px-3 py-2 rounded-sm border border-border bg-surface" required />
                 )}
-                <select value={cause} onChange={(e) => setCause(e.target.value)} className="px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest">
+                <select aria-label="Donation cause" value={cause} onChange={(e) => setCause(e.target.value)} className="px-3 py-2 rounded-sm border border-border bg-surface">
                   <option>Daily Annadhanam</option>
                   <option>Goshala &amp; Cow Care</option>
                   <option>Gopuram Heritage Restoration</option>
                 </select>
                 {cause === 'Daily Annadhanam' && (
                   <div>
-                    <label className="block text-label-sm text-on-surface-variant mb-1">Annadhanam Sponsor Date</label>
-                    <input type="date" value={sponsorDate} onChange={(e) => setSponsorDate(e.target.value)} className="w-full px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest" />
+                    <label htmlFor="mobile-sponsor-date" className="block text-label-sm text-muted mb-1">Annadhanam Sponsor Date</label>
+                    <input id="mobile-sponsor-date" type="date" value={sponsorDate} onChange={(e) => setSponsorDate(e.target.value)} className="w-full px-3 py-2 rounded-sm border border-border bg-surface" />
                   </div>
                 )}
                 <div className="grid grid-cols-3 gap-2">
                   {[251, 501, 1100].map((v) => (
-                    <button type="button" key={v} onClick={() => setAmount(v)} className={`py-2 rounded-DEFAULT border font-mono ${amount === v ? 'bg-primary text-on-primary border-primary' : 'bg-surface-container-lowest border-outline-variant'}`}>
+                    <button type="button" key={v} onClick={() => setAmount(v)} className={`py-2 rounded-sm border tabular-nums ${amount === v ? 'bg-primary text-on-dark border-primary' : 'bg-surface border-border'}`}>
                       ₹{v}
                     </button>
                   ))}
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   {['UPI', 'Card', 'NetBanking'].map((m) => (
-                    <button type="button" key={m} onClick={() => setMethod(m)} className={`py-2 rounded-DEFAULT border text-label-md ${method === m ? 'bg-secondary text-on-secondary border-secondary' : 'bg-surface-container-lowest border-outline-variant'}`}>
+                    <button type="button" key={m} onClick={() => setMethod(m)} className={`py-2 rounded-sm border text-label-md ${method === m ? 'bg-secondary text-on-secondary border-secondary' : 'bg-surface border-border'}`}>
                       {m}
                     </button>
                   ))}
@@ -812,7 +607,7 @@ export default function DevoteeMobilePage() {
                   <input type="checkbox" checked={showOnWall} onChange={(e) => setShowOnWall(e.target.checked)} className="w-4 h-4 accent-primary" />
                   <span>Display my name on Opt-In Donor Wall</span>
                 </label>
-                <button type="submit" className="py-3 rounded-DEFAULT bg-primary text-on-primary font-label text-label-lg">
+                <button type="submit" className="py-3 rounded-sm bg-primary text-on-dark font-label text-label-lg">
                   Donate {formatINR(amount)} (80G Receipt)
                 </button>
               </form>
@@ -833,14 +628,13 @@ export default function DevoteeMobilePage() {
               )}
 
               {donorWall.length > 0 && (
-                <div className="p-3.5 rounded-md bg-surface-container-lowest border border-outline-variant">
+                <div className="p-3.5 rounded-md bg-surface border border-border">
                   <div className="font-title text-title-md mb-2">Opt-In Donor Wall</div>
                   <div className="flex flex-col gap-1.5">
                     {donorWall.slice(0, 5).map((d) => (
-                      <div key={d.id} className="flex justify-between text-label-sm py-1 border-b border-outline-variant/50 last:border-0">
+                      <div key={d.id} className="flex justify-between text-label-sm py-1 border-b border-border/50 last:border-0">
                         <span className="font-medium">{d.donor_name}</span>
-                        <span className="font-mono text-primary-text">{formatINR(d.amount)}</span>
->>>>>>> 86956507ab58bc052d0386c73a498a4985fdd0eb
+                        <span className="tabular-nums text-primary-text">{formatINR(d.amount)}</span>
                       </div>
                     ))}
                   </div>
@@ -854,35 +648,35 @@ export default function DevoteeMobilePage() {
             <div className="flex flex-col gap-4">
               <h2 className="font-display text-headline-md">{lang === 'ta' ? 'சுயவிவரம் & குடும்பம்' : 'Profile, Family & Settings'}</h2>
 
-              <div className="p-3.5 rounded-md bg-surface-container-lowest border border-outline-variant flex items-center justify-between">
+              <div className="p-3.5 rounded-md bg-surface border border-border flex items-center justify-between">
                 <div>
                   <div className="font-title text-title-md">Elderly Large-Text Mode</div>
-                  <div className="text-label-sm text-on-surface-variant">Larger, high-legibility text across app</div>
+                  <div className="text-label-sm text-muted">Larger, high-legibility text across app</div>
                 </div>
                 <input type="checkbox" checked={elderlyMode} onChange={toggleElderlyMode} className="w-5 h-5 accent-primary" />
               </div>
 
-              <div className="p-3.5 rounded-md bg-surface-container-lowest border border-outline-variant flex flex-col gap-2">
+              <div className="p-3.5 rounded-md bg-surface border border-border flex flex-col gap-2">
                 <div className="font-title text-title-md">Family Sankalpa Profiles ({familyList.length})</div>
                 {familyList.map((f) => (
-                  <div key={f.id} className="p-2 rounded bg-surface-container-low text-label-sm flex justify-between">
+                  <div key={f.id} className="p-2 rounded bg-canvas text-label-sm flex justify-between">
                     <span><strong>{f.name}</strong> ({f.relation}) • {f.gotra} / {f.nakshatra}</span>
-                    {f.occasion_date && <span className="font-mono">{f.occasion_date}</span>}
+                    {f.occasion_date && <span className="tabular-nums">{f.occasion_date}</span>}
                   </div>
                 ))}
-                <form onSubmit={handleAddFamily} className="grid grid-cols-2 gap-2 pt-2 border-t border-outline-variant">
-                  <input type="text" placeholder="Member Name *" value={newFamily.name} onChange={(e) => setNewFamily({ ...newFamily, name: e.target.value })} className="px-2.5 py-1.5 rounded border border-outline text-label-md" required />
-                  <input type="text" placeholder="Relation" value={newFamily.relation} onChange={(e) => setNewFamily({ ...newFamily, relation: e.target.value })} className="px-2.5 py-1.5 rounded border border-outline text-label-md" />
-                  <input type="text" placeholder="Gotra" value={newFamily.gotra} onChange={(e) => setNewFamily({ ...newFamily, gotra: e.target.value })} className="px-2.5 py-1.5 rounded border border-outline text-label-md" />
-                  <input type="text" placeholder="Nakshatra" value={newFamily.nakshatra} onChange={(e) => setNewFamily({ ...newFamily, nakshatra: e.target.value })} className="px-2.5 py-1.5 rounded border border-outline text-label-md" />
-                  <button type="submit" className="col-span-2 py-2 rounded bg-primary text-on-primary text-label-md">Add Family Member</button>
+                <form onSubmit={handleAddFamily} className="grid grid-cols-2 gap-2 pt-2 border-t border-border">
+                  <input type="text" aria-label="Family member name" placeholder="Member Name *" value={newFamily.name} onChange={(e) => setNewFamily({ ...newFamily, name: e.target.value })} className="px-2.5 py-1.5 rounded border border-border text-label-md" required />
+                  <input type="text" aria-label="Relation" placeholder="Relation" value={newFamily.relation} onChange={(e) => setNewFamily({ ...newFamily, relation: e.target.value })} className="px-2.5 py-1.5 rounded border border-border text-label-md" />
+                  <input type="text" aria-label="Family member gotra" placeholder="Gotra" value={newFamily.gotra} onChange={(e) => setNewFamily({ ...newFamily, gotra: e.target.value })} className="px-2.5 py-1.5 rounded border border-border text-label-md" />
+                  <input type="text" aria-label="Family member nakshatra" placeholder="Nakshatra" value={newFamily.nakshatra} onChange={(e) => setNewFamily({ ...newFamily, nakshatra: e.target.value })} className="px-2.5 py-1.5 rounded border border-border text-label-md" />
+                  <button type="submit" className="col-span-2 py-2 rounded bg-primary text-on-dark text-label-md">Add Family Member</button>
                 </form>
               </div>
 
-              <form onSubmit={handleSendMessage} className="p-3.5 rounded-md bg-surface-container-lowest border border-outline-variant flex flex-col gap-2">
+              <form onSubmit={handleSendMessage} className="p-3.5 rounded-md bg-surface border border-border flex flex-col gap-2">
                 <div className="font-title text-title-md">Ask Priest / Seva Desk</div>
-                <input type="text" placeholder="Subject" value={msgForm.subject} onChange={(e) => setMsgForm({ ...msgForm, subject: e.target.value })} className="px-3 py-1.5 rounded border border-outline" required />
-                <textarea rows={2} placeholder="Your Sankalpa question..." value={msgForm.message} onChange={(e) => setMsgForm({ ...msgForm, message: e.target.value })} className="px-3 py-1.5 rounded border border-outline" required />
+                <input type="text" aria-label="Message subject" placeholder="Subject" value={msgForm.subject} onChange={(e) => setMsgForm({ ...msgForm, subject: e.target.value })} className="px-3 py-1.5 rounded border border-border" required />
+                <textarea rows={2} aria-label="Sankalpa question" placeholder="Your Sankalpa question…" value={msgForm.message} onChange={(e) => setMsgForm({ ...msgForm, message: e.target.value })} className="px-3 py-1.5 rounded border border-border" required />
                 <button type="submit" className="py-2 rounded bg-secondary text-on-secondary text-label-md font-label">Send to Desk</button>
               </form>
             </div>
@@ -893,18 +687,18 @@ export default function DevoteeMobilePage() {
             <div className="flex flex-col gap-4">
               <h2 className="font-display text-headline-md">Devotee Sign In</h2>
               {loginError && (
-                <div className="p-2.5 rounded bg-error-container text-on-error-container text-body-md">{loginError}</div>
+                <div role="alert" className="p-2.5 rounded bg-error-container text-on-error-container text-body-md">{loginError}</div>
               )}
-              <form onSubmit={handleMobileLogin} className="flex flex-col gap-3 bg-surface-container-lowest p-4 rounded-md border border-outline-variant">
-                <input type="email" placeholder="Email" value={loginForm.email} onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" required />
-                <input type="password" placeholder="Password" value={loginForm.password} onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" required />
-                <button type="submit" className="py-2.5 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md">Sign In</button>
+              <form onSubmit={handleMobileLogin} className="flex flex-col gap-3 bg-surface p-4 rounded-md border border-border">
+                <input type="email" aria-label="Email" autoComplete="email" spellCheck={false} placeholder="Email" value={loginForm.email} onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })} className="px-3 py-2 rounded-sm border border-border" required />
+                <input type="password" aria-label="Password" autoComplete="current-password" placeholder="Password" value={loginForm.password} onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })} className="px-3 py-2 rounded-sm border border-border" required />
+                <button type="submit" className="py-2.5 rounded-sm bg-primary text-on-dark hover:bg-primary-hover transition-colors font-label text-label-md">Sign In</button>
               </form>
               {demoEnabled && (
                 <button
                   type="button"
                   onClick={() => login('devotee@templeos.in', 'Temple@123').then(() => setTab('home')).catch(() => {})}
-                  className="py-2 rounded-DEFAULT border border-outline bg-surface-container-low text-label-md"
+                  className="py-2 rounded-sm border border-border bg-canvas text-label-md"
                 >
                   Demo Devotee Sign In (Testing Mode)
                 </button>
@@ -913,24 +707,14 @@ export default function DevoteeMobilePage() {
           )}
         </div>
 
-<<<<<<< HEAD
-        {/* Bottom Navigation (visible on mobile or Phone Frame preview) */}
-        <nav className={`bg-surface-container-lowest border-t border-outline-variant grid grid-cols-3 py-2 ${phonePreview ? '' : 'md:hidden sticky bottom-0'}`}>
-          {[
-            { id: 'home', icon: 'home', label: 'Home' },
-            { id: 'donate', icon: 'volunteer_activism', label: 'Donate' },
-            { id: 'messages', icon: 'chat', label: 'Seva Chat' },
-          ].map((b) => (
-=======
         {/* Bottom Navigation */}
-        <nav className={`bg-surface-container-lowest border-t border-outline-variant grid ${user ? 'grid-cols-5' : 'grid-cols-3'} py-2`}>
+        <nav className={`bg-surface border-t border-border grid ${user ? 'grid-cols-5' : 'grid-cols-3'} py-2`}>
           {navTabs.map((b) => (
->>>>>>> 86956507ab58bc052d0386c73a498a4985fdd0eb
             <button
               key={b.id}
               onClick={() => setTab(b.id)}
               className={`flex flex-col items-center gap-0.5 py-1 text-label-sm ${
-                tab === b.id ? 'text-primary-text font-semibold' : 'text-on-surface-variant'
+                tab === b.id ? 'text-primary-text font-semibold' : 'text-muted'
               }`}
             >
               <span className="material-symbols-outlined text-[20px]">{b.icon}</span>

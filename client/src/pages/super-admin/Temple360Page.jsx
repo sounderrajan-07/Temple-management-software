@@ -4,6 +4,7 @@ import { api, formatINR } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import TempleCustomizationTab from '../../components/TempleCustomizationTab';
 import PlanEditorModal from '../../components/PlanEditorModal';
+import { Modal } from '../../components/ui';
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
@@ -38,10 +39,36 @@ export default function Temple360Page() {
   const [impReason, setImpReason] = useState('');
   const [showImpModal, setShowImpModal] = useState(false);
   const [toast, setToast] = useState('');
+  const [piiRevealed, setPiiRevealed] = useState(false);
 
   function showToast(msg) {
     setToast(msg);
     setTimeout(() => setToast(''), 3500);
+  }
+
+  function maskEmail(value) {
+    if (!value) return '—';
+    const str = String(value);
+    const [local, domain] = str.split('@');
+    if (!domain) return maskPhone(str);
+    const visible = local.slice(0, Math.min(2, local.length));
+    return `${visible}${'*'.repeat(Math.max(3, local.length - visible.length))}@${domain}`;
+  }
+
+  function maskPhone(value) {
+    if (!value) return '—';
+    const str = String(value).trim();
+    if (str.length <= 4) return '••••';
+    return `${'•'.repeat(Math.min(6, Math.max(4, str.length - 4)))}${str.slice(-4)}`;
+  }
+
+  function maskContact(value) {
+    if (!value) return '';
+    return String(value).includes('@') ? maskEmail(value) : maskPhone(value);
+  }
+
+  function displayContact(value) {
+    return piiRevealed ? value || '—' : maskContact(value) || '—';
   }
 
   function load() {
@@ -58,7 +85,7 @@ export default function Temple360Page() {
     api.get('/super/plans').then(setPlans).catch(() => {});
   }, [id]);
 
-  if (!data) return <div className="p-8 text-on-surface-variant">Loading Temple 360...</div>;
+  if (!data) return <div className="p-8 text-muted">Loading Temple 360...</div>;
 
   const { temple, kpis, subscription, subscriptionsHistory, invoices, users, auditLogs, tickets } = data;
 
@@ -147,7 +174,7 @@ export default function Temple360Page() {
     e.preventDefault();
     try {
       const res = await api.post(`/super/impersonate/${id}`, { reason: impReason });
-      startImpersonation(res.token, res.user);
+      startImpersonation(res.token, res.user, res.expiresAt);
       setShowImpModal(false);
       navigate('/admin/overview');
     } catch (err) {
@@ -158,32 +185,32 @@ export default function Temple360Page() {
   return (
     <div className="flex flex-col gap-6">
       {/* Top Header */}
-      <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-surface border border-border rounded-md p-5 shadow-card flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <img
             src={temple.branding?.logo_url || '/images/asset_1.png'}
             alt={temple.name}
-            className="w-14 h-14 rounded-md object-cover border border-outline-variant"
+            className="w-14 h-14 rounded-md object-cover border border-border"
           />
           <div>
             <div className="flex items-center gap-2">
-              <Link to="/super/temples" className="text-label-md text-primary-text hover:underline">
+              <Link to="/super/temples" className="min-h-[44px] inline-flex items-center text-label-md text-primary-text hover:underline">
                 ← All Temples
               </Link>
               <span
-                className={`px-2.5 py-0.5 rounded-full text-label-sm capitalize ${
+                className={`px-2.5 py-0.5 rounded-pill text-label-sm font-label font-semibold capitalize border ${
                   temple.status === 'verified'
-                    ? 'bg-status-confirmed-bg text-status-confirmed'
+                    ? 'bg-status-confirmed-bg text-status-confirmed border-status-confirmed/30'
                     : temple.status === 'suspended' || temple.status === 'rejected'
-                    ? 'bg-status-cancelled-bg text-status-cancelled'
-                    : 'bg-status-pending-bg text-status-pending'
+                    ? 'bg-status-cancelled-bg text-status-cancelled border-status-cancelled/30'
+                    : 'bg-status-pending-bg text-status-pending border-status-pending/30'
                 }`}
               >
                 {temple.status}
               </span>
             </div>
-            <h1 className="font-display text-headline-lg text-on-surface mt-1">{temple.name}</h1>
-            <div className="text-body-md text-on-surface-variant">
+            <h1 className="font-display text-headline-lg text-ink mt-1">{temple.name}</h1>
+            <div className="text-body-md text-muted">
               {temple.city}, {temple.state} • Slug: <span className="font-mono">/{temple.slug}</span> • Plan:{' '}
               <strong>{temple.plan_name || 'None'}</strong>
             </div>
@@ -196,23 +223,45 @@ export default function Temple360Page() {
               {toast}
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => setPiiRevealed((v) => !v)}
+            aria-pressed={piiRevealed}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-pill border font-label text-label-md transition-colors ${
+              piiRevealed
+                ? 'border-status-pending/40 bg-status-pending-bg text-status-pending'
+                : 'border-status-review/30 bg-status-review-bg text-status-review'
+            }`}
+            title="Toggle masking of emails, phone numbers and trustee contact details"
+          >
+            <span className="material-symbols-outlined text-[18px]">
+              {piiRevealed ? 'visibility_off' : 'visibility'}
+            </span>
+            {piiRevealed ? 'Hide PII' : 'Reveal PII'}
+          </button>
+          {!piiRevealed && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-status-review-bg text-status-review border border-status-review/30 text-label-sm font-label font-semibold">
+              <span className="material-symbols-outlined text-[14px]">shield</span>
+              PII Masked
+            </span>
+          )}
           <Link
             to={`/website/${temple.slug}`}
-            className="px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface-container-low font-label text-label-md"
+            className="px-3.5 py-2 rounded-pill border border-border bg-surface text-ink font-label text-label-md hover:bg-canvas transition-colors"
           >
             Open Website
           </Link>
           {temple.status === 'suspended' || temple.status === 'inactive' ? (
             <button
               onClick={() => handleStatus('verified')}
-              className="px-4 py-2 rounded-DEFAULT bg-status-confirmed text-white font-label text-label-md"
+              className="px-4 py-2 rounded-pill bg-status-confirmed text-white font-label text-label-md"
             >
               Reactivate Temple
             </button>
           ) : (
             <button
               onClick={() => setShowSuspendBox(true)}
-              className="px-4 py-2 rounded-DEFAULT bg-error text-white font-label text-label-md"
+              className="px-4 py-2 rounded-pill bg-status-cancelled text-white font-label text-label-md"
             >
               Suspend Temple
             </button>
@@ -221,33 +270,35 @@ export default function Temple360Page() {
       </div>
 
       {showSuspendBox && (
-        <div className="p-4 rounded-md bg-error-container/50 border border-error/30 flex flex-wrap items-center gap-3">
+        <div className="p-4 rounded-md bg-status-cancelled-bg border border-status-cancelled/30 flex flex-wrap items-center gap-3">
           <input
             type="text"
-            placeholder="Suspension reason (required)..."
+            placeholder="Suspension reason (required)…"
             value={suspendReason}
             onChange={(e) => setSuspendReason(e.target.value)}
-            className="flex-1 min-w-[240px] px-3 py-2 rounded-DEFAULT border border-outline bg-white"
+            className="flex-1 min-w-[240px] px-3.5 py-2 rounded-pill border border-border bg-surface text-ink focus:outline-none focus:ring-2 focus:ring-accent/40"
           />
-          <button onClick={() => handleStatus('suspended')} className="px-4 py-2 rounded-DEFAULT bg-error text-white text-label-md">
+          <button onClick={() => handleStatus('suspended')} className="px-4 py-2 rounded-pill bg-status-cancelled text-white text-label-md">
             Confirm Suspend
           </button>
-          <button onClick={() => setShowSuspendBox(false)} className="px-3 py-2 rounded-DEFAULT border border-outline text-label-md">
+          <button onClick={() => setShowSuspendBox(false)} className="px-4 py-2 rounded-pill border border-border text-label-md hover:bg-canvas">
             Cancel
           </button>
         </div>
       )}
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-1.5 border-b border-outline-variant pb-2">
+      <div className="flex flex-wrap gap-1.5 border-b border-border pb-3" role="tablist" aria-label="Temple 360 sections">
         {TABS.map((t) => (
           <button
             key={t.id}
+            role="tab"
+            aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`px-3.5 py-2 rounded-DEFAULT font-label text-label-md ${
+            className={`px-4 py-2 rounded-pill font-label text-label-md transition-colors ${
               tab === t.id
-                ? 'bg-primary-container text-on-primary-container'
-                : 'text-on-surface-variant hover:bg-surface-container-low'
+                ? 'bg-primary text-on-dark border border-primary'
+                : 'text-muted border border-transparent hover:bg-canvas hover:text-ink'
             }`}
           >
             {t.label}
@@ -266,9 +317,9 @@ export default function Temple360Page() {
             { label: 'Storage Used', val: `${kpis.storageBytes} MB` },
             { label: 'Subscription', val: subscription?.status || 'none' },
           ].map((k) => (
-            <div key={k.label} className="bg-surface-container-lowest border border-outline-variant rounded-md p-4 shadow-sm">
-              <div className="text-label-md text-on-surface-variant">{k.label}</div>
-              <div className="font-display text-headline-md text-on-surface mt-1 capitalize">{k.val}</div>
+            <div key={k.label} className="bg-surface border border-border rounded-md p-4 shadow-card">
+              <div className="text-label-md text-muted">{k.label}</div>
+              <div className="font-display text-headline-md text-ink mt-1 capitalize">{k.val}</div>
             </div>
           ))}
         </div>
@@ -276,7 +327,7 @@ export default function Temple360Page() {
 
       {/* Tab: Profile (View + Edit Every Field) */}
       {tab === 'profile' && (
-        <form onSubmit={saveProfile} className="bg-surface-container-lowest border border-outline-variant rounded-md p-6 shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <form onSubmit={saveProfile} className="bg-surface border border-border rounded-md p-6 shadow-card grid grid-cols-1 sm:grid-cols-2 gap-4">
           {[
             ['name', 'Temple Name (EN)'],
             ['name_local', 'Temple Name (Local)'],
@@ -296,19 +347,39 @@ export default function Temple360Page() {
             ['reg_number', 'Registration Number'],
             ['trustee_name', 'Trustee Name'],
             ['trustee_phone', 'Trustee Phone'],
-          ].map(([field, label]) => (
-            <div key={field}>
-              <label className="block text-label-md text-on-surface-variant mb-1">{label}</label>
-              <input
-                type="text"
-                value={editForm[field] || ''}
-                onChange={(e) => setEditForm({ ...editForm, [field]: e.target.value })}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
-              />
-            </div>
-          ))}
+          ].map(([field, label]) => {
+            const isPiiField = ['phone', 'email', 'trustee_phone'].includes(field);
+            const isLockedPii = isPiiField && !piiRevealed;
+            return (
+              <div key={field}>
+                <label className="flex items-center justify-between text-label-md text-muted mb-1.5">
+                  <span>{label}</span>
+                  {isPiiField && (
+                    <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-pill text-[10px] font-label font-semibold uppercase tracking-wide ${isLockedPii ? 'bg-status-review-bg text-status-review' : 'bg-status-pending-bg text-status-pending'}`}>
+                      <span className="material-symbols-outlined text-[12px]">{isLockedPii ? 'lock' : 'lock_open'}</span>
+                      {isLockedPii ? 'Masked' : 'PII'}
+                    </span>
+                  )}
+                </label>
+                <input
+                  type="text"
+                  value={isLockedPii ? maskContact(editForm[field]) : editForm[field] || ''}
+                  readOnly={isLockedPii}
+                  onChange={(e) => setEditForm({ ...editForm, [field]: e.target.value })}
+                  placeholder={isLockedPii ? 'Reveal PII to view' : ''}
+                  className={`w-full px-3 py-2 rounded-sm border border-border bg-surface text-ink focus:outline-none focus:ring-2 focus:ring-accent/40 ${
+                    isLockedPii ? 'font-mono text-muted bg-canvas cursor-not-allowed' : ''
+                  }`}
+                />
+              </div>
+            );
+          })}
+          <div className="sm:col-span-2 text-label-sm text-muted flex items-center gap-1.5">
+            <span className="material-symbols-outlined text-[16px] text-status-review">shield</span>
+            Contact PII is masked by default. Use <strong className="font-semibold text-ink">Reveal PII</strong> in the header to view or edit phone and email fields.
+          </div>
           <div className="sm:col-span-2 flex justify-end pt-2">
-            <button type="submit" className="px-5 py-2.5 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md">
+            <button type="submit" className="px-5 py-2.5 rounded-pill bg-accent-cta text-on-dark hover:bg-primary-hover transition-colors font-label text-label-md">
               Save Temple Profile
             </button>
           </div>
@@ -317,32 +388,32 @@ export default function Temple360Page() {
 
       {/* Tab: Verification */}
       {tab === 'verification' && (
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-4">
+        <div className="bg-surface border border-border rounded-md p-6 shadow-card flex flex-col gap-4">
           <div className="text-title-md">
             Current Verification Status: <strong className="capitalize">{temple.verification_status}</strong>
           </div>
-          <div className="p-4 rounded-DEFAULT bg-surface-container-low border border-outline-variant">
+          <div className="p-4 rounded-sm bg-canvas border border-border">
             <div className="text-label-md font-semibold mb-2">Document Checklist</div>
             <ul className="text-body-md flex flex-col gap-1.5">
               <li>• Trust Deed / HRCE Registration: <span className="font-mono">{temple.reg_number || 'Not provided'}</span></li>
-              <li>• Primary Contact: {temple.phone || '—'} • {temple.email || '—'}</li>
+              <li>• Primary Contact: {displayContact(temple.phone)} • {displayContact(temple.email)}</li>
             </ul>
           </div>
           <textarea
             rows={3}
-            placeholder="Verification notes / reason for rejection or requested changes..."
+            placeholder="Verification notes / reason for rejection or requested changes…"
             value={verifNotes}
             onChange={(e) => setVerifNotes(e.target.value)}
-            className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+            className="w-full px-3.5 py-2 rounded-sm border border-border bg-surface text-ink focus:outline-none focus:ring-2 focus:ring-accent/40"
           />
           <div className="flex flex-wrap gap-2">
-            <button onClick={() => handleVerification('verified')} className="px-4 py-2 rounded-DEFAULT bg-status-confirmed text-white text-label-md">
+            <button onClick={() => handleVerification('verified')} className="px-4 py-2 rounded-pill bg-status-confirmed text-white text-label-md">
               Approve &amp; Verify
             </button>
-            <button onClick={() => handleVerification('changes_requested')} className="px-4 py-2 rounded-DEFAULT bg-status-pending text-white text-label-md">
+            <button onClick={() => handleVerification('changes_requested')} className="px-4 py-2 rounded-pill bg-status-pending text-white text-label-md">
               Request Changes
             </button>
-            <button onClick={() => handleVerification('rejected')} className="px-4 py-2 rounded-DEFAULT bg-error text-white text-label-md">
+            <button onClick={() => handleVerification('rejected')} className="px-4 py-2 rounded-pill bg-status-cancelled text-white text-label-md">
               Reject
             </button>
           </div>
@@ -352,25 +423,25 @@ export default function Temple360Page() {
       {/* Tab: Subscription */}
       {tab === 'subscription' && (
         <div className="flex flex-col gap-5">
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm flex flex-col gap-4">
+          <div className="bg-surface border border-border rounded-md p-5 shadow-card flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <div className="text-label-md text-on-surface-variant">Current Plan</div>
+                <div className="text-label-md text-muted">Current Plan</div>
                 <div className="font-display text-headline-md">{temple.plan_name || 'None'}</div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowCustomPlanModal(true)}
-                className="px-3.5 py-2 rounded-DEFAULT border border-secondary text-secondary font-label text-label-md hover:bg-secondary-container/40"
+                className="px-4 py-2 rounded-pill border border-border text-accent-text font-label text-label-md hover:bg-canvas"
               >
                 + Create Custom Plan for This Temple
               </button>
             </div>
-            <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-outline-variant">
+            <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-border">
               <select
                 value={selectedPlanId}
                 onChange={(e) => setSelectedPlanId(e.target.value)}
-                className="px-3 py-2 rounded-DEFAULT border border-outline"
+                className="px-3 py-2 rounded-sm border border-border bg-surface text-ink"
               >
                 {plans.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -381,7 +452,7 @@ export default function Temple360Page() {
               <select
                 value={billingCycle}
                 onChange={(e) => setBillingCycle(e.target.value)}
-                className="px-3 py-2 rounded-DEFAULT border border-outline"
+                className="px-3 py-2 rounded-sm border border-border bg-surface text-ink"
               >
                 <option value="monthly">Monthly</option>
                 <option value="yearly">Annual</option>
@@ -391,12 +462,12 @@ export default function Temple360Page() {
                 placeholder="Coupon code (optional)"
                 value={couponCode}
                 onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                className="px-3 py-2 rounded-DEFAULT border border-outline font-mono w-44"
+                className="px-3.5 py-2 rounded-pill border border-border bg-surface text-ink font-mono w-44"
               />
               <button
                 type="button"
                 onClick={previewCoupon}
-                className="px-3 py-2 rounded-DEFAULT border border-outline text-label-md"
+                className="px-4 py-2 rounded-pill border border-border text-label-md hover:bg-canvas"
               >
                 Check Coupon
               </button>
@@ -412,13 +483,13 @@ export default function Temple360Page() {
               <button
                 type="button"
                 onClick={() => handleAssignPlan(selectedPlanId)}
-                className="px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md"
+                className="px-4 py-2 rounded-pill bg-accent-cta text-on-dark hover:bg-primary-hover transition-colors font-label text-label-md"
               >
                 Change Plan
               </button>
             </div>
             {couponPreview && (
-              <div className={`text-label-md p-2.5 rounded ${couponPreview.error ? 'bg-error-container text-on-error-container' : 'bg-status-confirmed-bg text-status-confirmed'}`}>
+              <div className={`text-label-md p-2.5 rounded ${couponPreview.error ? 'bg-status-cancelled-bg text-status-cancelled border border-status-cancelled/30' : 'bg-status-confirmed-bg text-status-confirmed border border-status-confirmed/30'}`}>
                 {couponPreview.error
                   ? couponPreview.error
                   : `Coupon ${couponPreview.coupon.code} valid: Subtotal ${formatINR(couponPreview.subtotal)} − Discount ${formatINR(couponPreview.discountAmount)} = Final ${formatINR(couponPreview.finalAmount)}`}
@@ -426,12 +497,12 @@ export default function Temple360Page() {
             )}
           </div>
 
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
+          <div className="bg-surface border border-border rounded-md p-5 shadow-card">
             <h3 className="font-title text-title-lg mb-3">Subscription History ({subscriptionsHistory.length})</h3>
             {subscriptionsHistory.length === 0 ? (
-              <div className="text-body-md text-on-surface-variant">No subscription history recorded yet.</div>
+              <div className="text-body-md text-muted">No subscription history recorded yet.</div>
             ) : (
-              <div className="divide-y divide-outline-variant">
+              <div className="divide-y divide-border">
                 {subscriptionsHistory.map((s) => (
                   <div key={s.id} className="py-2.5 flex justify-between text-body-md">
                     <span>{s.plan_name} ({s.billing_cycle}) — <strong className="capitalize">{s.status}</strong></span>
@@ -442,12 +513,12 @@ export default function Temple360Page() {
             )}
           </div>
 
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
+          <div className="bg-surface border border-border rounded-md p-5 shadow-card">
             <h3 className="font-title text-title-lg mb-3">Invoices ({invoices.length})</h3>
             {invoices.length === 0 ? (
-              <div className="text-body-md text-on-surface-variant">No invoices generated yet.</div>
+              <div className="text-body-md text-muted">No invoices generated yet.</div>
             ) : (
-              <div className="divide-y divide-outline-variant">
+              <div className="divide-y divide-border">
                 {invoices.map((inv) => (
                   <div key={inv.id} className="py-2.5 flex flex-wrap justify-between gap-2 text-body-md">
                     <div>
@@ -457,11 +528,11 @@ export default function Temple360Page() {
                           {inv.coupon_code} (-{formatINR(inv.discount_amount)})
                         </span>
                       )}
-                      {inv.notes && <div className="text-label-sm text-on-surface-variant">{inv.notes}</div>}
+                      {inv.notes && <div className="text-label-sm text-muted">{inv.notes}</div>}
                     </div>
                     <span>
                       {inv.discount_amount > 0 && (
-                        <span className="line-through text-on-surface-variant mr-2 font-mono text-label-sm">
+                        <span className="line-through text-muted mr-2 font-mono text-label-sm">
                           {formatINR(inv.subtotal)}
                         </span>
                       )}
@@ -483,20 +554,20 @@ export default function Temple360Page() {
             <button
               type="button"
               onClick={() => { setImpReason(''); setShowImpModal(true); }}
-              className="px-4 py-2 rounded-DEFAULT bg-secondary text-on-secondary font-label text-label-md"
+              className="px-4 py-2 rounded-pill bg-status-review text-on-dark font-label text-label-md hover:opacity-90 transition-opacity"
             >
               Login as Temple Admin (30m Support Session)
             </button>
           </div>
           {tempPwdInfo && (
             <div className="p-4 rounded-md bg-primary-container border border-primary/30 text-body-md">
-              Temporary password for <strong>{tempPwdInfo.user.email}</strong>:{' '}
-              <span className="font-mono font-semibold bg-white px-2 py-0.5 rounded border">{tempPwdInfo.tempPassword}</span>
+              Temporary password for <strong>{displayContact(tempPwdInfo.user.email)}</strong>:{' '}
+              <span className="font-mono font-semibold bg-canvas text-ink px-2 py-0.5 rounded border border-border">{tempPwdInfo.tempPassword}</span>
             </div>
           )}
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
+          <div className="bg-surface border border-border rounded-md shadow-card overflow-hidden">
             <table className="w-full text-left text-body-md">
-              <thead className="bg-surface-container-low text-label-md text-on-surface-variant">
+              <thead className="bg-canvas text-label-md text-muted">
                 <tr>
                   <th className="px-5 py-3">Name</th>
                   <th className="px-5 py-3">Email</th>
@@ -505,11 +576,11 @@ export default function Temple360Page() {
                   <th className="px-5 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-outline-variant">
+              <tbody className="divide-y divide-border">
                 {users.map((u) => (
                   <tr key={u.id}>
                     <td className="px-5 py-3 font-medium">{u.full_name}</td>
-                    <td className="px-5 py-3">{u.email}</td>
+                    <td className="px-5 py-3 font-mono text-label-md">{displayContact(u.email)}</td>
                     <td className="px-5 py-3 capitalize">{u.role.replace('_', ' ')}</td>
                     <td className="px-5 py-3">
                       <span className={`px-2 py-0.5 rounded-full text-label-sm ${u.is_active ? 'bg-status-confirmed-bg text-status-confirmed' : 'bg-status-cancelled-bg text-status-cancelled'}`}>
@@ -517,10 +588,10 @@ export default function Temple360Page() {
                       </span>
                     </td>
                     <td className="px-5 py-3 text-right flex justify-end gap-2">
-                      <button onClick={() => resetUserPassword(u)} className="px-2.5 py-1 rounded border border-outline text-label-sm">
+                      <button onClick={() => resetUserPassword(u)} className="px-2.5 py-1 rounded-pill border border-border text-label-sm hover:bg-canvas transition-colors">
                         Reset Password
                       </button>
-                      <button onClick={() => toggleUserActive(u)} className="px-2.5 py-1 rounded border border-outline text-label-sm">
+                      <button onClick={() => toggleUserActive(u)} className="px-2.5 py-1 rounded-pill border border-border text-label-sm hover:bg-canvas transition-colors">
                         {u.is_active ? 'Deactivate' : 'Activate'}
                       </button>
                     </td>
@@ -528,7 +599,7 @@ export default function Temple360Page() {
                 ))}
                 {users.length === 0 && (
                   <tr>
-                    <td colSpan="5" className="px-5 py-6 text-center text-on-surface-variant">No users assigned to this temple yet.</td>
+                    <td colSpan="5" className="px-5 py-6 text-center text-muted">No users assigned to this temple yet.</td>
                   </tr>
                 )}
               </tbody>
@@ -544,9 +615,9 @@ export default function Temple360Page() {
 
       {/* Tab: Activity (Audit Logs) */}
       {tab === 'activity' && (
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
+        <div className="bg-surface border border-border rounded-md shadow-card overflow-hidden">
           <table className="w-full text-left text-body-md">
-            <thead className="bg-surface-container-low text-label-md text-on-surface-variant">
+            <thead className="bg-canvas text-label-md text-muted">
               <tr>
                 <th className="px-5 py-3">Timestamp</th>
                 <th className="px-5 py-3">Actor</th>
@@ -554,18 +625,18 @@ export default function Temple360Page() {
                 <th className="px-5 py-3">Details</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-outline-variant">
+            <tbody className="divide-y divide-border">
               {auditLogs.map((l) => (
                 <tr key={l.id}>
                   <td className="px-5 py-3 font-mono text-label-sm">{new Date(l.created_at).toLocaleString('en-IN')}</td>
-                  <td className="px-5 py-3">{l.actor_email}</td>
+                  <td className="px-5 py-3 font-mono text-label-md">{displayContact(l.actor_email)}</td>
                   <td className="px-5 py-3 font-mono text-label-md">{l.action}</td>
-                  <td className="px-5 py-3 text-label-sm text-on-surface-variant">{JSON.stringify(l.new_value || {})}</td>
+                  <td className="px-5 py-3 text-label-sm text-muted">{JSON.stringify(l.new_value || {})}</td>
                 </tr>
               ))}
               {auditLogs.length === 0 && (
                 <tr>
-                  <td colSpan="4" className="px-5 py-6 text-center text-on-surface-variant">No audit events recorded for this temple yet.</td>
+                  <td colSpan="4" className="px-5 py-6 text-center text-muted">No audit events recorded for this temple yet.</td>
                 </tr>
               )}
             </tbody>
@@ -575,21 +646,21 @@ export default function Temple360Page() {
 
       {/* Tab: Support */}
       {tab === 'support' && (
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
-          <div className="px-5 py-3 border-b border-outline-variant flex justify-between items-center">
+        <div className="bg-surface border border-border rounded-md shadow-card overflow-hidden">
+          <div className="px-5 py-3 border-b border-border flex justify-between items-center">
             <h3 className="font-title text-title-lg">Support Tickets ({tickets.length})</h3>
             <Link to="/super/tickets" className="text-label-md text-primary-text hover:underline">Open Tickets Desk →</Link>
           </div>
           {tickets.length === 0 ? (
-            <div className="p-6 text-body-md text-on-surface-variant">No support tickets for this temple yet.</div>
+            <div className="p-6 text-body-md text-muted">No support tickets for this temple yet.</div>
           ) : (
-            <div className="divide-y divide-outline-variant">
+            <div className="divide-y divide-border">
               {tickets.map((t) => (
                 <div key={t.id} className="px-5 py-3 flex justify-between items-center text-body-md">
                   <div>
                     <span className="font-mono text-label-sm text-primary-text mr-2">{t.ticket_code}</span>
                     <strong>{t.subject}</strong>
-                    {t.is_sla_breached && <span className="ml-2 px-1.5 py-0.5 rounded bg-error text-white text-[10px]">SLA BREACHED</span>}
+                    {t.is_sla_breached && <span className="ml-2 px-1.5 py-0.5 rounded bg-status-cancelled text-white text-[10px]">SLA BREACHED</span>}
                   </div>
                   <span className="capitalize text-label-md">{t.priority} • {t.status.replace('_', ' ')}</span>
                 </div>
@@ -613,28 +684,44 @@ export default function Temple360Page() {
         />
       )}
 
-      {showImpModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <form onSubmit={handleImpersonate} className="bg-surface-container-lowest rounded-md p-6 max-w-md w-full flex flex-col gap-3">
-            <h3 className="font-display text-headline-md">Support Impersonation: {temple.name}</h3>
-            <p className="text-body-md text-on-surface-variant">
-              This creates a 30-minute time-boxed session. All actions are audit-logged under both your identity and the temple admin. Finance edits are blocked.
-            </p>
-            <input
-              type="text"
-              placeholder="Support ticket / reason (required) *"
-              value={impReason}
-              onChange={(e) => setImpReason(e.target.value)}
-              className="px-3 py-2 rounded-DEFAULT border border-outline"
-              required
-            />
-            <div className="flex justify-end gap-2 mt-2">
-              <button type="button" onClick={() => setShowImpModal(false)} className="px-4 py-2 rounded-DEFAULT border border-outline">Cancel</button>
-              <button type="submit" className="px-4 py-2 rounded-DEFAULT bg-secondary text-on-secondary font-label">Start Support Session</button>
-            </div>
-          </form>
-        </div>
-      )}
+      <Modal
+        open={showImpModal}
+        onClose={() => setShowImpModal(false)}
+        title={`Support Impersonation: ${temple?.name || ''}`}
+      >
+        <form onSubmit={handleImpersonate} className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-pill bg-status-review-bg text-status-review border border-status-review/30 text-label-sm font-label font-semibold">
+              <span className="material-symbols-outlined text-[15px]">support_agent</span>
+              Support Grant
+            </span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-pill bg-status-review text-on-dark text-label-sm font-label font-semibold">
+              <span className="material-symbols-outlined text-[14px]">lock</span>
+              Finance Locked
+            </span>
+          </div>
+          <p className="text-body-md text-muted">
+            This creates a 30-minute time-boxed session with a live expiry timer in the top banner. All actions are audit-logged under both your identity and the temple admin. Finance edits are blocked.
+          </p>
+          <div className="p-3 rounded-md bg-status-review-bg/60 border border-status-review/20 text-label-md text-status-review flex items-start gap-2">
+            <span className="material-symbols-outlined text-[18px] shrink-0">timer</span>
+            <span>Session expires automatically after 30:00 and can be ended anytime with <strong>Exit Support Session</strong>.</span>
+          </div>
+          <input
+            type="text"
+            aria-label="Support ticket or reason"
+            placeholder="Support ticket / reason (required) *"
+            value={impReason}
+            onChange={(e) => setImpReason(e.target.value)}
+            className="px-3 py-2 min-h-[44px] rounded-sm border border-border bg-surface text-ink"
+            required
+          />
+          <div className="flex justify-end gap-2 mt-2">
+            <button type="button" onClick={() => setShowImpModal(false)} className="px-4 py-2 min-h-[44px] rounded-pill border border-border bg-surface text-ink text-label-md">Cancel</button>
+            <button type="submit" className="px-4 py-2 min-h-[44px] rounded-pill bg-status-review text-on-dark font-label text-label-md hover:opacity-90 transition-opacity">Start Support Session</button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

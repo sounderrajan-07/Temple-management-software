@@ -3,7 +3,7 @@ import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../context/I18nContext';
 import { useToast } from '../../context/ToastContext';
-import { Button, EmptyState, StatusBadge } from '../../components/ui';
+import { Button, EmptyState, FormField, StatusBadge } from '../../components/ui';
 
 const PREP_ITEMS = [
   { key: 'kalasam', en: 'Kalasam & Sacred Water', ta: 'கலசம் & புனித நீர்' },
@@ -54,7 +54,7 @@ export default function PriestHomePage() {
   }
 
   if (!data) {
-    return <div className="p-8 text-on-surface-variant">Loading Sanctum Timeline...</div>;
+    return <div className="p-8 text-text-secondary">Loading Sanctum Timeline…</div>;
   }
 
   const { poojas = [], openQueries = [], substitutePriests = [] } = data;
@@ -72,18 +72,20 @@ export default function PriestHomePage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-DEFAULT border border-outline bg-surface-container-lowest p-0.5">
+          <div className="inline-flex max-w-full flex-wrap rounded-DEFAULT border border-outline bg-surface-container-lowest p-0.5">
             <button
               type="button"
+              aria-pressed={range === 'today'}
               onClick={() => setRange('today')}
-              className={`px-3 py-1.5 rounded-sm text-label-md font-label ${range === 'today' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'}`}
+              className={`inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-sm text-label-md font-label ${range === 'today' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'}`}
             >
               {lang === 'ta' ? 'இன்று' : 'Today'}
             </button>
             <button
               type="button"
+              aria-pressed={range === 'week'}
               onClick={() => setRange('week')}
-              className={`px-3 py-1.5 rounded-sm text-label-md font-label ${range === 'week' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'}`}
+              className={`inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-sm text-label-md font-label ${range === 'week' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'}`}
             >
               {lang === 'ta' ? 'இந்த வாரம்' : 'Week View'}
             </button>
@@ -96,23 +98,37 @@ export default function PriestHomePage() {
 
       {showLeave && (
         <form onSubmit={submitLeave} className="p-4 rounded-md bg-surface-container-lowest border border-outline-variant grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-          <div>
-            <label className="block text-label-sm text-on-surface-variant mb-1">Date</label>
-            <input type="date" value={leaveForm.shift_date} onChange={(e) => setLeaveForm({ ...leaveForm, shift_date: e.target.value })} className="w-full px-3 py-2 rounded border border-outline" required />
-          </div>
-          <div>
-            <label className="block text-label-sm text-on-surface-variant mb-1">Substitute Priest</label>
-            <select value={leaveForm.substitute_name} onChange={(e) => setLeaveForm({ ...leaveForm, substitute_name: e.target.value })} className="w-full px-3 py-2 rounded border border-outline">
+          <FormField label="Date" required>
+            <input
+              type="date"
+              value={leaveForm.shift_date}
+              onChange={(e) => setLeaveForm({ ...leaveForm, shift_date: e.target.value })}
+              className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded border border-outline tabular-nums"
+              required
+            />
+          </FormField>
+          <FormField label="Substitute Priest">
+            <select
+              value={leaveForm.substitute_name}
+              onChange={(e) => setLeaveForm({ ...leaveForm, substitute_name: e.target.value })}
+              className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded border border-outline bg-surface-container-lowest"
+            >
               <option value="">Auto-assign</option>
               {substitutePriests.map((p) => (
                 <option key={p.id} value={p.full_name}>{p.full_name}</option>
               ))}
             </select>
-          </div>
-          <div>
-            <label className="block text-label-sm text-on-surface-variant mb-1">Reason</label>
-            <input type="text" placeholder="Reason" value={leaveForm.reason} onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })} className="w-full px-3 py-2 rounded border border-outline" required />
-          </div>
+          </FormField>
+          <FormField label="Reason" required>
+            <input
+              type="text"
+              placeholder="Reason"
+              value={leaveForm.reason}
+              onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })}
+              className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded border border-outline"
+              required
+            />
+          </FormField>
           <Button type="submit" variant="primary" size="md">Submit Request</Button>
         </form>
       )}
@@ -122,7 +138,13 @@ export default function PriestHomePage() {
         <EmptyState
           title="No poojas scheduled for this range"
           titleTa="பூஜைகள் எதுவும் திட்டமிடப்படவில்லை"
-          description="Switch to Week View or check the Booking Calendar."
+          description={
+            range === 'today'
+              ? 'Switch to Week View to see upcoming assigned poojas, or check the Booking Calendar.'
+              : 'No poojas are assigned in this range. Check the Booking Calendar or contact the temple office.'
+          }
+          actionLabel={range === 'today' ? 'Switch to Week View' : undefined}
+          onAction={range === 'today' ? () => setRange('week') : undefined}
           icon="local_fire_department"
         />
       ) : (
@@ -134,8 +156,12 @@ export default function PriestHomePage() {
               <div key={p.id} className="rounded-md border border-outline-variant bg-surface-container-lowest p-5 shadow-card flex flex-col gap-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <div className="font-mono text-label-sm text-primary-text font-semibold">
-                      {p.booking_code} • {String(p.booking_date).slice(0, 10)} • {p.time_slot}
+                    <div className="text-label-sm text-primary-text font-semibold flex flex-wrap items-center gap-x-1.5">
+                      <span className="font-mono">{p.booking_code}</span>
+                      <span aria-hidden="true">•</span>
+                      <span className="tabular-nums whitespace-nowrap">{String(p.booking_date).slice(0, 10)}</span>
+                      <span aria-hidden="true">•</span>
+                      <span className="tabular-nums whitespace-nowrap">{p.time_slot}</span>
                     </div>
                     <h2 className="font-display text-headline-md text-on-surface mt-0.5">{p.service_name}</h2>
                   </div>
@@ -151,7 +177,7 @@ export default function PriestHomePage() {
                     {lang === 'ta' ? 'சங்கல்ப விவரம் (Sankalpa)' : 'Sankalpa Details (பெயர் • கோத்திரம் • நட்சத்திரம்)'}
                   </div>
                   <div className="font-display text-headline-md text-on-surface mt-1">
-                    {p.devotee_name} <span className="text-body-md text-on-surface-variant">(Qty: {p.quantity})</span>
+                    {p.devotee_name} <span className="text-body-md text-on-surface-variant tabular-nums">(Qty: {p.quantity})</span>
                   </div>
                   <div className="text-title-md text-on-surface mt-1">
                     Gotra / கோத்திரம்: <strong>{p.gotra || '—'}</strong> • Nakshatra / நட்சத்திரம்: <strong>{p.nakshatra || '—'}</strong>
@@ -166,7 +192,7 @@ export default function PriestHomePage() {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {PREP_ITEMS.map((item) => (
-                      <label key={item.key} className="flex items-center gap-2 p-2 rounded bg-surface-container-low border border-outline-variant cursor-pointer text-label-md">
+                      <label key={item.key} className="flex items-center gap-2 min-h-[44px] sm:min-h-[36px] p-2 rounded bg-surface-container-low border border-outline-variant cursor-pointer text-label-md">
                         <input
                           type="checkbox"
                           checked={Boolean(checklist[item.key])}
@@ -175,7 +201,7 @@ export default function PriestHomePage() {
                               prep_checklist: { ...checklist, [item.key]: e.target.checked },
                             })
                           }
-                          className="w-4 h-4 accent-primary"
+                          className="w-4 h-4 accent-primary shrink-0"
                         />
                         <span>{lang === 'ta' ? item.ta : item.en}</span>
                       </label>

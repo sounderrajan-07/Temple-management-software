@@ -75,8 +75,8 @@ export default function RevenuePage() {
                     <td className="px-5 py-3 font-medium">{r.temple_name}</td>
                     <td className="px-5 py-3">{r.plan_name}</td>
                     <td className="px-5 py-3 capitalize">{r.billing_cycle}</td>
-                    <td className="px-5 py-3 text-right font-mono">{formatINR(r.raw_amount)}</td>
-                    <td className="px-5 py-3 text-right font-mono font-semibold text-primary-text">{formatINR(r.monthly_equivalent)}</td>
+                    <td className="px-5 py-3 text-right tabular-nums">{formatINR(r.raw_amount)}</td>
+                    <td className="px-5 py-3 text-right tabular-nums font-semibold text-primary-text">{formatINR(r.monthly_equivalent)}</td>
                   </tr>
                 ))}
                 {mrrCalculation.length === 0 && (
@@ -102,7 +102,7 @@ export default function RevenuePage() {
                     <td className="px-5 py-3 font-mono">{i.invoice_no}</td>
                     <td className="px-5 py-3">{i.temple_name}</td>
                     <td className="px-5 py-3">{i.payment_mode || '—'}</td>
-                    <td className="px-5 py-3 text-right font-mono">{formatINR(Number(i.amount) - Number(i.refund_amount || 0))}</td>
+                    <td className="px-5 py-3 text-right tabular-nums">{formatINR(Number(i.amount) - Number(i.refund_amount || 0))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -124,8 +124,8 @@ export default function RevenuePage() {
                   <tr key={r.id}>
                     <td className="px-5 py-3">{r.temple_name}</td>
                     <td className="px-5 py-3">{r.plan_name}</td>
-                    <td className="px-5 py-3 font-mono">{new Date(r.end_date).toLocaleDateString('en-IN')}</td>
-                    <td className="px-5 py-3 text-right font-mono">{formatINR(r.amount)}</td>
+                    <td className="px-5 py-3 tabular-nums">{new Date(r.end_date).toLocaleDateString('en-IN')}</td>
+                    <td className="px-5 py-3 text-right tabular-nums">{formatINR(r.amount)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -160,16 +160,16 @@ export default function RevenuePage() {
         <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
           <h3 className="font-title text-title-lg mb-3">Daily Collections</h3>
           {dailyCollections.length === 0 ? (
-            <div className="text-body-md text-on-surface-variant">No paid invoices yet.</div>
+            <div className="p-4 rounded-DEFAULT border border-dashed border-outline-variant bg-surface-container-low/50 text-body-md text-on-surface-variant">No paid invoices in this period. Collections will appear once a payment is recorded.</div>
           ) : (
             <div className="flex flex-col gap-2">
               {dailyCollections.map((d) => (
                 <div key={d.date} className="flex items-center gap-2 text-label-sm">
-                  <span className="w-20 font-mono text-on-surface-variant">{d.date.slice(5)}</span>
+                  <span className="w-20 tabular-nums text-on-surface-variant">{d.date.slice(5)}</span>
                   <div className="flex-1 bg-surface-container rounded-full h-3 overflow-hidden">
                     <div className="bg-primary h-full rounded-full" style={{ width: `${Math.max((d.amount / maxDaily) * 100, 4)}%` }} />
                   </div>
-                  <span className="w-20 text-right font-mono">{formatINR(d.amount)}</span>
+                  <span className="w-20 text-right tabular-nums">{formatINR(d.amount)}</span>
                 </div>
               ))}
             </div>
@@ -182,7 +182,7 @@ export default function RevenuePage() {
             {planWise.map((p) => (
               <div key={p.plan_name} className="py-2 flex justify-between">
                 <span>{p.plan_name} ({p.active_subs} active)</span>
-                <span className="font-mono">MRR {formatINR(p.mrr)}</span>
+                <span className="tabular-nums">MRR {formatINR(p.mrr)}</span>
               </div>
             ))}
           </div>
@@ -194,10 +194,10 @@ export default function RevenuePage() {
             {countryWise.map((c) => (
               <div key={c.country} className="py-2 flex justify-between">
                 <span>{c.country} ({c.invoices} inv)</span>
-                <span className="font-mono">{formatINR(c.collected)}</span>
+                <span className="tabular-nums">{formatINR(c.collected)}</span>
               </div>
             ))}
-            {countryWise.length === 0 && <div className="text-on-surface-variant">No collections yet.</div>}
+            {countryWise.length === 0 && <div className="py-2 text-on-surface-variant">No collections recorded for this period.</div>}
           </div>
         </section>
       </div>

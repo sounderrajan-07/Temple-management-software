@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../api';
+import { EmptyState, FormField, Modal } from '../../components/ui';
 import AddTempleWizardModal from '../../components/AddTempleWizardModal';
 
 export default function AllTemplesPage() {
@@ -140,22 +141,25 @@ export default function AllTemplesPage() {
             </span>
           )}
           <button
+            type="button"
             onClick={exportCsv}
-            className="px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest font-label text-label-md hover:bg-surface-container-low"
+            className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline bg-surface-container-lowest font-label text-label-md hover:bg-surface-container-low"
           >
             Export CSV
           </button>
           {selectedIds.length > 0 && (
             <button
+              type="button"
               onClick={() => setAnnounceModal(true)}
-              className="px-3.5 py-2 rounded-DEFAULT border border-secondary text-secondary font-label text-label-md"
+              className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-accent-text text-accent-text font-label text-label-md"
             >
               Send Announcement ({selectedIds.length})
             </button>
           )}
           <button
+            type="button"
             onClick={() => setShowWizard(true)}
-            className="px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md hover:opacity-90"
+            className="px-4 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT bg-primary text-on-primary font-label text-label-md hover:opacity-90"
           >
             + Add Temple
           </button>
@@ -166,15 +170,17 @@ export default function AllTemplesPage() {
       <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
         <input
           type="text"
+          aria-label="Search temples by name, city, slug or registration"
           placeholder="Search name, city, slug, reg..."
           value={filters.q}
           onChange={(e) => setFilters({ ...filters, q: e.target.value, page: 1 })}
-          className="lg:col-span-2 px-3 py-2 rounded-DEFAULT border border-outline text-body-md"
+          className="lg:col-span-2 px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline text-body-md"
         />
         <select
+          aria-label="Filter temples by status"
           value={filters.status}
           onChange={(e) => setFilters({ ...filters, status: e.target.value, page: 1 })}
-          className="px-3 py-2 rounded-DEFAULT border border-outline text-body-md"
+          className="px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline text-body-md"
         >
           <option value="">All Statuses</option>
           <option value="verified">Active / Verified</option>
@@ -184,9 +190,10 @@ export default function AllTemplesPage() {
           <option value="rejected">Rejected</option>
         </select>
         <select
+          aria-label="Filter temples by plan"
           value={filters.plan_id}
           onChange={(e) => setFilters({ ...filters, plan_id: e.target.value, page: 1 })}
-          className="px-3 py-2 rounded-DEFAULT border border-outline text-body-md"
+          className="px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline text-body-md"
         >
           <option value="">All Plans</option>
           {plans.map((p) => (
@@ -197,15 +204,17 @@ export default function AllTemplesPage() {
         </select>
         <input
           type="text"
+          aria-label="Filter temples by state"
           placeholder="State (e.g. Tamil Nadu)"
           value={filters.state}
           onChange={(e) => setFilters({ ...filters, state: e.target.value, page: 1 })}
-          className="px-3 py-2 rounded-DEFAULT border border-outline text-body-md"
+          className="px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline text-body-md"
         />
         <select
+          aria-label="Filter temples by verification status"
           value={filters.verification_status}
           onChange={(e) => setFilters({ ...filters, verification_status: e.target.value, page: 1 })}
-          className="px-3 py-2 rounded-DEFAULT border border-outline text-body-md"
+          className="px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline text-body-md"
         >
           <option value="">All Verification</option>
           <option value="verified">Verified</option>
@@ -224,6 +233,7 @@ export default function AllTemplesPage() {
                 <th className="px-4 py-3">
                   <input
                     type="checkbox"
+                    aria-label="Select all temples on this page"
                     checked={data.items.length > 0 && selectedIds.length === data.items.length}
                     onChange={toggleSelectAll}
                     className="w-4 h-4 accent-primary"
@@ -248,6 +258,7 @@ export default function AllTemplesPage() {
                   <td className="px-4 py-3">
                     <input
                       type="checkbox"
+                      aria-label={`Select ${t.name}`}
                       checked={selectedIds.includes(t.id)}
                       onChange={() => toggleSelect(t.id)}
                       className="w-4 h-4 accent-primary"
@@ -281,60 +292,65 @@ export default function AllTemplesPage() {
                     <div className="font-medium">{t.plan_name || 'Unassigned'}</div>
                     <div className="text-label-sm text-on-surface-variant capitalize">{t.subscription_status}</div>
                   </td>
-                  <td className="px-4 py-3 text-right font-mono tabular-nums">{t.devotees_count}</td>
-                  <td className="px-4 py-3 text-label-sm text-on-surface-variant">
+                  <td className="px-4 py-3 text-right tabular-nums">{t.devotees_count}</td>
+                  <td className="px-4 py-3 text-label-sm text-on-surface-variant tabular-nums">
                     {t.last_activity_at ? new Date(t.last_activity_at).toLocaleDateString('en-IN') : 'Never'}
                   </td>
-                  <td className="px-4 py-3 text-label-sm text-on-surface-variant">
+                  <td className="px-4 py-3 text-label-sm text-on-surface-variant tabular-nums">
                     {new Date(t.created_at).toLocaleDateString('en-IN')}
                   </td>
                   <td className="px-4 py-3 text-right">
                     <div className="inline-flex flex-wrap justify-end gap-1.5">
                       <button
+                        type="button"
                         onClick={() => navigate(`/super/temples/${t.id}`)}
-                        className="px-2 py-1 rounded border border-outline text-label-sm hover:bg-surface-container"
+                        className="px-2 py-1 min-h-[44px] sm:min-h-0 rounded border border-outline text-label-sm hover:bg-surface-container"
                       >
                         View 360
                       </button>
                       <button
+                        type="button"
                         onClick={() => navigate(`/super/temples/${t.id}?tab=profile&edit=1`)}
-                        className="px-2 py-1 rounded border border-outline text-label-sm hover:bg-surface-container"
+                        className="px-2 py-1 min-h-[44px] sm:min-h-0 rounded border border-outline text-label-sm hover:bg-surface-container"
                       >
                         Edit
                       </button>
                       {t.status === 'suspended' || t.status === 'inactive' ? (
                         <button
+                          type="button"
                           onClick={() => {
                             setStatusModal({ temple: t, targetStatus: 'verified' });
                             setStatusReason('');
                           }}
-                          className="px-2 py-1 rounded bg-status-confirmed-bg text-status-confirmed text-label-sm"
+                          className="px-2 py-1 min-h-[44px] sm:min-h-0 rounded border border-status-confirmed/40 bg-status-confirmed-bg text-status-confirmed text-label-sm"
                         >
                           Reactivate
                         </button>
                       ) : (
                         <button
+                          type="button"
                           onClick={() => {
                             setStatusModal({ temple: t, targetStatus: 'suspended' });
                             setStatusReason('');
                           }}
-                          className="px-2 py-1 rounded bg-status-cancelled-bg text-status-cancelled text-label-sm"
+                          className="px-2 py-1 min-h-[44px] sm:min-h-0 rounded border border-status-cancelled/40 bg-status-cancelled-bg text-status-cancelled text-label-sm"
                         >
                           Suspend
                         </button>
                       )}
                       <button
+                        type="button"
                         onClick={() => {
                           setPlanModal(t);
                           setNewPlanId(String(t.plan_id || 1));
                         }}
-                        className="px-2 py-1 rounded border border-outline text-label-sm hover:bg-surface-container"
+                        className="px-2 py-1 min-h-[44px] sm:min-h-0 rounded border border-outline text-label-sm hover:bg-surface-container"
                       >
                         Plan
                       </button>
                       <Link
                         to={`/website/${t.slug}`}
-                        className="px-2 py-1 rounded bg-primary-container text-on-primary-container text-label-sm"
+                        className="px-2 py-1 min-h-[44px] sm:min-h-0 inline-flex items-center rounded bg-primary-container text-on-primary-container text-label-sm"
                       >
                         Website
                       </Link>
@@ -344,8 +360,13 @@ export default function AllTemplesPage() {
               ))}
               {data.items.length === 0 && (
                 <tr>
-                  <td colSpan="10" className="px-5 py-8 text-center text-on-surface-variant">
-                    No temples match the current filters.
+                  <td colSpan={10} className="p-4">
+                    <EmptyState
+                      title="No temples match these filters"
+                      description="Adjust or clear the directory filters, or add a new temple to onboard it to the platform."
+                      actionLabel="Add Temple"
+                      onAction={() => setShowWizard(true)}
+                    />
                   </td>
                 </tr>
               )}
@@ -354,22 +375,24 @@ export default function AllTemplesPage() {
         </div>
 
         {/* Pagination */}
-        <div className="px-5 py-3 border-t border-outline-variant flex items-center justify-between text-label-md">
-          <span>
+        <div className="px-5 py-3 border-t border-outline-variant flex flex-wrap items-center justify-between gap-2 text-label-md">
+          <span className="tabular-nums">
             Showing {data.items.length} of {data.total} temples (Page {data.page} of {data.totalPages})
           </span>
           <div className="flex gap-2">
             <button
+              type="button"
               disabled={data.page <= 1}
               onClick={() => setFilters({ ...filters, page: filters.page - 1 })}
-              className="px-3 py-1 rounded border border-outline disabled:opacity-40"
+              className="px-3 py-1 min-h-[44px] sm:min-h-0 rounded border border-outline disabled:opacity-40"
             >
               Prev
             </button>
             <button
+              type="button"
               disabled={data.page >= data.totalPages}
               onClick={() => setFilters({ ...filters, page: filters.page + 1 })}
-              className="px-3 py-1 rounded border border-outline disabled:opacity-40"
+              className="px-3 py-1 min-h-[44px] sm:min-h-0 rounded border border-outline disabled:opacity-40"
             >
               Next
             </button>
@@ -385,55 +408,66 @@ export default function AllTemplesPage() {
       )}
 
       {/* Suspend / Reactivate Modal */}
-      {statusModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <form onSubmit={handleStatusSubmit} className="bg-surface-container-lowest rounded-md p-6 max-w-md w-full flex flex-col gap-3">
-            <h3 className="font-display text-headline-md capitalize">
-              {statusModal.targetStatus === 'suspended' ? 'Suspend Temple' : 'Reactivate Temple'}: {statusModal.temple.name}
-            </h3>
-            <label className="text-label-md text-on-surface-variant">
-              Reason {statusModal.targetStatus === 'suspended' ? '(Required — shown on login block)' : '(Optional)'}
-            </label>
-            <textarea
-              rows={3}
-              value={statusReason}
-              onChange={(e) => setStatusReason(e.target.value)}
-              className="px-3 py-2 rounded-DEFAULT border border-outline"
+      <Modal
+        open={Boolean(statusModal)}
+        onClose={() => setStatusModal(null)}
+        title={`${statusModal?.targetStatus === 'suspended' ? 'Suspend Temple' : 'Reactivate Temple'}: ${statusModal?.temple?.name || ''}`}
+      >
+        {statusModal && (
+          <form onSubmit={handleStatusSubmit} className="flex flex-col gap-3">
+            <FormField
+              label={`Reason ${statusModal.targetStatus === 'suspended' ? '(Required — shown on login block)' : '(Optional)'}`}
               required={statusModal.targetStatus === 'suspended'}
-            />
+            >
+              <textarea
+                rows={3}
+                value={statusReason}
+                onChange={(e) => setStatusReason(e.target.value)}
+                className="px-3 py-2 rounded-DEFAULT border border-outline"
+                required={statusModal.targetStatus === 'suspended'}
+              />
+            </FormField>
             <div className="flex justify-end gap-2 mt-2">
-              <button type="button" onClick={() => setStatusModal(null)} className="px-4 py-2 rounded-DEFAULT border border-outline">
+              <button type="button" onClick={() => setStatusModal(null)} className="px-4 py-2 min-h-[44px] rounded-DEFAULT border border-outline">
                 Cancel
               </button>
               <button
                 type="submit"
-                className={`px-4 py-2 rounded-DEFAULT font-label text-white ${
-                  statusModal.targetStatus === 'suspended' ? 'bg-error' : 'bg-status-confirmed'
+                className={`px-4 py-2 min-h-[44px] rounded-DEFAULT border font-label ${
+                  statusModal.targetStatus === 'suspended'
+                    ? 'border-status-cancelled bg-surface text-status-cancelled hover:bg-status-cancelled-bg'
+                    : 'border-primary bg-primary text-on-primary hover:bg-primary-hover'
                 }`}
               >
                 Confirm
               </button>
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </Modal>
 
       {/* Change Plan Modal */}
-      {planModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <form onSubmit={handlePlanSubmit} className="bg-surface-container-lowest rounded-md p-6 max-w-sm w-full flex flex-col gap-3">
-            <h3 className="font-display text-headline-md">Assign Plan: {planModal.name}</h3>
-            <select
-              value={newPlanId}
-              onChange={(e) => setNewPlanId(e.target.value)}
-              className="px-3 py-2 rounded-DEFAULT border border-outline"
-            >
-              {plans.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+      <Modal
+        open={Boolean(planModal)}
+        onClose={() => setPlanModal(null)}
+        title={`Assign Plan: ${planModal?.name || ''}`}
+        maxWidth="max-w-sm"
+      >
+        {planModal && (
+          <form onSubmit={handlePlanSubmit} className="flex flex-col gap-3">
+            <FormField label="Subscription Plan" required>
+              <select
+                value={newPlanId}
+                onChange={(e) => setNewPlanId(e.target.value)}
+                className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline"
+              >
+                {plans.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </FormField>
             <label className="inline-flex items-center gap-2 text-body-md">
               <input
                 type="checkbox"
@@ -444,30 +478,35 @@ export default function AllTemplesPage() {
               Reset custom overrides to plan defaults
             </label>
             <div className="flex justify-end gap-2 mt-2">
-              <button type="button" onClick={() => setPlanModal(null)} className="px-4 py-2 rounded-DEFAULT border border-outline">
+              <button type="button" onClick={() => setPlanModal(null)} className="px-4 py-2 min-h-[44px] rounded-DEFAULT border border-outline">
                 Cancel
               </button>
-              <button type="submit" className="px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
+              <button type="submit" className="px-4 py-2 min-h-[44px] rounded-DEFAULT bg-primary text-on-primary font-label">
                 Save Plan
               </button>
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </Modal>
 
       {/* Bulk Announcement Modal */}
-      {announceModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <form onSubmit={handleBulkAnnounce} className="bg-surface-container-lowest rounded-md p-6 max-w-md w-full flex flex-col gap-3">
-            <h3 className="font-display text-headline-md">Send Announcement to {selectedIds.length} Temples</h3>
+      <Modal
+        open={announceModal}
+        onClose={() => setAnnounceModal(false)}
+        title={`Send Announcement to ${selectedIds.length} Temples`}
+      >
+        <form onSubmit={handleBulkAnnounce} className="flex flex-col gap-3">
+          <FormField label="Announcement Title" required>
             <input
               type="text"
               placeholder="Announcement Title *"
               value={announceForm.title}
               onChange={(e) => setAnnounceForm({ ...announceForm, title: e.target.value })}
-              className="px-3 py-2 rounded-DEFAULT border border-outline"
+              className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline"
               required
             />
+          </FormField>
+          <FormField label="Message Body" required>
             <textarea
               rows={3}
               placeholder="Message body *"
@@ -476,17 +515,17 @@ export default function AllTemplesPage() {
               className="px-3 py-2 rounded-DEFAULT border border-outline"
               required
             />
-            <div className="flex justify-end gap-2 mt-2">
-              <button type="button" onClick={() => setAnnounceModal(false)} className="px-4 py-2 rounded-DEFAULT border border-outline">
-                Cancel
-              </button>
-              <button type="submit" className="px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
-                Send
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+          </FormField>
+          <div className="flex justify-end gap-2 mt-2">
+            <button type="button" onClick={() => setAnnounceModal(false)} className="px-4 py-2 min-h-[44px] rounded-DEFAULT border border-outline">
+              Cancel
+            </button>
+            <button type="submit" className="px-4 py-2 min-h-[44px] rounded-DEFAULT bg-primary text-on-primary font-label">
+              Send
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

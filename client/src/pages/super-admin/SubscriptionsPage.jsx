@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, formatINR } from '../../api';
+import { Modal } from '../../components/ui';
 
 export default function SubscriptionsPage() {
   const [searchParams] = useSearchParams();
@@ -122,7 +123,7 @@ export default function SubscriptionsPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {toast && <span className="px-3 py-1.5 rounded bg-status-confirmed-bg text-status-confirmed text-label-md">{toast}</span>}
-          <button onClick={runLifecycle} className="px-4 py-2 rounded-DEFAULT border border-secondary text-secondary font-label text-label-md">
+          <button onClick={runLifecycle} className="px-4 py-2 rounded-DEFAULT border border-primary/40 text-primary font-label text-label-md hover:bg-primary/5 transition-colors">
             Run Lifecycle Job
           </button>
         </div>
@@ -148,14 +149,18 @@ export default function SubscriptionsPage() {
       </section>
 
       {/* Tabs */}
-      <div className="flex gap-2">
+      <div className="flex gap-2" role="tablist" aria-label="Subscriptions and invoices">
         <button
+          role="tab"
+          aria-selected={tab === 'subs'}
           onClick={() => setTab('subs')}
           className={`px-4 py-2 rounded-DEFAULT font-label text-label-md ${tab === 'subs' ? 'bg-primary-container text-on-primary-container' : 'bg-surface-container-lowest border border-outline-variant'}`}
         >
           Subscriptions ({subsData.items.length})
         </button>
         <button
+          role="tab"
+          aria-selected={tab === 'invoices'}
           onClick={() => setTab('invoices')}
           className={`px-4 py-2 rounded-DEFAULT font-label text-label-md ${tab === 'invoices' ? 'bg-primary-container text-on-primary-container' : 'bg-surface-container-lowest border border-outline-variant'}`}
         >
@@ -168,22 +173,23 @@ export default function SubscriptionsPage() {
           <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-4 shadow-sm grid grid-cols-2 lg:grid-cols-6 gap-3">
             <input
               type="text"
+              aria-label="Search subscriptions by temple"
               placeholder="Search temple..."
               value={filters.q}
               onChange={(e) => setFilters({ ...filters, q: e.target.value })}
               className="px-3 py-2 rounded-DEFAULT border border-outline"
             />
-            <select value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline">
+            <select aria-label="Filter by subscription status" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline">
               <option value="">All Statuses</option>
               {['trial', 'active', 'grace', 'expired', 'suspended', 'paused', 'cancelled', 'pilot'].map((s) => (
                 <option key={s} value={s}>{s}</option>
               ))}
             </select>
-            <select value={filters.plan_id} onChange={(e) => setFilters({ ...filters, plan_id: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline">
+            <select aria-label="Filter by plan" value={filters.plan_id} onChange={(e) => setFilters({ ...filters, plan_id: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline">
               <option value="">All Plans</option>
               {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-            <select value={filters.expiring_within} onChange={(e) => setFilters({ ...filters, expiring_within: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline">
+            <select aria-label="Filter by expiry window" value={filters.expiring_within} onChange={(e) => setFilters({ ...filters, expiring_within: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline">
               <option value="">Any Expiry</option>
               <option value="7">Expiring in 7 days</option>
               <option value="30">Expiring in 30 days</option>
@@ -231,9 +237,9 @@ export default function SubscriptionsPage() {
                           {s.status}
                         </span>
                       </td>
-                      <td className="px-4 py-3 font-mono text-label-md">{s.end_date ? new Date(s.end_date).toLocaleDateString('en-IN') : '—'}</td>
-                      <td className="px-4 py-3 font-mono text-label-md">{s.grace_days}d</td>
-                      <td className="px-4 py-3 text-right font-mono">{formatINR(s.amount)}</td>
+                      <td className="px-4 py-3 tabular-nums text-label-md">{s.end_date ? new Date(s.end_date).toLocaleDateString('en-IN') : '—'}</td>
+                      <td className="px-4 py-3 tabular-nums text-label-md">{s.grace_days}d</td>
+                      <td className="px-4 py-3 text-right tabular-nums">{formatINR(s.amount)}</td>
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex flex-wrap justify-end gap-1">
                           <button
@@ -307,9 +313,9 @@ export default function SubscriptionsPage() {
                   <tr key={inv.id}>
                     <td className="px-4 py-3 font-mono font-semibold">{inv.invoice_no}</td>
                     <td className="px-4 py-3">{inv.temple_name}</td>
-                    <td className="px-4 py-3 font-mono">{formatINR(inv.subtotal)}</td>
-                    <td className="px-4 py-3 font-mono">{formatINR(inv.gst_amount)} ({inv.gst_pct}%)</td>
-                    <td className="px-4 py-3 font-mono font-semibold">{formatINR(inv.amount)}</td>
+                    <td className="px-4 py-3 tabular-nums">{formatINR(inv.subtotal)}</td>
+                    <td className="px-4 py-3 tabular-nums">{formatINR(inv.gst_amount)} ({inv.gst_pct}%)</td>
+                    <td className="px-4 py-3 tabular-nums font-semibold">{formatINR(inv.amount)}</td>
                     <td className="px-4 py-3 capitalize">{inv.status}</td>
                     <td className="px-4 py-3 text-right flex justify-end gap-1.5">
                       <button onClick={() => setViewInvoice(inv)} className="px-2 py-1 rounded border border-outline text-label-sm">View / PDF</button>
@@ -347,95 +353,104 @@ export default function SubscriptionsPage() {
       )}
 
       {/* Renew / Record Payment Modal */}
-      {renewModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <form onSubmit={submitRenew} className="bg-surface-container-lowest rounded-md p-6 max-w-md w-full flex flex-col gap-3">
-            <h3 className="font-display text-headline-md">Renew &amp; Record Payment: {renewModal.temple_name}</h3>
-            <input type="number" placeholder="Amount (₹)" value={renewForm.amount} onChange={(e) => setRenewForm({ ...renewForm, amount: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" required />
-            <div className="grid grid-cols-2 gap-2">
-              <select value={renewForm.payment_mode} onChange={(e) => setRenewForm({ ...renewForm, payment_mode: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline">
-                <option value="UPI">UPI</option>
-                <option value="Bank Transfer">Bank Transfer</option>
-                <option value="Card">Card</option>
-                <option value="Cash">Cash</option>
-              </select>
-              <select value={renewForm.billing_cycle} onChange={(e) => setRenewForm({ ...renewForm, billing_cycle: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline">
-                <option value="monthly">Monthly</option>
-                <option value="yearly">Annual</option>
-              </select>
-            </div>
-            <input type="text" placeholder="Reference / UTR #" value={renewForm.payment_ref} onChange={(e) => setRenewForm({ ...renewForm, payment_ref: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" />
-            <input type="date" value={renewForm.payment_date} onChange={(e) => setRenewForm({ ...renewForm, payment_date: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" />
-            <div className="flex justify-end gap-2 mt-2">
-              <button type="button" onClick={() => setRenewModal(null)} className="px-4 py-2 rounded-DEFAULT border border-outline">Cancel</button>
-              <button type="submit" className="px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">Record &amp; Extend</button>
-            </div>
-          </form>
-        </div>
-      )}
+      <Modal
+        open={Boolean(renewModal)}
+        onClose={() => setRenewModal(null)}
+        title={`Renew & Record Payment: ${renewModal?.temple_name || ''}`}
+      >
+        <form onSubmit={submitRenew} className="flex flex-col gap-3">
+          <input type="number" aria-label="Renewal amount in INR" placeholder="Amount (₹)" value={renewForm.amount} onChange={(e) => setRenewForm({ ...renewForm, amount: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline" required />
+          <div className="grid grid-cols-2 gap-2">
+            <select aria-label="Payment mode" value={renewForm.payment_mode} onChange={(e) => setRenewForm({ ...renewForm, payment_mode: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline">
+              <option value="UPI">UPI</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+              <option value="Card">Card</option>
+              <option value="Cash">Cash</option>
+            </select>
+            <select aria-label="Billing cycle" value={renewForm.billing_cycle} onChange={(e) => setRenewForm({ ...renewForm, billing_cycle: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline">
+              <option value="monthly">Monthly</option>
+              <option value="yearly">Annual</option>
+            </select>
+          </div>
+          <input type="text" aria-label="Payment reference or UTR number" placeholder="Reference / UTR #" value={renewForm.payment_ref} onChange={(e) => setRenewForm({ ...renewForm, payment_ref: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline" />
+          <input type="date" aria-label="Payment date" value={renewForm.payment_date} onChange={(e) => setRenewForm({ ...renewForm, payment_date: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline" />
+          <div className="flex justify-end gap-2 mt-2">
+            <button type="button" onClick={() => setRenewModal(null)} className="px-4 py-2 min-h-[44px] rounded-DEFAULT border border-outline">Cancel</button>
+            <button type="submit" className="px-4 py-2 min-h-[44px] rounded-DEFAULT bg-primary text-on-primary font-label">Record &amp; Extend</button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Cancel Modal */}
-      {cancelModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <form onSubmit={submitCancel} className="bg-surface-container-lowest rounded-md p-6 max-w-md w-full flex flex-col gap-3">
-            <h3 className="font-display text-headline-md">Cancel Subscription: {cancelModal.temple_name}</h3>
-            <textarea rows={3} placeholder="Cancellation reason *" value={cancelForm.reason} onChange={(e) => setCancelForm({ ...cancelForm, reason: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" required />
-            <label className="flex items-center gap-2 text-body-md">
-              <input type="checkbox" checked={cancelForm.end_of_period} onChange={(e) => setCancelForm({ ...cancelForm, end_of_period: e.target.checked })} className="w-4 h-4 accent-primary" />
-              Cancel at end of billing period (uncheck for immediate)
-            </label>
-            <div className="flex justify-end gap-2 mt-2">
-              <button type="button" onClick={() => setCancelModal(null)} className="px-4 py-2 rounded-DEFAULT border border-outline">Close</button>
-              <button type="submit" className="px-4 py-2 rounded-DEFAULT bg-error text-white font-label">Confirm Cancel</button>
-            </div>
-          </form>
-        </div>
-      )}
+      <Modal
+        open={Boolean(cancelModal)}
+        onClose={() => setCancelModal(null)}
+        title={`Cancel Subscription: ${cancelModal?.temple_name || ''}`}
+      >
+        <form onSubmit={submitCancel} className="flex flex-col gap-3">
+          <textarea aria-label="Cancellation reason" rows={3} placeholder="Cancellation reason *" value={cancelForm.reason} onChange={(e) => setCancelForm({ ...cancelForm, reason: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" required />
+          <label className="flex items-center gap-2 text-body-md">
+            <input type="checkbox" checked={cancelForm.end_of_period} onChange={(e) => setCancelForm({ ...cancelForm, end_of_period: e.target.checked })} className="w-4 h-4 accent-primary" />
+            Cancel at end of billing period (uncheck for immediate)
+          </label>
+          <div className="flex justify-end gap-2 mt-2">
+            <button type="button" onClick={() => setCancelModal(null)} className="px-4 py-2 min-h-[44px] rounded-DEFAULT border border-outline">Close</button>
+            <button type="submit" className="px-4 py-2 min-h-[44px] rounded-DEFAULT bg-error text-white font-label">Confirm Cancel</button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Upgrade/Downgrade Plan Modal */}
-      {planModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <form onSubmit={submitPlanChange} className="bg-surface-container-lowest rounded-md p-6 max-w-md w-full flex flex-col gap-3">
-            <h3 className="font-display text-headline-md">Upgrade / Downgrade: {planModal.temple_name}</h3>
-            <select value={planForm.plan_id} onChange={(e) => setPlanForm({ ...planForm, plan_id: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline">
-              {plans.map((p) => <option key={p.id} value={p.id}>{p.name} ({formatINR(p.price_monthly)}/mo)</option>)}
-            </select>
-            <select value={planForm.effective_mode} onChange={(e) => setPlanForm({ ...planForm, effective_mode: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline">
-              <option value="immediate">Effective Immediately</option>
-              <option value="next_cycle">Effective Next Billing Cycle</option>
-            </select>
-            <input type="text" placeholder="Proration note..." value={planForm.proration_note} onChange={(e) => setPlanForm({ ...planForm, proration_note: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" />
-            <div className="flex justify-end gap-2 mt-2">
-              <button type="button" onClick={() => setPlanModal(null)} className="px-4 py-2 rounded-DEFAULT border border-outline">Cancel</button>
-              <button type="submit" className="px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">Apply Plan Change</button>
-            </div>
-          </form>
-        </div>
-      )}
+      <Modal
+        open={Boolean(planModal)}
+        onClose={() => setPlanModal(null)}
+        title={`Upgrade / Downgrade: ${planModal?.temple_name || ''}`}
+      >
+        <form onSubmit={submitPlanChange} className="flex flex-col gap-3">
+          <select aria-label="New plan" value={planForm.plan_id} onChange={(e) => setPlanForm({ ...planForm, plan_id: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline">
+            {plans.map((p) => <option key={p.id} value={p.id}>{p.name} ({formatINR(p.price_monthly)}/mo)</option>)}
+          </select>
+          <select aria-label="Plan change effective timing" value={planForm.effective_mode} onChange={(e) => setPlanForm({ ...planForm, effective_mode: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline">
+            <option value="immediate">Effective Immediately</option>
+            <option value="next_cycle">Effective Next Billing Cycle</option>
+          </select>
+          <input type="text" aria-label="Proration note" placeholder="Proration note..." value={planForm.proration_note} onChange={(e) => setPlanForm({ ...planForm, proration_note: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline" />
+          <div className="flex justify-end gap-2 mt-2">
+            <button type="button" onClick={() => setPlanModal(null)} className="px-4 py-2 min-h-[44px] rounded-DEFAULT border border-outline">Cancel</button>
+            <button type="submit" className="px-4 py-2 min-h-[44px] rounded-DEFAULT bg-primary text-on-primary font-label">Apply Plan Change</button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Refund Modal */}
-      {refundModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <form onSubmit={submitRefund} className="bg-surface-container-lowest rounded-md p-6 max-w-md w-full flex flex-col gap-3">
-            <h3 className="font-display text-headline-md">Record Refund: {refundModal.invoice_no}</h3>
-            <input type="number" value={refundForm.refund_amount} onChange={(e) => setRefundForm({ ...refundForm, refund_amount: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" required />
-            <input type="text" placeholder="Refund reason *" value={refundForm.refund_reason} onChange={(e) => setRefundForm({ ...refundForm, refund_reason: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" required />
-            <div className="flex justify-end gap-2 mt-2">
-              <button type="button" onClick={() => setRefundModal(null)} className="px-4 py-2 rounded-DEFAULT border border-outline">Cancel</button>
-              <button type="submit" className="px-4 py-2 rounded-DEFAULT bg-error text-white font-label">Record Refund</button>
-            </div>
-          </form>
-        </div>
-      )}
+      <Modal
+        open={Boolean(refundModal)}
+        onClose={() => setRefundModal(null)}
+        title={`Record Refund: ${refundModal?.invoice_no || ''}`}
+      >
+        <form onSubmit={submitRefund} className="flex flex-col gap-3">
+          <input type="number" aria-label="Refund amount in INR" value={refundForm.refund_amount} onChange={(e) => setRefundForm({ ...refundForm, refund_amount: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline" required />
+          <input type="text" aria-label="Refund reason" placeholder="Refund reason *" value={refundForm.refund_reason} onChange={(e) => setRefundForm({ ...refundForm, refund_reason: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline" required />
+          <div className="flex justify-end gap-2 mt-2">
+            <button type="button" onClick={() => setRefundModal(null)} className="px-4 py-2 min-h-[44px] rounded-DEFAULT border border-outline">Cancel</button>
+            <button type="submit" className="px-4 py-2 min-h-[44px] rounded-DEFAULT bg-error text-white font-label">Record Refund</button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Printable Invoice PDF Modal */}
-      {viewInvoice && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-md p-8 max-w-lg w-full flex flex-col gap-4 border border-outline">
-            <div className="flex justify-between items-start border-b pb-4">
+      <Modal
+        open={Boolean(viewInvoice)}
+        onClose={() => setViewInvoice(null)}
+        title="TempleOS Tax Invoice"
+        maxWidth="max-w-lg"
+      >
+        {viewInvoice && (
+          <div className="flex flex-col gap-4">
+            <div className="flex justify-between items-start border-b border-outline-variant pb-4">
               <div>
-                <div className="font-display text-headline-md">TempleOS Tax Invoice</div>
                 <div className="font-mono text-label-md">{viewInvoice.invoice_no}</div>
+                <div className="text-label-sm text-on-surface-variant">Issued {new Date(viewInvoice.created_at).toLocaleDateString('en-IN')}</div>
               </div>
               <span className="px-2.5 py-1 rounded-full bg-surface-container text-label-sm uppercase">{viewInvoice.status}</span>
             </div>
@@ -444,23 +459,23 @@ export default function SubscriptionsPage() {
               <div>{viewInvoice.city}, {viewInvoice.state}, {viewInvoice.country}</div>
               {viewInvoice.receipt_tax_settings?.gstin && <div>GSTIN: {viewInvoice.receipt_tax_settings.gstin}</div>}
             </div>
-            <div className="border-t border-b py-3 flex flex-col gap-1 text-body-md">
-              <div className="flex justify-between"><span>Subtotal</span><span className="font-mono">{formatINR(viewInvoice.subtotal)}</span></div>
+            <div className="border-t border-b border-outline-variant py-3 flex flex-col gap-1 text-body-md">
+              <div className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">{formatINR(viewInvoice.subtotal)}</span></div>
               {Number(viewInvoice.discount_amount) > 0 && (
-                <div className="flex justify-between text-status-confirmed"><span>Discount ({viewInvoice.coupon_code})</span><span className="font-mono">-{formatINR(viewInvoice.discount_amount)}</span></div>
+                <div className="flex justify-between text-status-confirmed"><span>Discount ({viewInvoice.coupon_code})</span><span className="tabular-nums">-{formatINR(viewInvoice.discount_amount)}</span></div>
               )}
               {Number(viewInvoice.gst_amount) > 0 && (
-                <div className="flex justify-between"><span>GST ({viewInvoice.gst_pct}%)</span><span className="font-mono">{formatINR(viewInvoice.gst_amount)}</span></div>
+                <div className="flex justify-between"><span>GST ({viewInvoice.gst_pct}%)</span><span className="tabular-nums">{formatINR(viewInvoice.gst_amount)}</span></div>
               )}
-              <div className="flex justify-between font-bold text-title-md pt-2 border-t"><span>Total</span><span className="font-mono">{formatINR(viewInvoice.amount)}</span></div>
+              <div className="flex justify-between font-bold text-title-md pt-2 border-t"><span>Total</span><span className="tabular-nums">{formatINR(viewInvoice.amount)}</span></div>
             </div>
             <div className="flex justify-end gap-2">
-              <button onClick={() => setViewInvoice(null)} className="px-4 py-2 rounded-DEFAULT border border-outline">Close</button>
-              <button onClick={() => window.print()} className="px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">Print / Save PDF</button>
+              <button type="button" onClick={() => setViewInvoice(null)} className="px-4 py-2 min-h-[44px] rounded-DEFAULT border border-outline">Close</button>
+              <button type="button" onClick={() => window.print()} className="px-4 py-2 min-h-[44px] rounded-DEFAULT bg-primary text-on-primary font-label">Print / Save PDF</button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 }

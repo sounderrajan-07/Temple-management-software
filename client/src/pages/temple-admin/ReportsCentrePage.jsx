@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api, formatINR } from '../../api';
 import { useToast } from '../../context/ToastContext';
-import { Button, DataTable, FormField, KpiCard, StatusBadge } from '../../components/ui';
+import { Button, DataTable, EmptyState, FormField, KpiCard, StatusBadge } from '../../components/ui';
 
 export default function ReportsCentrePage() {
   const toast = useToast();
@@ -46,9 +46,21 @@ export default function ReportsCentrePage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="px-3 py-1.5 rounded border border-outline font-mono" />
-          <span>to</span>
-          <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="px-3 py-1.5 rounded border border-outline font-mono" />
+          <input
+            type="date"
+            aria-label="Report from date"
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+            className="min-h-[44px] px-3 py-1.5 rounded border border-outline tabular-nums"
+          />
+          <span className="text-label-md text-on-surface-variant">to</span>
+          <input
+            type="date"
+            aria-label="Report to date"
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            className="min-h-[44px] px-3 py-1.5 rounded border border-outline tabular-nums"
+          />
           <Button variant="outline" size="sm" icon="print" onClick={() => window.print()}>Print / PDF</Button>
         </div>
       </div>
@@ -66,33 +78,40 @@ export default function ReportsCentrePage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <section className="lg:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
           <h2 className="font-title text-title-lg mb-3">Saved Report Presets &amp; Email Schedules</h2>
-          <DataTable
-            rows={presets}
-            emptyMessage="No saved report presets yet."
-            columns={[
-              { key: 'name', label: 'Preset Name', className: 'font-medium' },
-              { key: 'report_type', label: 'Report Type' },
-              { key: 'schedule_cron', label: 'Schedule', render: (p) => <StatusBadge status={p.schedule_cron === 'none' ? 'draft' : 'confirmed'} label={p.schedule_cron} /> },
-              { key: 'recipient_email', label: 'Recipient', render: (p) => p.recipient_email || '—' },
-            ]}
-          />
+          {presets.length ? (
+            <DataTable
+              rows={presets}
+              emptyMessage="No saved report presets yet."
+              columns={[
+                { key: 'name', label: 'Preset Name', className: 'font-medium min-w-[160px]' },
+                { key: 'report_type', label: 'Report Type', className: 'whitespace-nowrap' },
+                { key: 'schedule_cron', label: 'Schedule', className: 'whitespace-nowrap', render: (p) => <StatusBadge status={p.schedule_cron === 'none' ? 'draft' : 'confirmed'} label={p.schedule_cron} /> },
+                { key: 'recipient_email', label: 'Recipient', className: 'whitespace-nowrap', render: (p) => p.recipient_email || '—' },
+              ]}
+            />
+          ) : (
+            <EmptyState
+              title="No saved report presets yet"
+              description="Use the Schedule Email Report form to save a report preset or schedule a report email to a trustee."
+            />
+          )}
         </section>
 
         <section className="lg:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
           <h2 className="font-title text-title-lg mb-3">Schedule Email Report</h2>
           <form onSubmit={savePreset} className="flex flex-col gap-3">
             <FormField label="Preset Name" required>
-              <input type="text" value={presetForm.name} onChange={(e) => setPresetForm({ ...presetForm, name: e.target.value })} className="min-h-[40px] px-3 py-2 rounded border border-outline" required />
+              <input type="text" value={presetForm.name} onChange={(e) => setPresetForm({ ...presetForm, name: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline" required />
             </FormField>
             <FormField label="Frequency">
-              <select value={presetForm.schedule_cron} onChange={(e) => setPresetForm({ ...presetForm, schedule_cron: e.target.value })} className="min-h-[40px] px-3 py-2 rounded border border-outline">
+              <select value={presetForm.schedule_cron} onChange={(e) => setPresetForm({ ...presetForm, schedule_cron: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline">
                 <option value="daily">Daily Collection (Trustee)</option>
                 <option value="weekly">Weekly Summary</option>
                 <option value="none">Manual Preset Only</option>
               </select>
             </FormField>
             <FormField label="Recipient Email">
-              <input type="email" value={presetForm.recipient_email} onChange={(e) => setPresetForm({ ...presetForm, recipient_email: e.target.value })} className="min-h-[40px] px-3 py-2 rounded border border-outline" />
+              <input type="email" value={presetForm.recipient_email} onChange={(e) => setPresetForm({ ...presetForm, recipient_email: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline" />
             </FormField>
             <Button type="submit" variant="primary" size="md" icon="schedule_send">Save &amp; Schedule</Button>
           </form>

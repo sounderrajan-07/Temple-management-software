@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api, formatINR } from '../../api';
 import { useToast } from '../../context/ToastContext';
-import { Button, Drawer, FormField, IstDateInput, StatusBadge } from '../../components/ui';
+import { Button, Drawer, EmptyState, FormField, IstDateInput, StatusBadge } from '../../components/ui';
 import SacredArtefactEngine from '../../components/SacredArtefactEngine';
 
 const THEME_PRESETS = {
@@ -90,6 +90,15 @@ export default function FestivalsPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
+          {festivals.length === 0 && (
+            <div className="md:col-span-2 2xl:col-span-3">
+              <EmptyState
+                icon="celebration"
+                title="No festivals scheduled yet"
+                description="Create a festival using the scheduling form to publish dates, budgets, capacity, and registrations."
+              />
+            </div>
+          )}
           {festivals.map((f) => {
             const budget = Number(f.budget || 0);
             const collected = Number(f.collected || 0);
@@ -111,7 +120,7 @@ export default function FestivalsPage() {
                 <div className="p-3 rounded-DEFAULT bg-surface-container-low border border-outline-variant text-label-md flex flex-col gap-1">
                   <div className="flex justify-between">
                     <span>Budget vs Collection</span>
-                    <span className="font-mono font-semibold text-status-confirmed">
+                    <span className="tabular-nums font-semibold text-status-confirmed">
                       {formatINR(collected)} / {formatINR(budget)}
                     </span>
                   </div>
@@ -139,17 +148,17 @@ export default function FestivalsPage() {
           <h2 className="font-title text-title-lg mb-3">Schedule Festival</h2>
           <form onSubmit={handleAdd} className="flex flex-col gap-3">
             <FormField label="Festival Title" required>
-              <input type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline" required />
+              <input type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline" required />
             </FormField>
             <IstDateInput label="Festival Date" value={form.festival_date} onChange={(e) => setForm({ ...form, festival_date: e.target.value })} required />
             <FormField label="Budget (₹)">
-              <input type="number" value={form.budget} onChange={(e) => setForm({ ...form, budget: e.target.value })} className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline font-mono" />
+              <input type="number" value={form.budget} onChange={(e) => setForm({ ...form, budget: e.target.value })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums" />
             </FormField>
             <FormField label="Expected Devotees">
-              <input type="number" value={form.expected_devotees} onChange={(e) => setForm({ ...form, expected_devotees: e.target.value })} className="min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline font-mono" />
+              <input type="number" value={form.expected_devotees} onChange={(e) => setForm({ ...form, expected_devotees: e.target.value })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums" />
             </FormField>
             <FormField label="Description">
-              <textarea rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" />
+              <textarea rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline" />
             </FormField>
             <Button type="submit" variant="primary" size="md" icon="celebration">Create Festival</Button>
           </form>
@@ -169,15 +178,16 @@ export default function FestivalsPage() {
         </div>
         <form onSubmit={saveFestivalTheme} className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
           <div className="md:col-span-3">
-            <label className="block text-label-sm text-on-surface-variant mb-1">Preset</label>
+            <label htmlFor="festival-theme-preset" className="block text-label-sm text-on-surface-variant mb-1">Preset</label>
             <select
+              id="festival-theme-preset"
               value={themeCfg.preset}
               onChange={(e) => {
                 const p = e.target.value;
                 const base = THEME_PRESETS[p] || THEME_PRESETS.default;
                 setThemeCfg({ ...themeCfg, preset: p, ...base });
               }}
-              className="w-full px-3 py-2 rounded border border-outline bg-surface-container-lowest"
+              className="w-full min-h-[44px] px-3 py-2 rounded border border-outline bg-surface-container-lowest"
             >
               {Object.entries(THEME_PRESETS).map(([k, v]) => (
                 <option key={k} value={k}>{v.label}</option>
@@ -186,12 +196,12 @@ export default function FestivalsPage() {
             </select>
           </div>
           <div className="md:col-span-3">
-            <label className="block text-label-sm text-on-surface-variant mb-1">Banner (English)</label>
-            <input type="text" value={themeCfg.banner_en || ''} onChange={(e) => setThemeCfg({ ...themeCfg, banner_en: e.target.value })} className="w-full px-3 py-2 rounded border border-outline" />
+            <label htmlFor="festival-theme-banner-en" className="block text-label-sm text-on-surface-variant mb-1">Banner (English)</label>
+            <input id="festival-theme-banner-en" type="text" value={themeCfg.banner_en || ''} onChange={(e) => setThemeCfg({ ...themeCfg, banner_en: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline" />
           </div>
           <div className="md:col-span-3">
-            <label className="block text-label-sm text-on-surface-variant mb-1">Banner (Tamil / தமிழ்)</label>
-            <input type="text" value={themeCfg.banner_ta || ''} onChange={(e) => setThemeCfg({ ...themeCfg, banner_ta: e.target.value })} className="w-full px-3 py-2 rounded border border-outline" />
+            <label htmlFor="festival-theme-banner-ta" className="block text-label-sm text-on-surface-variant mb-1">Banner (Tamil / தமிழ்)</label>
+            <input id="festival-theme-banner-ta" type="text" value={themeCfg.banner_ta || ''} onChange={(e) => setThemeCfg({ ...themeCfg, banner_ta: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline" />
           </div>
           <div className="md:col-span-3 flex gap-2">
             <Button type="submit" variant="primary" size="md" icon="palette">Publish Theme</Button>
@@ -205,26 +215,26 @@ export default function FestivalsPage() {
       <Drawer open={Boolean(selected)} onClose={() => setSelected(null)} title={selected ? `${selected.title} — Event Report & Registrations` : ''}>
         {selected && (
           <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center">
               <div className="p-2.5 rounded bg-surface-container-low border border-outline-variant">
                 <div className="text-label-sm text-on-surface-variant">Budget</div>
-                <div className="font-mono font-bold">{formatINR(selected.budget)}</div>
+                <div className="tabular-nums font-bold">{formatINR(selected.budget)}</div>
               </div>
               <div className="p-2.5 rounded bg-status-confirmed-bg border border-status-confirmed/30">
                 <div className="text-label-sm text-status-confirmed">Collected</div>
-                <div className="font-mono font-bold text-status-confirmed">{formatINR(selected.collected)}</div>
+                <div className="tabular-nums font-bold text-status-confirmed">{formatINR(selected.collected)}</div>
               </div>
               <div className="p-2.5 rounded bg-surface-container-low border border-outline-variant">
                 <div className="text-label-sm text-on-surface-variant">Expenses</div>
-                <div className="font-mono font-bold text-error">{formatINR(selected.expenses)}</div>
+                <div className="tabular-nums font-bold text-error">{formatINR(selected.expenses)}</div>
               </div>
             </div>
 
             <form onSubmit={handleRegister} className="p-3.5 rounded-DEFAULT bg-surface-container-low border border-outline-variant flex flex-col gap-2.5">
               <div className="font-label text-label-md font-semibold">Add Festival Registration</div>
-              <input placeholder="Devotee Name" value={regForm.devotee_name} onChange={(e) => setRegForm({ ...regForm, devotee_name: e.target.value })} className="px-3 py-1.5 rounded border border-outline" required />
-              <input placeholder="Phone" value={regForm.devotee_phone} onChange={(e) => setRegForm({ ...regForm, devotee_phone: e.target.value })} className="px-3 py-1.5 rounded border border-outline" required />
-              <input type="number" min="1" placeholder="Members" value={regForm.members_count} onChange={(e) => setRegForm({ ...regForm, members_count: Number(e.target.value) })} className="px-3 py-1.5 rounded border border-outline font-mono" />
+              <input aria-label="Devotee name" placeholder="Devotee Name" value={regForm.devotee_name} onChange={(e) => setRegForm({ ...regForm, devotee_name: e.target.value })} className="min-h-[44px] px-3 py-1.5 rounded border border-outline" required />
+              <input aria-label="Devotee phone" type="tel" placeholder="Phone" value={regForm.devotee_phone} onChange={(e) => setRegForm({ ...regForm, devotee_phone: e.target.value })} className="min-h-[44px] px-3 py-1.5 rounded border border-outline" required />
+              <input aria-label="Members count" type="number" min="1" placeholder="Members" value={regForm.members_count} onChange={(e) => setRegForm({ ...regForm, members_count: Number(e.target.value) })} className="min-h-[44px] px-3 py-1.5 rounded border border-outline tabular-nums" />
               <Button type="submit" size="sm" variant="primary">Register</Button>
             </form>
           </div>

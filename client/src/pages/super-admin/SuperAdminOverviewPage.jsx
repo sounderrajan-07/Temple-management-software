@@ -30,7 +30,7 @@ export default function SuperAdminOverviewPage() {
     );
   }
 
-  if (!data) return <div className="p-8 text-on-surface-variant">Loading Platform Action Centre...</div>;
+  if (!data) return <div className="p-8 text-text-secondary">Loading Platform Action Centre…</div>;
 
   const { kpis, definitions, computed_at, actionQueue, charts, health } = data;
   const maxReg = Math.max(...(charts.registrationsSeries || []).map((r) => r.count), 1);
@@ -69,8 +69,8 @@ export default function SuperAdminOverviewPage() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-label-sm font-label text-primary-text uppercase tracking-wider">Global Trust Network</span>
             {computed_at && (
-              <span className="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-label-sm font-mono">
-                Live Truth • {new Date(computed_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+              <span className="text-label-sm text-text-secondary tabular-nums">
+                Updated {new Date(computed_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
               </span>
             )}
           </div>
@@ -82,8 +82,8 @@ export default function SuperAdminOverviewPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md" />
-          <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md" />
+          <input type="date" aria-label="Report start date" value={from} onChange={(e) => setFrom(e.target.value)} className="px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md tabular-nums" />
+          <input type="date" aria-label="Report end date" value={to} onChange={(e) => setTo(e.target.value)} className="px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md tabular-nums" />
           <button onClick={load} className="px-3 py-1.5 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md">
             Apply
           </button>
@@ -120,7 +120,7 @@ export default function SuperAdminOverviewPage() {
         <Link to="/super/revenue" title={definitions.mrr} className="bg-surface-container-lowest border border-outline-variant rounded-md p-4 shadow-sm hover:border-primary transition">
           <div className="text-label-md text-on-surface-variant flex items-center gap-1">
             <span>MRR &amp; Collections (This Month)</span>
-            <span className="material-symbols-outlined text-[15px] opacity-70" title={definitions.mrr}>info</span>
+            <span className="material-symbols-outlined text-[15px] text-on-surface-variant" aria-hidden="true" title={definitions.mrr}>info</span>
           </div>
           <div className="font-display text-headline-md text-primary-text mt-1 tabular-nums">
             {formatINR(kpis.mrr)} <span className="text-label-md text-on-surface-variant">/ mo</span>
@@ -173,11 +173,11 @@ export default function SuperAdminOverviewPage() {
             <div className="flex flex-col gap-2">
               {charts.registrationsSeries.map((r) => (
                 <div key={r.day} className="flex items-center gap-2 text-label-sm">
-                  <span className="w-24 font-mono text-on-surface-variant">{String(r.day).slice(0, 10)}</span>
+                  <span className="w-24 tabular-nums text-on-surface-variant">{String(r.day).slice(0, 10)}</span>
                   <div className="flex-1 bg-surface-container rounded-full h-3 overflow-hidden">
                     <div className="bg-primary h-full rounded-full" style={{ width: `${Math.max((r.count / maxReg) * 100, 6)}%` }} />
                   </div>
-                  <span className="w-8 text-right font-mono">{r.count}</span>
+                  <span className="w-8 text-right tabular-nums">{r.count}</span>
                 </div>
               ))}
             </div>
@@ -192,11 +192,11 @@ export default function SuperAdminOverviewPage() {
             <div className="flex flex-col gap-2">
               {charts.collectionsSeries.map((c) => (
                 <div key={c.month} className="flex items-center gap-2 text-label-sm">
-                  <span className="w-20 font-mono text-on-surface-variant">{c.month}</span>
+                  <span className="w-20 tabular-nums text-on-surface-variant">{c.month}</span>
                   <div className="flex-1 bg-surface-container rounded-full h-3 overflow-hidden">
                     <div className="bg-secondary h-full rounded-full" style={{ width: `${Math.max((c.total / maxColl) * 100, 6)}%` }} />
                   </div>
-                  <span className="w-24 text-right font-mono">{formatINR(c.total)}</span>
+                  <span className="w-24 text-right tabular-nums">{formatINR(c.total)}</span>
                 </div>
               ))}
             </div>
@@ -212,7 +212,7 @@ export default function SuperAdminOverviewPage() {
                 <div className="flex-1 bg-surface-container rounded-full h-3 overflow-hidden">
                   <div className="bg-primary h-full rounded-full" style={{ width: `${Math.max((p.count / maxPlan) * 100, 6)}%` }} />
                 </div>
-                <span className="w-8 text-right font-mono">{p.count}</span>
+                <span className="w-8 text-right tabular-nums">{p.count}</span>
               </div>
             ))}
           </div>
@@ -227,7 +227,7 @@ export default function SuperAdminOverviewPage() {
                 <div className="flex-1 bg-surface-container rounded-full h-3 overflow-hidden">
                   <div className="bg-tertiary h-full rounded-full" style={{ width: `${Math.max((c.count / maxCountry) * 100, 6)}%` }} />
                 </div>
-                <span className="w-8 text-right font-mono">{c.count}</span>
+                <span className="w-8 text-right tabular-nums">{c.count}</span>
               </div>
             ))}
           </div>
@@ -241,8 +241,8 @@ export default function SuperAdminOverviewPage() {
           <div className="divide-y divide-outline-variant text-body-md">
             {health.topActiveTemples.map((t) => (
               <div key={t.id} className="py-2 flex justify-between">
-                <Link to={`/super/temples/${t.id}`} className="text-primary-text hover:underline">{t.name}</Link>
-                <span className="font-mono text-label-sm">{t.bookings_count} bookings</span>
+                <Link to={`/super/temples/${t.id}`} className="min-h-[44px] inline-flex items-center text-primary-text hover:underline">{t.name}</Link>
+                <span className="tabular-nums text-label-sm">{t.bookings_count} bookings</span>
               </div>
             ))}
             {health.topActiveTemples.length === 0 && <div className="text-on-surface-variant">No data yet.</div>}
@@ -254,7 +254,7 @@ export default function SuperAdminOverviewPage() {
           <div className="divide-y divide-outline-variant text-body-md">
             {health.dormantTemples.map((t) => (
               <div key={t.id} className="py-2 flex justify-between">
-                <Link to={`/super/temples/${t.id}`} className="text-primary-text hover:underline">{t.name}</Link>
+                <Link to={`/super/temples/${t.id}`} className="min-h-[44px] inline-flex items-center text-primary-text hover:underline">{t.name}</Link>
                 <span className="text-label-sm text-on-surface-variant">{t.city}</span>
               </div>
             ))}
@@ -267,8 +267,8 @@ export default function SuperAdminOverviewPage() {
           <div className="divide-y divide-outline-variant text-body-md">
             {health.nearingCapTemples.map((t) => (
               <div key={t.id} className="py-2 flex justify-between">
-                <Link to={`/super/temples/${t.id}?tab=customization`} className="text-primary-text hover:underline">{t.name}</Link>
-                <span className="px-2 py-0.5 rounded bg-status-pending-bg text-status-pending font-mono text-label-sm">
+                <Link to={`/super/temples/${t.id}?tab=customization`} className="min-h-[44px] inline-flex items-center text-primary-text hover:underline">{t.name}</Link>
+                <span className="px-2 py-0.5 rounded bg-status-pending-bg text-status-pending tabular-nums text-label-sm">
                   {t.maxPct}% ({t.devotees})
                 </span>
               </div>
@@ -288,11 +288,11 @@ export default function SuperAdminOverviewPage() {
               {radar.healthRadar.map((t) => (
                 <div key={t.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <Link to={`/super/temples/${t.id}`} className="font-medium text-primary-text hover:underline">{t.name}</Link>
+                    <Link to={`/super/temples/${t.id}`} className="min-h-[44px] inline-flex items-center font-medium text-primary-text hover:underline">{t.name}</Link>
                     <div className="text-label-sm text-on-surface-variant">{t.city} • {t.plan_name} • {t.reason}</div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-label-sm">Usage {t.usagePct}%</span>
+                    <span className="tabular-nums text-label-sm">Usage {t.usagePct}%</span>
                     {t.upsellFlag && <span className="px-2 py-0.5 rounded bg-tertiary-container text-on-tertiary-container text-label-sm">Upsell</span>}
                     <span className={`px-2 py-0.5 rounded-full text-label-sm font-semibold uppercase ${
                       t.healthStatus === 'active' ? 'bg-status-confirmed-bg text-status-confirmed' :
@@ -312,18 +312,18 @@ export default function SuperAdminOverviewPage() {
             <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
               <div className="flex items-center justify-between mb-2">
                 <h3 className="font-title text-title-lg">Safety Centre &amp; Impersonation Audit</h3>
-                <Link to="/super/audit" className="text-label-sm text-primary-text hover:underline">Full Audit →</Link>
+                <Link to="/super/audit" className="min-h-[44px] inline-flex items-center text-label-sm text-primary-text hover:underline">Full Audit →</Link>
               </div>
               <div className="grid grid-cols-2 gap-2 text-label-sm mb-3">
                 <div className="p-2.5 rounded bg-surface-container-low border border-outline-variant">
                   <div className="text-on-surface-variant">Platform 2FA</div>
-                  <div className="font-mono font-bold text-title-md">
+                  <div className="tabular-nums font-bold text-title-md">
                     {radar.safetyCentre.twoFaStats.with_2fa} / {radar.safetyCentre.twoFaStats.total}
                   </div>
                 </div>
                 <div className="p-2.5 rounded bg-surface-container-low border border-outline-variant">
                   <div className="text-on-surface-variant">Secrets Encrypted</div>
-                  <div className="font-mono font-bold text-title-md">
+                  <div className="tabular-nums font-bold text-title-md">
                     {Object.values(radar.safetyCentre.secretsStatus).filter(Boolean).length} / 4
                   </div>
                 </div>
@@ -332,7 +332,7 @@ export default function SuperAdminOverviewPage() {
                 Recent Impersonations ({radar.safetyCentre.recentImpersonations.length})
               </div>
               {radar.safetyCentre.recentImpersonations.length === 0 ? (
-                <div className="text-label-sm text-on-surface-variant">No impersonation sessions recorded yet.</div>
+                <div className="text-label-sm text-on-surface-variant p-3 rounded-DEFAULT border border-dashed border-outline-variant bg-surface-container-low/50">No impersonation sessions in this period. Support-grant sessions will be listed here when started.</div>
               ) : (
                 <div className="flex flex-col gap-1.5 max-h-36 overflow-y-auto">
                   {radar.safetyCentre.recentImpersonations.slice(0, 4).map((imp) => (
@@ -353,7 +353,7 @@ export default function SuperAdminOverviewPage() {
                   {radar.dunningQueue.map((d) => (
                     <div key={d.id} className="p-2 rounded bg-status-cancelled-bg/30 text-label-sm flex justify-between">
                       <span>{d.temple_name} ({d.plan_name})</span>
-                      <span className="font-mono uppercase">{d.status}</span>
+                      <span className="tabular-nums uppercase">{d.status}</span>
                     </div>
                   ))}
                 </div>
@@ -364,9 +364,16 @@ export default function SuperAdminOverviewPage() {
               <h3 className="font-title text-title-lg mb-2">Onboarding Concierge ({radar.onboardingChecklist.length})</h3>
               {radar.onboardingChecklist.map((o) => (
                 <div key={o.id} className="py-1.5 border-b border-outline-variant last:border-0 text-label-sm flex justify-between">
-                  <Link to={`/super/temples/${o.id}`} className="font-medium text-primary-text hover:underline">{o.name}</Link>
-                  <span>
-                    {o.steps.trustDeed ? '✅ Docs' : '⏳ Docs'} • {o.steps.planAssigned ? '✅ Plan' : '⏳ Plan'}
+                  <Link to={`/super/temples/${o.id}`} className="min-h-[44px] inline-flex items-center font-medium text-primary-text hover:underline">{o.name}</Link>
+                  <span className="inline-flex items-center gap-3 text-text-secondary">
+                    <span className={`inline-flex items-center gap-1 ${o.steps.trustDeed ? 'text-status-confirmed' : 'text-status-pending'}`}>
+                      <span className="material-symbols-outlined text-[14px]" aria-hidden="true">{o.steps.trustDeed ? 'check_circle' : 'schedule'}</span>
+                      Docs
+                    </span>
+                    <span className={`inline-flex items-center gap-1 ${o.steps.planAssigned ? 'text-status-confirmed' : 'text-status-pending'}`}>
+                      <span className="material-symbols-outlined text-[14px]" aria-hidden="true">{o.steps.planAssigned ? 'check_circle' : 'schedule'}</span>
+                      Plan
+                    </span>
                   </span>
                 </div>
               ))}

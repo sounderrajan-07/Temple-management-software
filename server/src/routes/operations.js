@@ -1035,7 +1035,7 @@ router.get('/counter/day-close', requireAuth, enforceTenantScope, async (req, re
     const templeId = req.templeId;
     const date = req.query.date || new Date().toISOString().slice(0, 10);
 
-    const [bRes, dRes, closeRes] = await Promise.all([
+    const [bRes, dRes, closeRes, pendingRes] = await Promise.all([
       query(
         `SELECT amount, payment_mode, payment_split, created_by_user_id
          FROM bookings
@@ -1051,6 +1051,14 @@ router.get('/counter/day-close', requireAuth, enforceTenantScope, async (req, re
       query(
         `SELECT * FROM counter_day_closes WHERE temple_id = $1 AND close_date = $2 ORDER BY id DESC LIMIT 1`,
         [templeId, date]
+      ),
+      query(
+        `SELECT c.*, u.full_name AS user_name
+         FROM counter_day_closes c
+         LEFT JOIN users u ON u.id = c.user_id
+         WHERE c.temple_id = $1 AND c.status = 'pending_approval'
+         ORDER BY c.close_date DESC, c.id DESC LIMIT 25`,
+        [templeId]
       ),
     ]);
 
@@ -1078,15 +1086,20 @@ router.get('/counter/day-close', requireAuth, enforceTenantScope, async (req, re
       else expectedUpi += Number(d.amount || 0);
     }
 
+    const dayClose = closeRes.rows[0] || null;
+    const openingFloat = Number(dayClose?.opening_float || 0);
     res.json({
       date,
       bookingsCount: bRes.rows.length,
       donationsCount: dRes.rows.length,
+      openingFloat,
       expectedCash,
       expectedUpi,
       expectedCard,
+      expectedDrawerCash: expectedCash + openingFloat,
       totalExpected: expectedCash + expectedUpi + expectedCard,
-      dayClose: closeRes.rows[0] || null,
+      dayClose,
+      pendingApprovals: pendingRes.rows,
     });
   } catch (err) {
     next(err);
@@ -1096,34 +1109,79 @@ router.get('/counter/day-close', requireAuth, enforceTenantScope, async (req, re
 router.post('/counter/day-close', requireAuth, enforceTenantScope, async (req, res, next) => {
   try {
     const templeId = req.templeId;
-    const { date = new Date().toISOString().slice(0, 10), counted_cash = 0, variance_note = '', expected_cash = 0, expected_upi = 0, expected_card = 0 } = req.body;
+    const { date = new Date().toISOString().slice(0, 10), opening_float = 0, counted_cash = 0, variance_note = '', expected_cash = 0, expected_upi = 0, expected_card = 0 } = req.body;
     const counted = Number(counted_cash || 0);
+    const openingFloat = Number(opening_float || 0);
     const expCash = Number(expected_cash || 0);
-    const variance = counted - expCash;
+    // Drawer cash must reconcile against opening float + cash collections.
+    const variance = counted - (expCash + openingFloat);
+    const hasVariance = Math.abs(variance) >= 0.005;
+    const status = hasVariance ? 'pending_approval' : 'locked';
 
     const { rows } = await query(
-      `INSERT INTO counter_day_closes (temple_id, close_date, user_id, user_email, expected_cash, expected_upi, expected_card, counted_cash, variance, variance_note, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'locked')
+      `INSERT INTO counter_day_closes (temple_id, close_date, user_id, user_email, opening_float, expected_cash, expected_upi, expected_card, counted_cash, variance, variance_note, status, approved_by, approved_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULL, NULL)
        ON CONFLICT (temple_id, close_date, user_id) DO UPDATE SET
+         opening_float = EXCLUDED.opening_float,
          expected_cash = EXCLUDED.expected_cash,
          expected_upi = EXCLUDED.expected_upi,
          expected_card = EXCLUDED.expected_card,
          counted_cash = EXCLUDED.counted_cash,
          variance = EXCLUDED.variance,
          variance_note = EXCLUDED.variance_note,
-         status = 'locked'
+         status = EXCLUDED.status,
+         approved_by = NULL,
+         approved_at = NULL
        RETURNING *`,
-      [templeId, date, req.user.id, req.user.email, expCash, Number(expected_upi || 0), Number(expected_card || 0), counted, variance, variance_note]
+      [templeId, date, req.user.id, req.user.email, openingFloat, expCash, Number(expected_upi || 0), Number(expected_card || 0), counted, variance, variance_note, status]
     );
 
     await writeAuditLog(req, {
-      action: 'counter.day_closed',
+      action: hasVariance ? 'counter.day_close_pending_approval' : 'counter.day_closed',
       entityType: 'counter_day_close',
       entityId: String(rows[0].id),
       templeId,
       newValue: rows[0],
     });
     res.status(201).json(rows[0]);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/counter/day-close/:id/approve', requireAuth, enforceTenantScope, blockFinanceDuringImpersonation, requireAdminPermission('Finance Ledger', 'approve'), async (req, res, next) => {
+  try {
+    const existing = await query(
+      `SELECT * FROM counter_day_closes WHERE id = $1 AND temple_id = $2`,
+      [req.params.id, req.templeId]
+    );
+    const dayClose = existing.rows[0];
+    if (!dayClose) return res.status(404).json({ error: 'Day-close record not found' });
+    if (dayClose.status !== 'pending_approval') {
+      return res.status(400).json({ error: 'No pending variance exception for this shift close' });
+    }
+    if (String(dayClose.user_email || '').toLowerCase() === String(req.user.email || '').toLowerCase()) {
+      return res.status(403).json({
+        error: 'Maker-checker violation: the user who closed the shift cannot approve its variance exception',
+      });
+    }
+    const { rows } = await query(
+      `UPDATE counter_day_closes
+       SET status = 'locked', approved_by = $1, approved_at = NOW()
+       WHERE id = $2 AND temple_id = $3 AND status = 'pending_approval'
+       RETURNING *`,
+      [req.user.email, req.params.id, req.templeId]
+    );
+    if (!rows[0]) return res.status(409).json({ error: 'Day-close exception was already processed' });
+    await writeAuditLog(req, {
+      action: 'counter.day_close_approved',
+      entityType: 'counter_day_close',
+      entityId: String(rows[0].id),
+      templeId: req.templeId,
+      oldValue: dayClose,
+      newValue: rows[0],
+    });
+    res.json(rows[0]);
   } catch (err) {
     next(err);
   }

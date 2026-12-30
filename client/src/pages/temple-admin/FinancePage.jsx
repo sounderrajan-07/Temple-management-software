@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api, formatINR } from '../../api';
 import { useToast } from '../../context/ToastContext';
-import { Button, DataTable, FormField, KpiCard, Modal, StatusBadge } from '../../components/ui';
+import { Button, DataTable, EmptyState, FormField, KpiCard, Modal, StatusBadge } from '../../components/ui';
 
 export default function FinancePage() {
   const toast = useToast();
@@ -179,7 +179,7 @@ export default function FinancePage() {
       </section>
 
       {/* Main Navigation Tabs */}
-      <div className="flex flex-wrap gap-1.5 rounded-DEFAULT border border-outline-variant bg-surface-container-low p-0.5 w-fit">
+      <div className="flex flex-wrap gap-1.5 rounded-DEFAULT border border-outline-variant bg-surface-container-low p-0.5 w-fit max-w-full">
         {[
           { id: 'ledger', label: 'Ledger & Approvals' },
           { id: 'cash_bank', label: 'Cash, Bank & UPI Recon' },
@@ -190,7 +190,7 @@ export default function FinancePage() {
             key={t.id}
             type="button"
             onClick={() => setMainTab(t.id)}
-            className={`px-3.5 py-1.5 rounded-[6px] text-label-md font-label font-semibold ${
+            className={`min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-[6px] text-label-md font-label font-semibold ${
               mainTab === t.id ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
             }`}
           >
@@ -208,7 +208,7 @@ export default function FinancePage() {
                   key={f}
                   type="button"
                   onClick={() => setFilter(f)}
-                  className={`px-3 py-1 rounded-full text-label-md capitalize ${
+                  className={`min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded-full text-label-md capitalize ${
                     filter === f ? 'bg-primary text-on-primary' : 'bg-surface-container-low text-on-surface-variant'
                   }`}
                 >
@@ -219,62 +219,76 @@ export default function FinancePage() {
             <div className="flex flex-wrap gap-2">
               <input
                 type="date"
+                aria-label="Filter ledger by date"
                 value={dateFilter}
                 onChange={(e) => setDateFilter(e.target.value)}
-                className="min-h-[36px] px-2.5 py-1 rounded border border-outline font-mono text-label-md"
+                className="min-h-[44px] sm:min-h-[36px] px-2.5 py-1 rounded border border-outline tabular-nums text-label-md"
               />
               <input
                 type="text"
+                aria-label="Search ledger by reference, vendor, or category"
                 placeholder="Search ref, vendor, category..."
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                className="min-h-[36px] px-3 py-1 rounded border border-outline text-label-md"
+                className="min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded border border-outline text-label-md"
               />
             </div>
           </div>
 
-          <DataTable
-            loading={loading}
-            rows={filteredEntries}
-            pageSize={10}
-            columns={[
-              { key: 'entry_date', label: 'Date', className: 'font-mono whitespace-nowrap', render: (r) => new Date(r.entry_date).toLocaleDateString('en-IN') },
-              { key: 'reference_code', label: 'Ref / Source', className: 'font-mono text-label-sm', render: (r) => `${r.reference_code || '—'} (${r.source_type || 'manual'})` },
-              { key: 'category', label: 'Category', render: (r) => <div><div className="font-medium">{r.category}</div>{r.vendor_name && <div className="text-label-sm text-on-surface-variant">{r.vendor_name}</div>}</div> },
-              { key: 'description', label: 'Description' },
-              {
-                key: 'status',
-                label: 'Status',
-                render: (r) => (
-                  <StatusBadge
-                    status={r.status === 'reconciled' ? 'confirmed' : r.status === 'pending_approval' ? 'pending' : r.status === 'reversed' ? 'cancelled' : 'pending'}
-                    label={r.status.replace('_', ' ')}
-                  />
-                ),
-              },
-              {
-                key: 'amount',
-                label: 'Amount',
-                align: 'right',
-                className: 'font-mono font-semibold whitespace-nowrap',
-                render: (r) => (
-                  <span className={r.entry_type === 'income' ? 'text-status-confirmed' : 'text-error'}>
-                    {r.entry_type === 'income' ? '+' : '-'}{formatINR(r.amount)}
-                  </span>
-                ),
-              },
-            ]}
-            renderRowActions={(r) => (
-              <div className="inline-flex gap-1.5">
-                {r.status === 'pending_approval' && (
-                  <Button size="sm" variant="primary" onClick={() => handleApprove(r.id)}>Approve</Button>
-                )}
-                {r.status !== 'reversed' && (
-                  <Button size="sm" variant="outline" onClick={() => handleReverse(r.id)}>Reverse</Button>
-                )}
-              </div>
-            )}
-          />
+          {!loading && filteredEntries.length === 0 ? (
+            <div className="p-4">
+              <EmptyState
+                icon="receipt_long"
+                title="No ledger entries found"
+                description="Record an income or expense entry, or clear the date or search filters to see existing ledger entries."
+                actionLabel="Record Entry"
+                onAction={() => setShowModal(true)}
+              />
+            </div>
+          ) : (
+            <DataTable
+              loading={loading}
+              rows={filteredEntries}
+              pageSize={10}
+              columns={[
+                { key: 'entry_date', label: 'Date', className: 'tabular-nums whitespace-nowrap', render: (r) => new Date(r.entry_date).toLocaleDateString('en-IN') },
+                { key: 'reference_code', label: 'Ref / Source', className: 'font-mono text-label-sm whitespace-nowrap', render: (r) => `${r.reference_code || '—'} (${r.source_type || 'manual'})` },
+                { key: 'category', label: 'Category', render: (r) => <div><div className="font-medium">{r.category}</div>{r.vendor_name && <div className="text-label-sm text-on-surface-variant">{r.vendor_name}</div>}</div> },
+                { key: 'description', label: 'Description' },
+                {
+                  key: 'status',
+                  label: 'Status',
+                  render: (r) => (
+                    <StatusBadge
+                      status={r.status === 'reconciled' ? 'confirmed' : r.status === 'pending_approval' ? 'pending' : r.status === 'reversed' ? 'cancelled' : 'pending'}
+                      label={r.status.replace('_', ' ')}
+                    />
+                  ),
+                },
+                {
+                  key: 'amount',
+                  label: 'Amount',
+                  align: 'right',
+                  className: 'tabular-nums font-semibold whitespace-nowrap',
+                  render: (r) => (
+                    <span className={r.entry_type === 'income' ? 'text-status-confirmed' : 'text-error'}>
+                      {r.entry_type === 'income' ? '+' : '-'}{formatINR(r.amount)}
+                    </span>
+                  ),
+                },
+              ]}
+              renderRowActions={(r) => (
+                <div className="inline-flex gap-1.5">
+                  {r.status === 'pending_approval' && (
+                    <Button size="sm" variant="primary" onClick={() => handleApprove(r.id)}>Approve</Button>
+                  )}
+                  {r.status !== 'reversed' && (
+                    <Button size="sm" variant="outline" onClick={() => handleReverse(r.id)}>Reverse</Button>
+                  )}
+                </div>
+              )}
+            />
+          )}
         </section>
       )}
 
@@ -286,18 +300,18 @@ export default function FinancePage() {
               {cashBank.modeSummary.map((m, i) => (
                 <div key={i} className="p-3 rounded bg-surface-container-low border border-outline-variant text-label-md">
                   <div className="text-on-surface-variant">{m.payment_mode} ({m.entry_type})</div>
-                  <div className="font-mono font-bold text-title-md">{formatINR(m.total)}</div>
+                  <div className="tabular-nums font-bold text-title-md">{formatINR(m.total)}</div>
                 </div>
               ))}
             </div>
             <div className="divide-y divide-outline-variant border border-outline-variant rounded-DEFAULT">
               {cashBank.bankAccounts.map((b) => (
-                <div key={b.id} className="p-3 flex justify-between items-center text-body-md">
-                  <div>
+                <div key={b.id} className="p-3 flex justify-between items-center gap-3 text-body-md">
+                  <div className="min-w-0">
                     <div className="font-medium">{b.account_name} ({b.bank_name})</div>
-                    <div className="text-label-sm font-mono text-on-surface-variant">{b.account_number_masked} • {b.ifsc}</div>
+                    <div className="text-label-sm font-mono text-on-surface-variant break-all">{b.account_number_masked} • {b.ifsc}</div>
                   </div>
-                  <span className="font-mono font-semibold">{formatINR(b.opening_balance)}</span>
+                  <span className="tabular-nums font-semibold whitespace-nowrap">{formatINR(b.opening_balance)}</span>
                 </div>
               ))}
             </div>
@@ -309,11 +323,11 @@ export default function FinancePage() {
                 toast.push('Bank account added', { tone: 'success' });
                 loadAll();
               }}
-              className="grid grid-cols-2 gap-2 pt-2 border-t border-outline-variant"
+              className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-outline-variant"
             >
-              <input placeholder="Account Name" value={bankForm.account_name} onChange={(e) => setBankForm({ ...bankForm, account_name: e.target.value })} className="px-2.5 py-1.5 rounded border border-outline text-label-md" required />
-              <input placeholder="Bank Name" value={bankForm.bank_name} onChange={(e) => setBankForm({ ...bankForm, bank_name: e.target.value })} className="px-2.5 py-1.5 rounded border border-outline text-label-md" required />
-              <input placeholder="Masked Acc No" value={bankForm.account_number_masked} onChange={(e) => setBankForm({ ...bankForm, account_number_masked: e.target.value })} className="px-2.5 py-1.5 rounded border border-outline text-label-md font-mono" required />
+              <input aria-label="Account name" placeholder="Account Name" value={bankForm.account_name} onChange={(e) => setBankForm({ ...bankForm, account_name: e.target.value })} className="min-h-[44px] px-2.5 py-1.5 rounded border border-outline text-label-md" required />
+              <input aria-label="Bank name" placeholder="Bank Name" value={bankForm.bank_name} onChange={(e) => setBankForm({ ...bankForm, bank_name: e.target.value })} className="min-h-[44px] px-2.5 py-1.5 rounded border border-outline text-label-md" required />
+              <input aria-label="Masked account number" placeholder="Masked Acc No" value={bankForm.account_number_masked} onChange={(e) => setBankForm({ ...bankForm, account_number_masked: e.target.value })} className="min-h-[44px] px-2.5 py-1.5 rounded border border-outline text-label-md font-mono" required />
               <Button type="submit" size="sm" variant="outline">+ Add Bank</Button>
             </form>
           </section>
@@ -330,21 +344,29 @@ export default function FinancePage() {
               }}
               className="flex flex-wrap gap-2"
             >
-              <input placeholder="UTR / Ref No" value={settleForm.utr_ref} onChange={(e) => setSettleForm({ ...settleForm, utr_ref: e.target.value })} className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded border border-outline font-mono text-label-md" required />
-              <input type="number" placeholder="Amount (₹)" value={settleForm.amount} onChange={(e) => setSettleForm({ ...settleForm, amount: e.target.value })} className="w-28 px-2.5 py-1.5 rounded border border-outline font-mono text-label-md" required />
+              <input aria-label="UTR or reference number" placeholder="UTR / Ref No" value={settleForm.utr_ref} onChange={(e) => setSettleForm({ ...settleForm, utr_ref: e.target.value })} className="flex-1 min-w-[140px] min-h-[44px] px-2.5 py-1.5 rounded border border-outline font-mono text-label-md" required />
+              <input type="number" aria-label="Settlement amount (₹)" placeholder="Amount (₹)" value={settleForm.amount} onChange={(e) => setSettleForm({ ...settleForm, amount: e.target.value })} className="w-28 min-h-[44px] px-2.5 py-1.5 rounded border border-outline tabular-nums text-label-md" required />
               <Button type="submit" size="sm" variant="primary">Reconcile UTR</Button>
             </form>
-            <DataTable
-              columns={[
-                { key: 'utr_ref', label: 'UTR Ref', className: 'font-mono text-label-sm' },
-                { key: 'mode', label: 'Mode' },
-                { key: 'amount', label: 'Amount', align: 'right', className: 'font-mono', render: (s) => formatINR(s.amount) },
-                { key: 'status', label: 'Status', render: (s) => <StatusBadge status={s.status === 'matched' ? 'confirmed' : 'pending'} label={s.status} /> },
-              ]}
-              rows={cashBank.settlements}
-              emptyMessage="No gateway settlements imported yet."
-              pageSize={6}
-            />
+            {(cashBank.settlements || []).length === 0 ? (
+              <EmptyState
+                icon="account_balance"
+                title="No settlements recorded yet"
+                description="Reconcile a UPI or gateway settlement UTR above to start matching collections."
+              />
+            ) : (
+              <DataTable
+                columns={[
+                  { key: 'utr_ref', label: 'UTR Ref', className: 'font-mono text-label-sm whitespace-nowrap' },
+                  { key: 'mode', label: 'Mode' },
+                  { key: 'amount', label: 'Amount', align: 'right', className: 'tabular-nums', render: (s) => formatINR(s.amount) },
+                  { key: 'status', label: 'Status', render: (s) => <StatusBadge status={s.status === 'matched' ? 'confirmed' : 'pending'} label={s.status} /> },
+                ]}
+                rows={cashBank.settlements || []}
+                emptyMessage="No gateway settlements imported yet."
+                pageSize={6}
+              />
+            )}
           </section>
         </div>
       )}
@@ -353,17 +375,17 @@ export default function FinancePage() {
         <div className="flex flex-col gap-5">
           <div className="flex flex-wrap gap-3 items-center">
             <FormField label="Daily Report Date">
-              <input type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} className="px-3 py-1.5 rounded border border-outline font-mono" />
+              <input type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} className="min-h-[44px] px-3 py-1.5 rounded border border-outline tabular-nums" />
             </FormField>
             <FormField label="Monthly Statement">
-              <input type="month" value={reportMonth} onChange={(e) => setReportMonth(e.target.value)} className="px-3 py-1.5 rounded border border-outline font-mono" />
+              <input type="month" value={reportMonth} onChange={(e) => setReportMonth(e.target.value)} className="min-h-[44px] px-3 py-1.5 rounded border border-outline tabular-nums" />
             </FormField>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="p-5 rounded-md bg-surface-container-lowest border border-outline-variant shadow-card">
               <h3 className="font-title text-title-md mb-2">Daily Collection ({reports.date})</h3>
-              <div className="grid grid-cols-3 gap-2 font-mono">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 tabular-nums">
                 <div><span className="text-label-sm text-on-surface-variant block">Income</span><strong className="text-status-confirmed">{formatINR(reports.dailyCollection.income)}</strong></div>
                 <div><span className="text-label-sm text-on-surface-variant block">Expense</span><strong className="text-error">{formatINR(reports.dailyCollection.expense)}</strong></div>
                 <div><span className="text-label-sm text-on-surface-variant block">Net</span><strong className="text-primary">{formatINR(reports.dailyCollection.net)}</strong></div>
@@ -371,7 +393,7 @@ export default function FinancePage() {
             </div>
             <div className="p-5 rounded-md bg-surface-container-lowest border border-outline-variant shadow-card">
               <h3 className="font-title text-title-md mb-2">Monthly Statement ({reports.month})</h3>
-              <div className="grid grid-cols-3 gap-2 font-mono">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 tabular-nums">
                 <div><span className="text-label-sm text-on-surface-variant block">Income</span><strong className="text-status-confirmed">{formatINR(reports.monthlyStatement.income)}</strong></div>
                 <div><span className="text-label-sm text-on-surface-variant block">Expense</span><strong className="text-error">{formatINR(reports.monthlyStatement.expense)}</strong></div>
                 <div><span className="text-label-sm text-on-surface-variant block">Net</span><strong className="text-primary">{formatINR(reports.monthlyStatement.net)}</strong></div>
@@ -382,27 +404,43 @@ export default function FinancePage() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
               <h3 className="font-title text-title-md mb-3">Category-Wise Summary</h3>
-              <DataTable
-                columns={[
-                  { key: 'category', label: 'Category' },
-                  { key: 'entry_type', label: 'Type', className: 'capitalize' },
-                  { key: 'total', label: 'Total', align: 'right', className: 'font-mono font-semibold', render: (r) => formatINR(r.total) },
-                ]}
-                rows={reports.byCategory}
-                pageSize={6}
-              />
+              {(reports.byCategory || []).length === 0 ? (
+                <EmptyState
+                  icon="category"
+                  title="No category summary yet"
+                  description="Category totals appear here once ledger entries are recorded for the selected period."
+                />
+              ) : (
+                <DataTable
+                  columns={[
+                    { key: 'category', label: 'Category' },
+                    { key: 'entry_type', label: 'Type', className: 'capitalize' },
+                    { key: 'total', label: 'Total', align: 'right', className: 'tabular-nums font-semibold', render: (r) => formatINR(r.total) },
+                  ]}
+                  rows={reports.byCategory || []}
+                  pageSize={6}
+                />
+              )}
             </section>
             <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
               <h3 className="font-title text-title-md mb-3">Service-Wise Revenue</h3>
-              <DataTable
-                columns={[
-                  { key: 'service_name', label: 'Service' },
-                  { key: 'count', label: 'Bookings', align: 'right' },
-                  { key: 'total', label: 'Revenue', align: 'right', className: 'font-mono font-semibold', render: (r) => formatINR(r.total) },
-                ]}
-                rows={reports.byService}
-                pageSize={6}
-              />
+              {(reports.byService || []).length === 0 ? (
+                <EmptyState
+                  icon="receipt_long"
+                  title="No service revenue yet"
+                  description="Revenue by pooja or seva appears here once bookings are recorded for the selected period."
+                />
+              ) : (
+                <DataTable
+                  columns={[
+                    { key: 'service_name', label: 'Service' },
+                    { key: 'count', label: 'Bookings', align: 'right' },
+                    { key: 'total', label: 'Revenue', align: 'right', className: 'tabular-nums font-semibold', render: (r) => formatINR(r.total) },
+                  ]}
+                  rows={reports.byService || []}
+                  pageSize={6}
+                />
+              )}
             </section>
           </div>
         </div>
@@ -412,38 +450,55 @@ export default function FinancePage() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card flex flex-col gap-4">
             <h2 className="font-title text-title-lg">Period Lock (Month Close)</h2>
-            <form onSubmit={handleLockPeriod} className="flex gap-2">
+            <form onSubmit={handleLockPeriod} className="flex flex-wrap gap-2">
               <input
                 type="month"
+                aria-label="Period month to lock"
                 value={lockMonth}
                 onChange={(e) => setLockMonth(e.target.value)}
-                className="min-h-[40px] px-3 py-1.5 rounded-DEFAULT border border-outline font-mono"
+                className="min-h-[44px] px-3 py-1.5 rounded-DEFAULT border border-outline tabular-nums"
                 required
               />
               <Button type="submit" variant="primary" size="md" icon="lock">Lock Month</Button>
             </form>
-            <DataTable
-              columns={[
-                { key: 'period_month', label: 'Month', className: 'font-mono font-bold' },
-                { key: 'locked_by', label: 'Locked By' },
-                { key: 'status', label: 'Status', render: (l) => <StatusBadge status="completed" label={l.status} /> },
-              ]}
-              rows={periodLocks}
-              emptyMessage="No months locked yet."
-            />
+            {periodLocks.length === 0 ? (
+              <EmptyState
+                icon="lock_clock"
+                title="No periods locked yet"
+                description="Lock a month above after closing its ledger to prevent back-dated edits."
+              />
+            ) : (
+              <DataTable
+                columns={[
+                  { key: 'period_month', label: 'Month', className: 'tabular-nums font-bold' },
+                  { key: 'locked_by', label: 'Locked By' },
+                  { key: 'status', label: 'Status', render: (l) => <StatusBadge status="completed" label={l.status} /> },
+                ]}
+                rows={periodLocks}
+                emptyMessage="No months locked yet."
+              />
+            )}
           </section>
 
           <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
             <h2 className="font-title text-title-lg mb-3">Finance Audit Trail</h2>
-            <DataTable
-              columns={[
-                { key: 'created_at', label: 'Time', render: (a) => new Date(a.created_at).toLocaleString('en-IN') },
-                { key: 'actor_email', label: 'Actor' },
-                { key: 'action', label: 'Action', className: 'font-mono text-label-sm' },
-              ]}
-              rows={auditLogs}
-              pageSize={8}
-            />
+            {auditLogs.length === 0 ? (
+              <EmptyState
+                icon="history"
+                title="No audit activity yet"
+                description="Finance approvals, reversals, and period locks will be logged here."
+              />
+            ) : (
+              <DataTable
+                columns={[
+                  { key: 'created_at', label: 'Time', className: 'tabular-nums whitespace-nowrap', render: (a) => new Date(a.created_at).toLocaleString('en-IN') },
+                  { key: 'actor_email', label: 'Actor' },
+                  { key: 'action', label: 'Action', className: 'font-mono text-label-sm' },
+                ]}
+                rows={auditLogs}
+                pageSize={8}
+              />
+            )}
           </section>
         </div>
       )}
@@ -451,25 +506,25 @@ export default function FinancePage() {
       <Modal open={showModal} onClose={() => setShowModal(false)} title="Record Ledger Entry">
         <form onSubmit={handleAddEntry} className="flex flex-col gap-3">
           <FormField label="Entry Type">
-            <select value={form.entry_type} onChange={(e) => setForm({ ...form, entry_type: e.target.value })} className="min-h-[40px] px-3 py-2 rounded border border-outline">
+            <select value={form.entry_type} onChange={(e) => setForm({ ...form, entry_type: e.target.value })} className="min-h-[44px] px-3 py-2 rounded border border-outline">
               <option value="income">Income</option>
               <option value="expense">Expense (Maker-checker if ≥ ₹5,000)</option>
             </select>
           </FormField>
           <FormField label="Category" required>
-            <input type="text" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="min-h-[40px] px-3 py-2 rounded border border-outline" required />
+            <input type="text" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="min-h-[44px] px-3 py-2 rounded border border-outline" required />
           </FormField>
           <FormField label="Vendor / Payee">
-            <input type="text" value={form.vendor_name} onChange={(e) => setForm({ ...form, vendor_name: e.target.value })} className="min-h-[40px] px-3 py-2 rounded border border-outline" />
+            <input type="text" value={form.vendor_name} onChange={(e) => setForm({ ...form, vendor_name: e.target.value })} className="min-h-[44px] px-3 py-2 rounded border border-outline" />
           </FormField>
           <FormField label="Description" required>
-            <input type="text" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="min-h-[40px] px-3 py-2 rounded border border-outline" required />
+            <input type="text" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="min-h-[44px] px-3 py-2 rounded border border-outline" required />
           </FormField>
           <FormField label="Bill Attachment URL">
-            <input type="text" placeholder="https://..." value={form.attachment_url} onChange={(e) => setForm({ ...form, attachment_url: e.target.value })} className="min-h-[40px] px-3 py-2 rounded border border-outline" />
+            <input type="text" placeholder="https://..." value={form.attachment_url} onChange={(e) => setForm({ ...form, attachment_url: e.target.value })} className="min-h-[44px] px-3 py-2 rounded border border-outline" />
           </FormField>
           <FormField label="Amount (₹)" required>
-            <input type="number" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className="min-h-[40px] px-3 py-2 rounded border border-outline font-mono" required />
+            <input type="number" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className="min-h-[44px] px-3 py-2 rounded border border-outline tabular-nums" required />
           </FormField>
           <div className="flex justify-end gap-2 mt-2">
             <Button variant="outline" onClick={() => setShowModal(false)}>Cancel</Button>

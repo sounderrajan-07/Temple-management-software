@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { api, formatINR } from '../../api';
 import { useI18n } from '../../context/I18nContext';
 import { useToast } from '../../context/ToastContext';
-import { Button, DataTable, Drawer, FormField, Modal, StatusBadge } from '../../components/ui';
+import { Button, DataTable, Drawer, EmptyState, FormField, Modal, StatusBadge } from '../../components/ui';
 
 export default function DevoteesPage() {
   const { t } = useI18n();
@@ -161,6 +161,7 @@ export default function DevoteesPage() {
     {
       key: 'full_name',
       label: 'Devotee',
+      className: 'min-w-[160px]',
       render: (d) => (
         <div>
           <div className="font-medium text-on-surface flex items-center gap-1.5">
@@ -171,7 +172,7 @@ export default function DevoteesPage() {
         </div>
       ),
     },
-    { key: 'phone', label: 'Phone', className: 'font-mono text-label-md whitespace-nowrap' },
+    { key: 'phone', label: 'Phone', className: 'tabular-nums text-label-md whitespace-nowrap' },
     {
       key: 'gotra',
       label: 'Gotra / Star',
@@ -183,7 +184,7 @@ export default function DevoteesPage() {
       render: (d) => (
         <div className="flex flex-wrap gap-1">
           {(d.tags || []).map((tg) => (
-            <span key={tg} className="px-2 py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container text-[11px] font-label">
+            <span key={tg} className="px-2 py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container text-[11px] font-label whitespace-nowrap">
               {tg}
             </span>
           ))}
@@ -193,9 +194,26 @@ export default function DevoteesPage() {
     {
       key: 'preferred_language',
       label: 'Lang',
-      render: (d) => <span className="uppercase font-mono text-label-sm">{d.preferred_language}</span>,
+      className: 'whitespace-nowrap',
+      render: (d) => <span className="uppercase tabular-nums text-label-sm font-semibold">{d.preferred_language}</span>,
     },
   ];
+
+  const hasQuery = q.trim().length > 0;
+  const hasActiveFilters = tagFilter !== 'all' || langFilter !== 'all' || areaFilter.trim().length > 0;
+  const noResultsTitle = hasQuery || hasActiveFilters ? 'No devotees match your search or filters' : 'No devotees registered yet';
+
+  function clearFilters() {
+    setQ('');
+    setTagFilter('all');
+    setLangFilter('all');
+    setAreaFilter('');
+  }
+
+  function focusRegisterForm() {
+    nameInputRef.current?.focus();
+    nameInputRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -203,15 +221,16 @@ export default function DevoteesPage() {
         <div>
           <h1 className="font-display text-headline-lg text-on-surface">Devotee Directory &amp; 360</h1>
           <p className="text-body-md text-on-surface-variant">
-            Profiles, family tree, Gotra/Nakshatra, occasions, consent, and contribution totals ({filteredDevotees.length} shown)
+            Profiles, family tree, Gotra/Nakshatra, occasions, consent, and contribution totals (<span className="tabular-nums">{filteredDevotees.length}</span> shown)
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-DEFAULT border border-outline-variant bg-surface-container-low p-0.5">
+          <div className="inline-flex max-w-full flex-wrap rounded-DEFAULT border border-outline-variant bg-surface-container-low p-0.5">
             <button
               type="button"
+              aria-pressed={tab === 'directory'}
               onClick={() => setTab('directory')}
-              className={`px-3 py-1.5 rounded-[6px] text-label-md font-label font-semibold ${
+              className={`inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-[6px] text-label-md font-label font-semibold whitespace-nowrap ${
                 tab === 'directory' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
               }`}
             >
@@ -219,12 +238,13 @@ export default function DevoteesPage() {
             </button>
             <button
               type="button"
+              aria-pressed={tab === 'occasions'}
               onClick={() => setTab('occasions')}
-              className={`px-3 py-1.5 rounded-[6px] text-label-md font-label font-semibold ${
+              className={`inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-[6px] text-label-md font-label font-semibold whitespace-nowrap ${
                 tab === 'occasions' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
               }`}
             >
-              Occasion Reminders ({occasions.length})
+              Occasion Reminders (<span className="tabular-nums">{occasions.length}</span>)
             </button>
           </div>
           <Button variant="outline" size="sm" icon="upload_file" onClick={() => setImportModal(true)}>
@@ -240,9 +260,14 @@ export default function DevoteesPage() {
         <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
           <h2 className="font-title text-title-lg mb-3">Upcoming Birthdays, Anniversaries &amp; Thithi (Next 30d)</h2>
           {occasions.length === 0 ? (
-            <div className="text-body-md text-on-surface-variant py-6 text-center">
-              No upcoming occasions recorded yet. Add occasions inside any Devotee 360 profile.
-            </div>
+            <EmptyState
+              title="No upcoming occasions"
+              titleTa=""
+              description="Add birthdays, anniversaries, or thithi dates inside a devotee's 360 profile to see reminders here."
+              actionLabel="Open Devotee Directory"
+              onAction={() => setTab('directory')}
+              icon="cake"
+            />
           ) : (
             <div className="divide-y divide-outline-variant">
               {occasions.map((o, idx) => (
@@ -251,8 +276,8 @@ export default function DevoteesPage() {
                     <div className="font-label text-label-lg text-on-surface">
                       {o.devotee_name} — {o.title} ({o.type})
                     </div>
-                    <div className="text-label-sm text-on-surface-variant font-mono">
-                      {o.date} • {o.daysAway === 0 ? 'Today!' : `In ${o.daysAway} days`} • {o.phone}
+                    <div className="text-label-sm text-on-surface-variant tabular-nums">
+                      <span className="whitespace-nowrap">{o.date}</span> • {o.daysAway === 0 ? 'Today!' : `In ${o.daysAway} days`} • <span className="whitespace-nowrap">{o.phone}</span>
                     </div>
                   </div>
                   <Button
@@ -277,15 +302,17 @@ export default function DevoteesPage() {
           <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-3.5 shadow-card flex flex-wrap gap-2.5">
             <input
               type="text"
+              aria-label="Search devotees by name, phone, or gotra"
               placeholder="Search name, phone, or gotra..."
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              className="min-h-[38px] px-3 py-1.5 rounded-DEFAULT border border-outline bg-surface-container-lowest w-full sm:w-64 text-label-md"
+              className="min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-DEFAULT border border-outline bg-surface-container-lowest w-full sm:w-64 text-label-md"
             />
             <select
+              aria-label="Filter by tag"
               value={tagFilter}
               onChange={(e) => setTagFilter(e.target.value)}
-              className="min-h-[38px] px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md"
+              className="min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md"
             >
               <option value="all">All Tags</option>
               <option value="VIP">VIP</option>
@@ -293,9 +320,10 @@ export default function DevoteesPage() {
               <option value="volunteer">Volunteer</option>
             </select>
             <select
+              aria-label="Filter by language"
               value={langFilter}
               onChange={(e) => setLangFilter(e.target.value)}
-              className="min-h-[38px] px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md"
+              className="min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md"
             >
               <option value="all">All Languages</option>
               <option value="en">English</option>
@@ -304,27 +332,45 @@ export default function DevoteesPage() {
             </select>
             <input
               type="text"
+              aria-label="Filter by area"
               placeholder="Filter area..."
               value={areaFilter}
               onChange={(e) => setAreaFilter(e.target.value)}
-              className="min-h-[38px] px-3 py-1.5 rounded-DEFAULT border border-outline text-label-md w-36"
+              className="min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-DEFAULT border border-outline text-label-md w-full sm:w-36"
             />
           </div>
 
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
             <section className="xl:col-span-8 bg-surface-container-lowest border border-outline-variant rounded-md shadow-card overflow-hidden">
-              <DataTable
-                columns={columns}
-                rows={filteredDevotees}
-                loading={loading}
-                emptyMessage={t('common.no_data')}
-                pageSize={10}
-                renderRowActions={(d) => (
-                  <Button size="sm" variant="outline" onClick={() => open360(d.id)}>
-                    View 360
-                  </Button>
-                )}
-              />
+              {!loading && filteredDevotees.length === 0 ? (
+                <div className="p-4">
+                  <EmptyState
+                    title={noResultsTitle}
+                    titleTa=""
+                    description={
+                      hasQuery || hasActiveFilters
+                        ? 'Try clearing the search, tag, language, or area filters, or look for a different name or phone number.'
+                        : 'Register your first devotee using the Register Devotee form, or import an existing list from a CSV file.'
+                    }
+                    actionLabel={hasQuery || hasActiveFilters ? 'Clear Filters & Search' : 'Register Devotee'}
+                    onAction={hasQuery || hasActiveFilters ? clearFilters : focusRegisterForm}
+                    icon="person_search"
+                  />
+                </div>
+              ) : (
+                <DataTable
+                  columns={columns}
+                  rows={filteredDevotees}
+                  loading={loading}
+                  emptyMessage={t('common.no_data')}
+                  pageSize={10}
+                  renderRowActions={(d) => (
+                    <Button size="sm" variant="outline" onClick={() => open360(d.id)}>
+                      View 360
+                    </Button>
+                  )}
+                />
+              )}
             </section>
 
             <section className="xl:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-md shadow-card p-5">
@@ -336,7 +382,7 @@ export default function DevoteesPage() {
                     type="text"
                     value={form.full_name}
                     onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-                    className="w-full min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
+                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
                     required
                   />
                 </FormField>
@@ -345,7 +391,7 @@ export default function DevoteesPage() {
                     type="text"
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                    className="w-full min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
+                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
                     required
                   />
                 </FormField>
@@ -355,7 +401,7 @@ export default function DevoteesPage() {
                       type="text"
                       value={form.gotra}
                       onChange={(e) => setForm({ ...form, gotra: e.target.value })}
-                      className="w-full min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
+                      className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
                     />
                   </FormField>
                   <FormField label="Nakshatra">
@@ -363,7 +409,7 @@ export default function DevoteesPage() {
                       type="text"
                       value={form.nakshatra}
                       onChange={(e) => setForm({ ...form, nakshatra: e.target.value })}
-                      className="w-full min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
+                      className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
                     />
                   </FormField>
                 </div>
@@ -372,14 +418,14 @@ export default function DevoteesPage() {
                     type="text"
                     value={form.area}
                     onChange={(e) => setForm({ ...form, area: e.target.value })}
-                    className="w-full min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
+                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline"
                   />
                 </FormField>
                 <FormField label="Preferred Language">
                   <select
                     value={form.preferred_language}
                     onChange={(e) => setForm({ ...form, preferred_language: e.target.value })}
-                    className="w-full min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
                   >
                     <option value="en">English (EN)</option>
                     <option value="ta">Tamil (TA)</option>
@@ -406,15 +452,15 @@ export default function DevoteesPage() {
             <div className="grid grid-cols-3 gap-2 text-center">
               <div className="p-2.5 rounded-DEFAULT bg-surface-container-low border border-outline-variant">
                 <div className="text-label-sm text-on-surface-variant">Bookings</div>
-                <div className="font-mono font-bold text-title-md">{profile360.totals.bookingsCount}</div>
+                <div className="font-bold text-title-md tabular-nums">{profile360.totals.bookingsCount}</div>
               </div>
               <div className="p-2.5 rounded-DEFAULT bg-surface-container-low border border-outline-variant">
                 <div className="text-label-sm text-on-surface-variant">Donations</div>
-                <div className="font-mono font-bold text-title-md">{profile360.totals.donationsCount}</div>
+                <div className="font-bold text-title-md tabular-nums">{profile360.totals.donationsCount}</div>
               </div>
               <div className="p-2.5 rounded-DEFAULT bg-primary-container border border-primary/30">
                 <div className="text-label-sm text-on-primary-container">Contributed</div>
-                <div className="font-mono font-bold text-title-md text-on-primary-container">
+                <div className="font-bold text-title-md text-on-primary-container tabular-nums">
                   {formatINR(profile360.totals.totalContributed)}
                 </div>
               </div>
@@ -439,10 +485,11 @@ export default function DevoteesPage() {
               <div className="flex gap-2">
                 <input
                   type="text"
+                  aria-label="New devotee tag"
                   placeholder="Add tag (VIP, donor...)"
                   value={newTag}
                   onChange={(e) => setNewTag(e.target.value)}
-                  className="flex-1 min-h-[36px] px-2.5 py-1 rounded border border-outline text-label-md"
+                  className="flex-1 min-w-0 min-h-[44px] sm:min-h-[36px] px-2.5 py-1 rounded border border-outline text-label-md"
                 />
                 <Button
                   size="sm"
@@ -465,9 +512,9 @@ export default function DevoteesPage() {
               {(profile360.devotee.family_members || []).map((fm, i) => (
                 <div key={i} className="text-label-md py-1">{fm.name} ({fm.relation}) • {fm.nakshatra || '—'}</div>
               ))}
-              <div className="grid grid-cols-3 gap-1.5 mt-2">
-                <input placeholder="Name" value={newFamily.name} onChange={(e) => setNewFamily({ ...newFamily, name: e.target.value })} className="px-2 py-1 rounded border border-outline text-label-sm" />
-                <input placeholder="Relation" value={newFamily.relation} onChange={(e) => setNewFamily({ ...newFamily, relation: e.target.value })} className="px-2 py-1 rounded border border-outline text-label-sm" />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 mt-2">
+                <input aria-label="Family member name" placeholder="Name" value={newFamily.name} onChange={(e) => setNewFamily({ ...newFamily, name: e.target.value })} className="w-full min-h-[44px] sm:min-h-[36px] px-2 py-1 rounded border border-outline text-label-sm" />
+                <input aria-label="Family member relation" placeholder="Relation" value={newFamily.relation} onChange={(e) => setNewFamily({ ...newFamily, relation: e.target.value })} className="w-full min-h-[44px] sm:min-h-[36px] px-2 py-1 rounded border border-outline text-label-sm" />
                 <Button
                   size="sm"
                   variant="outline"
@@ -486,11 +533,11 @@ export default function DevoteesPage() {
             <div className="pt-2 border-t border-outline-variant">
               <div className="font-label text-label-md font-semibold mb-1.5">Occasions (Birthday / Anniversary / Thithi)</div>
               {(profile360.devotee.occasions || []).map((occ, i) => (
-                <div key={i} className="text-label-md py-1 font-mono">{occ.date} — {occ.title} ({occ.type})</div>
+                <div key={i} className="text-label-md py-1 tabular-nums"><span className="whitespace-nowrap">{occ.date}</span> — {occ.title} ({occ.type})</div>
               ))}
-              <div className="grid grid-cols-3 gap-1.5 mt-2">
-                <input placeholder="Title" value={newOccasion.title} onChange={(e) => setNewOccasion({ ...newOccasion, title: e.target.value })} className="px-2 py-1 rounded border border-outline text-label-sm" />
-                <input type="date" value={newOccasion.date} onChange={(e) => setNewOccasion({ ...newOccasion, date: e.target.value })} className="px-2 py-1 rounded border border-outline text-label-sm" />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 mt-2">
+                <input aria-label="Occasion title" placeholder="Title" value={newOccasion.title} onChange={(e) => setNewOccasion({ ...newOccasion, title: e.target.value })} className="w-full min-h-[44px] sm:min-h-[36px] px-2 py-1 rounded border border-outline text-label-sm" />
+                <input aria-label="Occasion date" type="date" value={newOccasion.date} onChange={(e) => setNewOccasion({ ...newOccasion, date: e.target.value })} className="w-full min-h-[44px] sm:min-h-[36px] px-2 py-1 rounded border border-outline text-label-sm tabular-nums" />
                 <Button
                   size="sm"
                   variant="outline"
@@ -510,15 +557,15 @@ export default function DevoteesPage() {
               <div className="font-label text-label-md font-semibold mb-1.5">Recent Bookings &amp; Receipts</div>
               <div className="max-h-40 overflow-y-auto divide-y divide-outline-variant text-label-md">
                 {profile360.bookings.map((b) => (
-                  <div key={`b-${b.id}`} className="py-1.5 flex justify-between">
-                    <span>{b.booking_code} • {b.service_name}</span>
-                    <span className="font-mono">{formatINR(b.amount)}</span>
+                  <div key={`b-${b.id}`} className="py-1.5 flex justify-between gap-2">
+                    <span className="min-w-0 break-words"><span className="font-mono">{b.booking_code}</span> • {b.service_name}</span>
+                    <span className="shrink-0 tabular-nums">{formatINR(b.amount)}</span>
                   </div>
                 ))}
                 {profile360.donations.map((d) => (
-                  <div key={`d-${d.id}`} className="py-1.5 flex justify-between text-status-confirmed">
-                    <span>{d.receipt_no} • {d.cause}</span>
-                    <span className="font-mono">{formatINR(d.amount)}</span>
+                  <div key={`d-${d.id}`} className="py-1.5 flex justify-between gap-2 text-status-confirmed">
+                    <span className="min-w-0 break-words"><span className="font-mono">{d.receipt_no}</span> • {d.cause}</span>
+                    <span className="shrink-0 tabular-nums">{formatINR(d.amount)}</span>
                   </div>
                 ))}
               </div>
@@ -528,9 +575,10 @@ export default function DevoteesPage() {
             <div className="pt-3 border-t border-outline-variant flex flex-col gap-2">
               <div className="flex gap-2">
                 <select
+                  aria-label="Select duplicate devotee to merge"
                   value={mergeTargetId}
                   onChange={(e) => setMergeTargetId(e.target.value)}
-                  className="flex-1 min-h-[36px] px-2 rounded border border-outline text-label-md"
+                  className="flex-1 min-w-0 min-h-[44px] sm:min-h-[36px] px-2 rounded border border-outline text-label-md"
                 >
                   <option value="">Merge duplicate into this...</option>
                   {devotees.filter((x) => x.id !== profile360.devotee.id).map((x) => (
@@ -556,9 +604,10 @@ export default function DevoteesPage() {
         <div className="flex flex-col gap-3">
           <textarea
             rows={6}
+            aria-label="Devotees CSV data"
             value={csvText}
             onChange={(e) => setCsvText(e.target.value)}
-            className="w-full p-2.5 rounded-DEFAULT border border-outline font-mono text-label-sm"
+            className="w-full p-2.5 rounded-DEFAULT border border-outline text-label-sm"
           />
           {importReport && (
             <div className="p-3 rounded-DEFAULT bg-surface-container-low border border-outline-variant text-label-md">

@@ -8,7 +8,7 @@ const router = express.Router();
 router.get('/counter/home', requireAuth, enforceTenantScope, async (req, res, next) => {
   try {
     const templeId = req.templeId;
-    const [todayBookingsRes, modesRes, dayCloseRes, servicesRes, darshanRes] = await Promise.all([
+    const [todayBookingsRes, modesRes, dayCloseRes, servicesRes, darshanRes, pendingExceptionsRes] = await Promise.all([
       query(
         `SELECT COUNT(*)::int AS count, COALESCE(SUM(amount), 0)::numeric AS total
          FROM bookings
@@ -25,6 +25,7 @@ router.get('/counter/home', requireAuth, enforceTenantScope, async (req, res, ne
       query(`SELECT * FROM counter_day_closes WHERE temple_id = $1 AND close_date = CURRENT_DATE ORDER BY id DESC LIMIT 1`, [templeId]),
       query(`SELECT * FROM poojas_services WHERE temple_id = $1 AND is_active = TRUE ORDER BY id ASC`, [templeId]),
       query(`SELECT * FROM live_darshan_updates WHERE temple_id = $1 LIMIT 1`, [templeId]),
+      query(`SELECT COUNT(*)::int AS count FROM counter_day_closes WHERE temple_id = $1 AND status = 'pending_approval'`, [templeId]),
     ]);
 
     res.json({
@@ -33,6 +34,7 @@ router.get('/counter/home', requireAuth, enforceTenantScope, async (req, res, ne
         todayRevenue: Number(todayBookingsRes.rows[0]?.total || 0),
         byMode: modesRes.rows,
         dayClose: dayCloseRes.rows[0] || null,
+        pendingExceptions: pendingExceptionsRes.rows[0]?.count || 0,
       },
       services: servicesRes.rows,
       darshan: darshanRes.rows[0] || null,
