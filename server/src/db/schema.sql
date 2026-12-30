@@ -709,6 +709,23 @@ CREATE TABLE IF NOT EXISTS support_grants (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS idempotency_keys (
+  id BIGSERIAL PRIMARY KEY,
+  scope_key TEXT NOT NULL,
+  method VARCHAR(10) NOT NULL,
+  route_key TEXT NOT NULL,
+  idempotency_key VARCHAR(128) NOT NULL,
+  request_hash VARCHAR(64) NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'in_progress'
+    CHECK (status IN ('in_progress', 'completed')),
+  response_status INTEGER,
+  response_body JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '24 hours'),
+  CONSTRAINT uq_idempotency_scope_route_key
+    UNIQUE (scope_key, method, route_key, idempotency_key)
+);
+
 CREATE INDEX IF NOT EXISTS idx_bookings_temple_date ON bookings(temple_id, booking_date);
 CREATE INDEX IF NOT EXISTS idx_ledger_temple_date ON ledger_entries(temple_id, entry_date);
 CREATE INDEX IF NOT EXISTS idx_seva_messages_temple ON seva_messages(temple_id, status);
@@ -717,3 +734,4 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at DESC)
 CREATE INDEX IF NOT EXISTS idx_audit_logs_temple ON audit_logs(temple_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_temple_media_temple ON temple_media(temple_id, category);
 CREATE INDEX IF NOT EXISTS idx_support_grants_active_lookup ON support_grants(temple_id, assigned_exec_id, expires_at);
+CREATE INDEX IF NOT EXISTS idx_idempotency_keys_expires_at ON idempotency_keys(expires_at);
