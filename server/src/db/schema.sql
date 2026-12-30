@@ -687,6 +687,20 @@ CREATE TABLE IF NOT EXISTS virtual_queue_tokens (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS support_grants (
+  id SERIAL PRIMARY KEY,
+  temple_id INTEGER NOT NULL REFERENCES temples(id) ON DELETE CASCADE,
+  approved_by INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  assigned_exec_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  reason TEXT NOT NULL,
+  otp_verified_at TIMESTAMPTZ NULL,
+  finance_locked BOOLEAN NOT NULL DEFAULT TRUE CHECK (finance_locked = TRUE),
+  expires_at TIMESTAMPTZ NOT NULL,
+  revoked_at TIMESTAMPTZ NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS idx_bookings_temple_date ON bookings(temple_id, booking_date);
 CREATE INDEX IF NOT EXISTS idx_ledger_temple_date ON ledger_entries(temple_id, entry_date);
 CREATE INDEX IF NOT EXISTS idx_seva_messages_temple ON seva_messages(temple_id, status);
@@ -694,3 +708,4 @@ CREATE INDEX IF NOT EXISTS idx_announcements_temple ON announcements(temple_id, 
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_temple ON audit_logs(temple_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_temple_media_temple ON temple_media(temple_id, category);
+CREATE INDEX IF NOT EXISTS idx_support_grants_active_lookup ON support_grants(temple_id, assigned_exec_id, expires_at);

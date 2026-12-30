@@ -223,6 +223,39 @@ export async function requireAuth(req, res, next) {
         return res.status(401).json({ error: 'Session expired or revoked. Please sign in again.' });
       }
     }
+    if (decoded.support_grant_id !== undefined && decoded.support_grant_id !== null) {
+      const grantId = Number(decoded.support_grant_id);
+      if (!Number.isInteger(grantId) || grantId <= 0) {
+        return res.status(403).json({
+          error: 'Support grant is invalid or inactive.',
+          code: 'SUPPORT_GRANT_INVALID',
+        });
+      }
+      const grantRes = await query(
+        `SELECT id, temple_id, approved_by, assigned_exec_id, otp_verified_at, finance_locked, expires_at, revoked_at
+         FROM support_grants
+         WHERE id = $1`,
+        [grantId]
+      );
+      const grant = grantRes.rows[0];
+      if (!grant || grant.revoked_at || new Date(grant.expires_at) <= new Date()) {
+        return res.status(403).json({
+          error: 'Support grant is expired or revoked.',
+          code: 'SUPPORT_GRANT_INACTIVE',
+        });
+      }
+      if (!grant.otp_verified_at) {
+        return res.status(403).json({
+          error: 'Support grant requires verified 2FA OTP before use.',
+          code: 'SUPPORT_GRANT_OTP_REQUIRED',
+        });
+      }
+      req.supportGrant = grant;
+      req.supportGrantMode = true;
+    } else if (decoded.impersonated_by) {
+      // Legacy impersonation token (not yet linked to support_grants row): still lock finance.
+      req.supportGrantMode = true;
+    }
     req.user = decoded;
     next();
   } catch {
@@ -274,9 +307,18 @@ export function requirePlatformPermission(area, action = 'can_view') {
 }
 
 export function blockFinanceDuringImpersonation(req, res, next) {
-  if (req.user?.impersonated_by && !req.user?.allow_finance_impersonation) {
+  // Hard unconditional Finance Lock for all impersonation / support_grant sessions.
+  // Never honor allow_finance_impersonation overrides (SECURITY.md / DATABASE.md).
+  const isSupportSession = Boolean(
+    req.supportGrantMode ||
+      req.supportGrant ||
+      req.user?.impersonated_by ||
+      req.user?.support_grant_id
+  );
+  if (isSupportSession) {
     return res.status(403).json({
       error: 'Finance modifications are blocked during support impersonation.',
+      code: 'SUPPORT_FINANCE_LOCKED',
     });
   }
   next();

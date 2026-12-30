@@ -1106,7 +1106,7 @@ router.get('/counter/day-close', requireAuth, enforceTenantScope, async (req, re
   }
 });
 
-router.post('/counter/day-close', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.post('/counter/day-close', requireAuth, enforceTenantScope, blockFinanceDuringImpersonation, async (req, res, next) => {
   try {
     const templeId = req.templeId;
     const { date = new Date().toISOString().slice(0, 10), opening_float = 0, counted_cash = 0, variance_note = '', expected_cash = 0, expected_upi = 0, expected_card = 0 } = req.body;
@@ -1187,7 +1187,7 @@ router.post('/counter/day-close/:id/approve', requireAuth, enforceTenantScope, b
   }
 });
 
-router.post('/counter/day-close/:id/reopen', requireAuth, enforceTenantScope, requireAdminPermission('Finance Ledger', 'approve'), async (req, res, next) => {
+router.post('/counter/day-close/:id/reopen', requireAuth, enforceTenantScope, blockFinanceDuringImpersonation, requireAdminPermission('Finance Ledger', 'approve'), async (req, res, next) => {
   try {
     const { rows } = await query(
       `UPDATE counter_day_closes SET status = 'reopened', reopened_by = $1, reopened_at = NOW() WHERE id = $2 AND temple_id = $3 RETURNING *`,
@@ -1250,7 +1250,7 @@ router.get('/donations', requireAuth, enforceTenantScope, requireAdminPermission
   }
 });
 
-router.post('/donations', async (req, res, next) => {
+router.post('/donations', blockFinanceDuringImpersonation, async (req, res, next) => {
   try {
     const { temple_id = 1, devotee_id = null, festival_id = null, donor_name, donor_phone, donor_email, cause = 'Daily Annadhanam', amount, payment_method = 'UPI', is_80g = true, is_anonymous = false, show_on_donor_wall = false, sponsor_date = null, message } = req.body;
     if ((!donor_name && !is_anonymous) || !amount || Number(amount) <= 0) {
