@@ -39,8 +39,12 @@ router.get('/ops/festivals', requireAuth, enforceTenantScope, requireModule('fes
   }
 });
 
-router.patch('/ops/festivals/:id', requireAuth, enforceTenantScope, requireModule('festivals'), async (req, res, next) => {
+router.patch('/ops/festivals/:id', requireAuth, enforceTenantScope, requireModule('festivals'), requireAdminPermission('Festivals', 'edit'), async (req, res, next) => {
   try {
+    const festivalId = Number(req.params.id);
+    if (!Number.isInteger(festivalId) || festivalId <= 0) {
+      return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
+    }
     const { title, budget, capacity, poster_url, published, status, schedule, sponsorships, volunteer_duties } = req.body || {};
     const { rows } = await query(
       `UPDATE festivals SET
@@ -64,11 +68,11 @@ router.patch('/ops/festivals/:id', requireAuth, enforceTenantScope, requireModul
         schedule ? JSON.stringify(schedule) : null,
         sponsorships ? JSON.stringify(sponsorships) : null,
         volunteer_duties ? JSON.stringify(volunteer_duties) : null,
-        req.params.id,
+        festivalId,
         req.templeId,
       ]
     );
-    if (!rows[0]) return res.status(404).json({ error: 'Festival not found' });
+    if (!rows[0]) return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
     res.json(rows[0]);
   } catch (err) {
     next(err);
@@ -195,8 +199,8 @@ router.post('/ops/festivals/:id/register', requireAuth, blockFinanceDuringImpers
   }
 });
 
-// Priests & Staff Roster / Attendance / Leave
-router.get('/ops/staff-roster', requireAuth, enforceTenantScope, requireModule('priest_staff'), requireAdminPermission('Settings & RBAC', 'view'), async (req, res, next) => {
+// Priests & Staff Roster / Attendance / Leave (domain permission: 'Priest Roster', off 'Settings & RBAC')
+router.get('/ops/staff-roster', requireAuth, enforceTenantScope, requireModule('priest_staff'), requireAdminPermission('Priest Roster', 'view'), async (req, res, next) => {
   try {
     const templeId = req.templeId;
     const [usersRes, rosterRes, assignedBookings] = await Promise.all([
@@ -214,7 +218,7 @@ router.get('/ops/staff-roster', requireAuth, enforceTenantScope, requireModule('
   }
 });
 
-router.post('/ops/staff-roster', requireAuth, enforceTenantScope, requireModule('priest_staff'), requireAdminPermission('Settings & RBAC', 'edit'), async (req, res, next) => {
+router.post('/ops/staff-roster', requireAuth, enforceTenantScope, requireModule('priest_staff'), requireAdminPermission('Priest Roster', 'edit'), async (req, res, next) => {
   try {
     const { staff_name, role_type = 'priest', department = 'Sanctum', specialization = '', shift_date, shift_slot, duty_note = '', leave_status = 'on_duty', attendance = 'present' } = req.body || {};
     if (!staff_name) return res.status(400).json({ error: 'Staff name is required' });
@@ -229,14 +233,18 @@ router.post('/ops/staff-roster', requireAuth, enforceTenantScope, requireModule(
   }
 });
 
-router.patch('/ops/staff-roster/:id/leave', requireAuth, enforceTenantScope, requireAdminPermission('Bookings', 'approve'), async (req, res, next) => {
+router.patch('/ops/staff-roster/:id/leave', requireAuth, enforceTenantScope, requireModule('priest_staff'), requireAdminPermission('Priest Roster', 'approve'), async (req, res, next) => {
   try {
+    const rosterId = Number(req.params.id);
+    if (!Number.isInteger(rosterId) || rosterId <= 0) {
+      return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
+    }
     const { leave_status } = req.body || {};
     const { rows } = await query(
       `UPDATE staff_schedules_leaves SET leave_status = $1 WHERE id = $2 AND temple_id = $3 RETURNING *`,
-      [leave_status, req.params.id, req.templeId]
+      [leave_status, rosterId, req.templeId]
     );
-    if (!rows[0]) return res.status(404).json({ error: 'Roster entry not found' });
+    if (!rows[0]) return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
     res.json(rows[0]);
   } catch (err) {
     next(err);
@@ -277,7 +285,7 @@ router.post('/ops/annadhanam', requireAuth, enforceTenantScope, requireModule('a
 });
 
 // Inventory & Assets
-router.get('/ops/inventory', requireAuth, enforceTenantScope, requireModule('inventory'), requireAdminPermission('Overview', 'view'), async (req, res, next) => {
+router.get('/ops/inventory', requireAuth, enforceTenantScope, requireModule('inventory'), requireAdminPermission('Inventory', 'view'), async (req, res, next) => {
   try {
     const templeId = req.templeId;
     const [itemsRes, movRes] = await Promise.all([
@@ -297,7 +305,7 @@ router.get('/ops/inventory', requireAuth, enforceTenantScope, requireModule('inv
   }
 });
 
-router.post('/ops/inventory', requireAuth, enforceTenantScope, requireModule('inventory'), requireAdminPermission('Settings & RBAC', 'edit'), async (req, res, next) => {
+router.post('/ops/inventory', requireAuth, enforceTenantScope, requireModule('inventory'), requireAdminPermission('Inventory', 'edit'), async (req, res, next) => {
   try {
     const { name, category = 'Pooja Samagri', unit = 'kg', quantity = 0, min_threshold = 10, vendor_name = '', item_type = 'consumable', next_maintenance_date = null } = req.body || {};
     if (!name) return res.status(400).json({ error: 'Item name is required' });
@@ -312,7 +320,7 @@ router.post('/ops/inventory', requireAuth, enforceTenantScope, requireModule('in
   }
 });
 
-router.post('/ops/inventory/:id/move', requireAuth, enforceTenantScope, requireModule('inventory'), requireAdminPermission('Settings & RBAC', 'edit'), async (req, res, next) => {
+router.post('/ops/inventory/:id/move', requireAuth, enforceTenantScope, requireModule('inventory'), requireAdminPermission('Inventory', 'edit'), async (req, res, next) => {
   try {
     const { movement_type = 'out', quantity, reason = '' } = req.body || {};
     const qty = Number(quantity || 0);
