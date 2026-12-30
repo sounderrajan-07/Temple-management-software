@@ -12,6 +12,173 @@ export const PLATFORM_ROLES = [
   'read_only_auditor',
 ];
 
+const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const NOT_FOUND_BODY = { error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' };
+
+function isDirectPlatformUser(user) {
+  return Boolean(user && PLATFORM_ROLES.includes(user.role) && !user.impersonated_by);
+}
+
+function collectDistinctTenantIds(rawValues) {
+  const seen = new Set();
+  for (const val of rawValues) {
+    if (val === undefined || val === null || val === '') continue;
+    seen.add(String(val).trim());
+  }
+  return Array.from(seen);
+}
+
+export function enforceTenantScope(req, res, next) {
+  if (!req.user) {
+    return res.status(401).json({ error: 'Authentication required' });
+  }
+  if (req.user.role === 'devotee') {
+    return res.status(403).json({ error: 'Temple staff or admin access required' });
+  }
+
+  // Reject conflicting temple_id / organization_id across URL params, query, headers, and body.
+  const templeIds = collectDistinctTenantIds([
+    req.params?.templeId,
+    req.params?.temple_id,
+    req.query?.templeId,
+    req.query?.temple_id,
+    req.headers?.['x-temple-id'],
+    req.body?.temple_id,
+    req.body?.templeId,
+  ]);
+  if (templeIds.length > 1) {
+    return res.status(422).json({
+      error: 'Conflicting temple_id parameters across request URL, query, headers, or body',
+      code: 'TENANT_PARAM_MISMATCH',
+    });
+  }
+
+  const orgIds = collectDistinctTenantIds([
+    req.params?.organizationId,
+    req.params?.organization_id,
+    req.query?.organizationId,
+    req.query?.organization_id,
+    req.headers?.['x-organization-id'],
+    req.body?.organization_id,
+    req.body?.organizationId,
+  ]);
+  if (orgIds.length > 1) {
+    return res.status(422).json({
+      error: 'Conflicting organization_id parameters across request URL, query, headers, or body',
+      code: 'TENANT_PARAM_MISMATCH',
+    });
+  }
+
+  const requestedTempleId = templeIds[0] !== undefined ? Number(templeIds[0]) : null;
+  const requestedOrgId = orgIds[0] !== undefined ? orgIds[0] : null;
+
+  if (PLATFORM_ROLES.includes(req.user.role)) {
+    // Block direct platform -> tenant writes with zero ?templeId=/header/body bypass (P0-2).
+    if (WRITE_METHODS.has(req.method) && !req.user.impersonated_by) {
+      return res.status(403).json({
+        error: 'Direct platform writes to tenant routes are forbidden. Use an approved support grant.',
+        code: 'PLATFORM_DIRECT_WRITE_FORBIDDEN',
+      });
+    }
+    req.templeId = requestedTempleId && Number.isInteger(requestedTempleId) && requestedTempleId > 0
+      ? requestedTempleId
+      : 1;
+    return next();
+  }
+
+  const userTempleId = Number(req.user.temple_id);
+  if (!userTempleId) {
+    return res.status(403).json({ error: 'User is not assigned to any temple' });
+  }
+
+  // Uniform 404 masking for cross-tenant probes (do not leak temple existence).
+  if (templeIds.length === 1) {
+    if (!Number.isInteger(requestedTempleId) || requestedTempleId <= 0 || requestedTempleId !== userTempleId) {
+      return res.status(404).json(NOT_FOUND_BODY);
+    }
+  }
+
+  if (
+    requestedOrgId !== null &&
+    req.user.organization_id !== undefined &&
+    req.user.organization_id !== null &&
+    String(requestedOrgId) !== String(req.user.organization_id)
+  ) {
+    return res.status(404).json(NOT_FOUND_BODY);
+  }
+
+  req.templeId = userTempleId;
+  next();
+}
+
+export function requireModule(moduleKey) {
+  return async (req, res, next) => {
+    try {
+      const tid = req.templeId || req.user?.temple_id;
+      if (!tid) return next();
+      const enabled = await isModuleEnabled(tid, moduleKey);
+      if (!enabled) {
+        return res.status(403).json({
+          error: `Module "${moduleKey}" is disabled for this temple. Contact Super Admin.`,
+        });
+      }
+      next();
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
+const ADMIN_PERMISSION_COLUMNS = {
+  view: 'can_view',
+  create: 'can_create',
+  edit: 'can_edit',
+  delete: 'can_delete',
+  approve: 'can_approve',
+};
+
+export function requireAdminPermission(moduleName, action = 'view') {
+  const col = ADMIN_PERMISSION_COLUMNS[action] || 'can_view';
+  return async (req, res, next) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      if (isDirectPlatformUser(req.user)) {
+        if (WRITE_METHODS.has(req.method) || action !== 'view') {
+          return res.status(403).json({
+            error: 'Direct platform writes to tenant routes are forbidden. Use an approved support grant.',
+            code: 'PLATFORM_DIRECT_WRITE_FORBIDDEN',
+          });
+        }
+        return next();
+      }
+      const { rows } = await query(
+        `SELECT can_view, can_create, can_edit, can_delete, can_approve
+         FROM role_permissions
+         WHERE role_name = $1 AND module = $2
+         LIMIT 1`,
+        [req.user.role, moduleName]
+      );
+      const row = rows[0];
+      if (!row) {
+        if (req.user.role === 'temple_admin') return next();
+        return res.status(403).json({
+          error: `Permission denied: ${req.user.role} cannot ${action} ${moduleName}`,
+        });
+      }
+      if (!row[col]) {
+        return res.status(403).json({
+          error: `Permission denied: ${req.user.role} cannot ${action} ${moduleName}`,
+        });
+      }
+      next();
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
 export function signToken(user, extraClaims = {}, expiresIn = '7d') {
   return jwt.sign(
     {
@@ -124,98 +291,5 @@ export function requireRoles(...allowedRoles) {
       return res.status(403).json({ error: 'Insufficient permissions' });
     }
     next();
-  };
-}
-
-export function enforceTenantScope(req, res, next) {
-  if (!req.user) {
-    return res.status(401).json({ error: 'Authentication required' });
-  }
-  if (req.user.role === 'devotee') {
-    return res.status(403).json({ error: 'Temple staff or admin access required' });
-  }
-  if (PLATFORM_ROLES.includes(req.user.role)) {
-    req.templeId = Number(req.query.templeId || req.body?.temple_id || 1);
-    return next();
-  }
-
-  const userTempleId = Number(req.user.temple_id);
-  if (!userTempleId) {
-    return res.status(403).json({ error: 'User is not assigned to any temple' });
-  }
-
-  const requestedQueryId = req.query?.templeId ? Number(req.query.templeId) : null;
-  const requestedBodyId = req.body?.temple_id ? Number(req.body.temple_id) : null;
-
-  if (
-    (requestedQueryId && requestedQueryId !== userTempleId) ||
-    (requestedBodyId && requestedBodyId !== userTempleId)
-  ) {
-    return res.status(403).json({ error: 'Cross-tenant access denied' });
-  }
-
-  req.templeId = userTempleId;
-  next();
-}
-
-export function requireModule(moduleKey) {
-  return async (req, res, next) => {
-    try {
-      const tid = req.templeId || req.user?.temple_id;
-      if (!tid) return next();
-      const enabled = await isModuleEnabled(tid, moduleKey);
-      if (!enabled) {
-        return res.status(403).json({
-          error: `Module "${moduleKey}" is disabled for this temple. Contact Super Admin.`,
-        });
-      }
-      next();
-    } catch (err) {
-      next(err);
-    }
-  };
-}
-
-const ADMIN_PERMISSION_COLUMNS = {
-  view: 'can_view',
-  create: 'can_create',
-  edit: 'can_edit',
-  delete: 'can_delete',
-  approve: 'can_approve',
-};
-
-export function requireAdminPermission(moduleName, action = 'view') {
-  const col = ADMIN_PERMISSION_COLUMNS[action] || 'can_view';
-  return async (req, res, next) => {
-    try {
-      if (!req.user) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
-      if (PLATFORM_ROLES.includes(req.user.role)) {
-        return next();
-      }
-      const { rows } = await query(
-        `SELECT can_view, can_create, can_edit, can_delete, can_approve
-         FROM role_permissions
-         WHERE role_name = $1 AND module = $2
-         LIMIT 1`,
-        [req.user.role, moduleName]
-      );
-      const row = rows[0];
-      if (!row) {
-        if (req.user.role === 'temple_admin') return next();
-        return res.status(403).json({
-          error: `Permission denied: ${req.user.role} cannot ${action} ${moduleName}`,
-        });
-      }
-      if (!row[col]) {
-        return res.status(403).json({
-          error: `Permission denied: ${req.user.role} cannot ${action} ${moduleName}`,
-        });
-      }
-      next();
-    } catch (err) {
-      next(err);
-    }
   };
 }
