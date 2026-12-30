@@ -6,8 +6,10 @@
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
     "seed": "node src/db/init.js",
+    "db:migrate": "REQUIRE_POSTGRES=true node src/db/migrate.js",
     "test": "node --test test/*.test.js",
-    "test:db": "REQUIRE_POSTGRES=true node --test test/dbHarness.test.js"
+    "test:db": "REQUIRE_POSTGRES=true node --test test/dbHarness.test.js",
+    "test:migrations": "REQUIRE_POSTGRES=true node --test test/migrationsAndTenantContext.test.js"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.2.17",

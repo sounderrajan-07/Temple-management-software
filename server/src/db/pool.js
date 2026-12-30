@@ -117,6 +117,25 @@ export async function getDb({ requirePostgres = false } = {}) {
   return dbInitPromise;
 }
 
+export function createPgPool(rawUrl) {
+  if (!rawUrl) {
+    throw new Error('PostgreSQL connection URL is required.');
+  }
+  return new Pool(buildPgPoolConfig(rawUrl));
+}
+
+export async function getPgPool({ requirePostgres = false } = {}) {
+  await getDb({ requirePostgres });
+  if (!pgPool) {
+    throw new Error('Active DB connection is not a PostgreSQL Pool.');
+  }
+  return pgPool;
+}
+
+export function getMigratorDatabaseUrl() {
+  return process.env.DATABASE_MIGRATOR_URL || process.env.DATABASE_URL || '';
+}
+
 export async function closeDb() {
   dbInitPromise = null;
   if (pgPool) {
