@@ -52,7 +52,7 @@ export async function requireAuth(req, res, next) {
         [decoded.jti]
       );
       const sess = sessRes.rows[0];
-      if (sess && (sess.revoked_at || new Date(sess.expires_at) < new Date())) {
+      if (!sess || sess.revoked_at || new Date(sess.expires_at) < new Date()) {
         return res.status(401).json({ error: 'Session expired or revoked. Please sign in again.' });
       }
     }

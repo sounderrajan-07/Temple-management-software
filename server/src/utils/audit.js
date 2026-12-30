@@ -2,7 +2,8 @@ import { query } from '../db/pool.js';
 
 export async function writeAuditLog(
   req,
-  { action, entityType, entityId = null, templeId = null, oldValue = null, newValue = null }
+  { action, entityType, entityId = null, templeId = null, oldValue = null, newValue = null },
+  { client = null, rethrow = false } = {}
 ) {
   try {
     const actor = req?.user || {};
@@ -21,7 +22,8 @@ export async function writeAuditLog(
       req?.socket?.remoteAddress ||
       null;
 
-    await query(
+    const exec = client ? client.query.bind(client) : query;
+    await exec(
       `INSERT INTO audit_logs (
          actor_user_id, actor_email, actor_role, action, entity_type, entity_id,
          temple_id, old_value, new_value, ip_address
@@ -41,5 +43,6 @@ export async function writeAuditLog(
     );
   } catch (err) {
     console.error('Audit log write failed:', err.message);
+    if (rethrow) throw err;
   }
 }
