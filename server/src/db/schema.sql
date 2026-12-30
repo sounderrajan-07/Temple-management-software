@@ -77,7 +77,12 @@ CREATE TABLE IF NOT EXISTS users (
   email VARCHAR(140) NOT NULL UNIQUE,
   phone VARCHAR(30),
   password_hash VARCHAR(255) NOT NULL,
-  role VARCHAR(40) NOT NULL DEFAULT 'devotee' CHECK (role IN ('super_admin', 'platform_admin', 'support_executive', 'platform_finance', 'read_only_auditor', 'temple_admin', 'priest', 'accountant', 'counter_staff', 'devotee')),
+  role VARCHAR(40) NOT NULL DEFAULT 'devotee' CHECK (role IN (
+    'super_admin', 'platform_admin', 'support_executive', 'platform_finance', 'read_only_auditor',
+    'temple_admin', 'accountant', 'counter_staff', 'priest_coordinator', 'priest',
+    'storekeeper', 'event_lead', 'gate_staff', 'volunteer', 'comms_coordinator',
+    'devotee'
+  )),
   preferred_language VARCHAR(10) NOT NULL DEFAULT 'en',
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   must_change_password BOOLEAN NOT NULL DEFAULT FALSE,
@@ -209,14 +214,17 @@ CREATE TABLE IF NOT EXISTS temple_drafts (
 
 CREATE TABLE IF NOT EXISTS role_permissions (
   id SERIAL PRIMARY KEY,
+  organization_id INTEGER REFERENCES organizations(id) ON DELETE CASCADE,
+  temple_id INTEGER REFERENCES temples(id) ON DELETE CASCADE,
   role_name VARCHAR(40) NOT NULL,
   module VARCHAR(60) NOT NULL,
+  module_key VARCHAR(64),
   can_view BOOLEAN NOT NULL DEFAULT TRUE,
   can_create BOOLEAN NOT NULL DEFAULT FALSE,
   can_edit BOOLEAN NOT NULL DEFAULT FALSE,
   can_delete BOOLEAN NOT NULL DEFAULT FALSE,
   can_approve BOOLEAN NOT NULL DEFAULT FALSE,
-  UNIQUE(role_name, module)
+  can_export BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 CREATE TABLE IF NOT EXISTS poojas_services (

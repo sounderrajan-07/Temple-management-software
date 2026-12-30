@@ -510,12 +510,25 @@ router.post(
   }
 );
 
-// Export CSV (devotees, bookings, ledger, donations)
+const EXPORT_MODULE_MAP = {
+  devotees: 'Devotees',
+  bookings: 'Bookings',
+  ledger: 'Finance Ledger',
+  donations: 'Donations',
+};
+
+// Export CSV (devotees, bookings, ledger, donations) — domain export permission + mandatory audit log
 router.get(
   '/admin/settings/export/:entity',
   requireAuth,
   enforceTenantScope,
-  requireAdminPermission('Settings & RBAC', 'view'),
+  (req, res, next) => {
+    const moduleName = EXPORT_MODULE_MAP[req.params.entity];
+    if (!moduleName) {
+      return res.status(400).json({ error: 'Unsupported export entity' });
+    }
+    return requireAdminPermission(moduleName, 'export')(req, res, next);
+  },
   async (req, res, next) => {
     try {
       const templeId = req.templeId;
@@ -529,9 +542,15 @@ router.get(
         rows = (await query(`SELECT entry_date, entry_type, category, description, reference_code, amount, payment_mode, status FROM ledger_entries WHERE temple_id = $1 ORDER BY id DESC`, [templeId])).rows;
       } else if (entity === 'donations') {
         rows = (await query(`SELECT receipt_no, donor_name, donor_phone, cause, amount, payment_method, is_80g, created_at FROM donations WHERE temple_id = $1 ORDER BY id DESC`, [templeId])).rows;
-      } else {
-        return res.status(400).json({ error: 'Unsupported export entity' });
       }
+
+      await writeAuditLog(req, {
+        action: 'data.exported',
+        entityType: entity,
+        entityId: String(templeId),
+        templeId,
+        newValue: { entity, row_count: rows.length, format: 'csv' },
+      });
 
       const headers = rows.length ? Object.keys(rows[0]) : ['empty'];
       const csvLines = [

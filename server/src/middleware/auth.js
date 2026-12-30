@@ -165,6 +165,7 @@ const ADMIN_PERMISSION_COLUMNS = {
   edit: 'can_edit',
   delete: 'can_delete',
   approve: 'can_approve',
+  export: 'can_export',
 };
 
 export function requireAdminPermission(moduleName, action = 'view') {
@@ -183,12 +184,36 @@ export function requireAdminPermission(moduleName, action = 'view') {
         }
         return next();
       }
+
+      // Hard accountant hybrid cut: Settings & RBAC is always denied for accountant.
+      if (req.user.role === 'accountant' && moduleName === 'Settings & RBAC') {
+        return res.status(403).json({
+          error: 'Accountant role is denied Settings & RBAC access',
+          code: 'ACCOUNTANT_RBAC_CUT',
+        });
+      }
+
+      const templeId = req.templeId || req.user?.temple_id || null;
+      // Resolve with precedence: temple override -> org default -> system default.
       const { rows } = await query(
-        `SELECT can_view, can_create, can_edit, can_delete, can_approve
-         FROM role_permissions
-         WHERE role_name = $1 AND module = $2
+        `SELECT rp.can_view, rp.can_create, rp.can_edit, rp.can_delete, rp.can_approve, rp.can_export
+         FROM role_permissions rp
+         LEFT JOIN temples t ON t.id = $3
+         WHERE rp.role_name = $1
+           AND (rp.module = $2 OR rp.module_key = $2)
+           AND (
+             (rp.temple_id = $3 AND $3 IS NOT NULL)
+             OR (rp.organization_id = t.organization_id AND rp.temple_id IS NULL AND t.organization_id IS NOT NULL)
+             OR (rp.organization_id IS NULL AND rp.temple_id IS NULL)
+           )
+         ORDER BY
+           CASE
+             WHEN rp.temple_id = $3 THEN 0
+             WHEN rp.organization_id = t.organization_id AND rp.temple_id IS NULL THEN 1
+             ELSE 2
+           END ASC
          LIMIT 1`,
-        [req.user.role, moduleName]
+        [req.user.role, moduleName, templeId ? Number(templeId) : null]
       );
       const row = rows[0];
       if (!row) {
