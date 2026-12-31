@@ -59,13 +59,14 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO app_runtime;
 
--- 4. Narrow pre-auth & public lookup/audit helpers (from migrations 0009 & 0010)
+-- 4. Narrow pre-auth & public lookup/audit helpers (from migrations 0009, 0010 & 0011)
 --    NOTE: Keep SECURITY DEFINER helpers owned by a BYPASSRLS role (e.g., neondb_owner)
 --    because FORCE ROW LEVEL SECURITY applies even to table owners lacking BYPASSRLS.
 REVOKE ALL ON FUNCTION public.auth_lookup_user_by_email(TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.auth_lookup_refresh_token(TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.auth_lookup_temple_status(INT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.public_lookup_temple_by_slug(TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.public_list_verified_temples() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.auth_log_failed_login(TEXT, TEXT, TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.touch_temple_activity(INT) FROM PUBLIC;
 
@@ -73,6 +74,7 @@ GRANT EXECUTE ON FUNCTION public.auth_lookup_user_by_email(TEXT) TO app_runtime;
 GRANT EXECUTE ON FUNCTION public.auth_lookup_refresh_token(TEXT) TO app_runtime;
 GRANT EXECUTE ON FUNCTION public.auth_lookup_temple_status(INT) TO app_runtime;
 GRANT EXECUTE ON FUNCTION public.public_lookup_temple_by_slug(TEXT) TO app_runtime;
+GRANT EXECUTE ON FUNCTION public.public_list_verified_temples() TO app_runtime;
 GRANT EXECUTE ON FUNCTION public.auth_log_failed_login(TEXT, TEXT, TEXT) TO app_runtime;
 GRANT EXECUTE ON FUNCTION public.touch_temple_activity(INT) TO app_runtime;
 

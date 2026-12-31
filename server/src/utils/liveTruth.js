@@ -137,15 +137,31 @@ export async function getTempleLiveTruth(templeId = 1) {
 }
 
 /**
- * Public-safe subset of One Live Truth (no financial/admin totals).
+ * Public-safe subset of One Live Truth (queries ONLY live_darshan_updates + platform_settings;
+ * never touches bookings, donations, or ledger_entries).
  */
 export async function getPublicLiveTruth(templeId = 1) {
-  const full = await getTempleLiveTruth(templeId);
+  const tid = Number(templeId || 1);
+  const [darshanRes, featureFlags] = await Promise.all([
+    query(`SELECT * FROM live_darshan_updates WHERE temple_id = $1 LIMIT 1`, [tid]),
+    getSetting('feature_flags', DEFAULT_FEATURE_FLAGS),
+  ]);
+  const darshan = darshanRes.rows[0] || {
+    temple_id: tid,
+    darshan_status: 'Sarva Darshan Open',
+    queue_wait_mins: 15,
+    next_aarti_name: 'Sayarakshai Deeparadhana',
+    next_aarti_time: '06:30 PM',
+    prasad_status: 'Laddu & Panchamirtham Available',
+    advisory_note: '',
+    updated_by: 'System',
+    updated_at: new Date().toISOString(),
+  };
   return {
-    temple_id: full.temple_id,
-    computed_at: full.computed_at,
-    demo_mode_enabled: full.demo_mode_enabled,
-    darshan: full.darshan,
+    temple_id: tid,
+    computed_at: new Date().toISOString(),
+    demo_mode_enabled: featureFlags.demo_mode_enabled !== false,
+    darshan,
   };
 }
 

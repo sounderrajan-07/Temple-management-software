@@ -1,5 +1,6 @@
 import express from 'express';
-import { query } from '../db/pool.js';
+import { getPgPool, query } from '../db/pool.js';
+import { withTenantContext } from '../db/tenantContext.js';
 import { requireAuth, enforceTenantScope, requireAdminPermission } from '../middleware/auth.js';
 import { writeAuditLog } from '../utils/audit.js';
 import { getTempleUsageAndLimits } from '../utils/templeConfig.js';
@@ -212,15 +213,36 @@ export function buildMergedTempleSettings(temple) {
   };
 }
 
-// Public read endpoint for Website & Devotee Mobile (no secrets)
+// Public read endpoint for Website & Devotee Mobile (no secrets; devotee RLS scope)
 router.get('/public/temple-settings', async (req, res, next) => {
   try {
     const templeId = Number(req.query.templeId || 1);
-    const { rows } = await query(`SELECT * FROM temples WHERE id = $1 LIMIT 1`, [templeId]);
-    if (!rows[0]) return res.status(404).json({ error: 'Temple not found' });
-    const merged = buildMergedTempleSettings(rows[0]);
+    if (!Number.isInteger(templeId) || templeId <= 0) {
+      return res.status(404).json({ error: 'Temple not found' });
+    }
+    const pool = await getPgPool();
+    const metaRes = await pool.query('SELECT * FROM public.auth_lookup_temple_status($1)', [templeId]);
+    const meta = metaRes.rows[0];
+    if (!meta || !['verified', 'suspended'].includes(meta.status)) {
+      return res.status(404).json({ error: 'Temple not found' });
+    }
+    const row = await withTenantContext(
+      pool,
+      { roleScope: 'devotee', orgId: meta.organization_id, templeId: meta.id },
+      async (client) => {
+        const { rows } = await client.query(
+          `SELECT id, name, name_local, deity, address, city, state, phone, email,
+                  branding, timings, receipt_tax_settings, temple_settings
+           FROM temples WHERE id = $1 LIMIT 1`,
+          [meta.id]
+        );
+        return rows[0] || null;
+      }
+    );
+    if (!row) return res.status(404).json({ error: 'Temple not found' });
+    const merged = buildMergedTempleSettings(row);
     res.json({
-      temple_id: rows[0].id,
+      temple_id: row.id,
       profile: {
         name: merged.profile.name,
         name_local: merged.profile.name_local,

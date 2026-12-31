@@ -1,5 +1,6 @@
 import express from 'express';
-import { query } from '../db/pool.js';
+import { getPgPool, query } from '../db/pool.js';
+import { withTenantContext } from '../db/tenantContext.js';
 import { requireAuth, enforceTenantScope, requireModule, blockFinanceDuringImpersonation, requireAdminPermission } from '../middleware/auth.js';
 import { checkQuota, getGlobalDisabledModules, getTempleUsageAndLimits } from '../utils/templeConfig.js';
 import { computeSlaDue } from './superAdminTickets.js';
@@ -100,12 +101,30 @@ router.delete('/admin/media/:id', requireAuth, enforceTenantScope, requireAdminP
   }
 });
 
+async function resolvePublicTemple(pool, rawTempleId) {
+  const tid = Number(rawTempleId || 1);
+  if (!Number.isInteger(tid) || tid <= 0) return null;
+  const { rows } = await pool.query('SELECT * FROM public.auth_lookup_temple_status($1)', [tid]);
+  const t = rows[0];
+  if (!t || !['verified', 'suspended'].includes(t.status)) return null;
+  return t;
+}
+
 // Festival Theme Engine (Public read + Admin scheduled publish)
 router.get('/public/festival-theme', async (req, res, next) => {
   try {
-    const templeId = Number(req.query.templeId || 1);
-    const { rows } = await query(`SELECT temple_settings FROM temples WHERE id = $1`, [templeId]);
-    const ft = rows[0]?.temple_settings?.festival_theme || {
+    const pool = await getPgPool();
+    const meta = await resolvePublicTemple(pool, req.query.templeId);
+    if (!meta) return res.status(404).json({ error: 'Temple not found' });
+    const row = await withTenantContext(
+      pool,
+      { roleScope: 'devotee', orgId: meta.organization_id, templeId: meta.id },
+      async (client) => {
+        const { rows } = await client.query(`SELECT temple_settings FROM temples WHERE id = $1`, [meta.id]);
+        return rows[0] || null;
+      }
+    );
+    const ft = row?.temple_settings?.festival_theme || {
       preset: 'default',
       primary: '#7A1F2B',
       accent: '#E8751A',
@@ -144,21 +163,33 @@ router.put('/admin/festival-theme', requireAuth, enforceTenantScope, requireAdmi
 // Public-safe Temple Details (priest names/languages, timings, stream_url — NO personal phones/emails)
 router.get('/public/temple-details', async (req, res, next) => {
   try {
-    const templeId = Number(req.query.templeId || 1);
-    const [priestsRes, templeRes] = await Promise.all([
-      query(
-        `SELECT id, full_name, role, preferred_language
-         FROM users
-         WHERE temple_id = $1 AND role = 'priest' AND is_active = TRUE
-         ORDER BY id ASC`,
-        [templeId]
-      ),
-      query(`SELECT id, name, address, city, state, pincode, timings, temple_settings FROM temples WHERE id = $1`, [templeId]),
-    ]);
-    const t = templeRes.rows[0];
-    const wm = t?.temple_settings?.website_mobile || {};
+    const pool = await getPgPool();
+    const meta = await resolvePublicTemple(pool, req.query.templeId);
+    if (!meta) return res.status(404).json({ error: 'Temple not found' });
+    const { priests, temple } = await withTenantContext(
+      pool,
+      { roleScope: 'devotee', orgId: meta.organization_id, templeId: meta.id },
+      async (client) => {
+        const [priestsRes, templeRes] = await Promise.all([
+          client.query(
+            `SELECT id, full_name, role, preferred_language
+             FROM users
+             WHERE temple_id = $1 AND role = 'priest' AND is_active = TRUE
+             ORDER BY id ASC`,
+            [meta.id]
+          ),
+          client.query(
+            `SELECT id, name, address, city, state, pincode, timings, temple_settings
+             FROM temples WHERE id = $1`,
+            [meta.id]
+          ),
+        ]);
+        return { priests: priestsRes.rows, temple: templeRes.rows[0] || null };
+      }
+    );
+    const wm = temple?.temple_settings?.website_mobile || {};
     res.json({
-      priests: priestsRes.rows,
+      priests,
       live_stream_url: wm.live_stream_url || '',
       hero_video_url: wm.hero_video_url || '',
     });
@@ -777,19 +808,28 @@ router.put('/admin/notifications/preferences', requireAuth, enforceTenantScope, 
   }
 });
 
-// Poojas & Services
+// Poojas & Services (Public read; devotee RLS scope)
 router.get('/services', async (req, res, next) => {
   try {
-    const templeId = Number(req.query.templeId || 1);
+    const pool = await getPgPool();
+    const meta = await resolvePublicTemple(pool, req.query.templeId);
+    if (!meta) return res.status(404).json({ error: 'Temple not found' });
     const { category } = req.query;
-    let sql = `SELECT * FROM poojas_services WHERE temple_id = $1`;
-    const params = [templeId];
-    if (category && category !== 'All') {
-      sql += ` AND category = $2`;
-      params.push(category);
-    }
-    sql += ` ORDER BY id ASC`;
-    const { rows } = await query(sql, params);
+    const rows = await withTenantContext(
+      pool,
+      { roleScope: 'devotee', orgId: meta.organization_id, templeId: meta.id },
+      async (client) => {
+        let sql = `SELECT * FROM poojas_services WHERE temple_id = $1`;
+        const params = [meta.id];
+        if (category && category !== 'All') {
+          sql += ` AND category = $2`;
+          params.push(category);
+        }
+        sql += ` ORDER BY id ASC`;
+        const r = await client.query(sql, params);
+        return r.rows;
+      }
+    );
     res.json(rows);
   } catch (err) {
     next(err);
@@ -1769,11 +1809,23 @@ router.post('/ledger', requireAuth, enforceTenantScope, blockFinanceDuringImpers
   }
 });
 
-// Festivals
+// Festivals (Public read; devotee RLS scope)
 router.get('/festivals', async (req, res, next) => {
   try {
-    const templeId = Number(req.query.templeId || 1);
-    const { rows } = await query(`SELECT * FROM festivals WHERE temple_id = $1 ORDER BY festival_date ASC`, [templeId]);
+    const pool = await getPgPool();
+    const meta = await resolvePublicTemple(pool, req.query.templeId);
+    if (!meta) return res.status(404).json({ error: 'Temple not found' });
+    const rows = await withTenantContext(
+      pool,
+      { roleScope: 'devotee', orgId: meta.organization_id, templeId: meta.id },
+      async (client) => {
+        const r = await client.query(
+          `SELECT * FROM festivals WHERE temple_id = $1 ORDER BY festival_date ASC`,
+          [meta.id]
+        );
+        return r.rows;
+      }
+    );
     res.json(rows);
   } catch (err) {
     next(err);

@@ -1,5 +1,6 @@
 import express from 'express';
-import { query } from '../db/pool.js';
+import { getPgPool, query } from '../db/pool.js';
+import { withTenantContext } from '../db/tenantContext.js';
 import { requireAuth, requireSuperAdmin, requirePlatformRole, PLATFORM_ROLES } from '../middleware/auth.js';
 import { writeAuditLog } from '../utils/audit.js';
 import { sanitizePaymentSettings } from '../utils/templeConfig.js';
@@ -48,37 +49,38 @@ router.get('/temples', async (req, res, next) => {
   try {
     const isPlatformUser = req.user && PLATFORM_ROLES.includes(req.user.role);
     if (!isPlatformUser) {
-      const { rows } = await query(
-        `SELECT id, name, name_local, slug, deity, category, city, state, country, timings, status, branding
-         FROM temples
-         WHERE status = 'verified'
-         ORDER BY id ASC`
-      );
+      const { rows } = await query(`SELECT * FROM public.public_list_verified_temples()`);
       return res.json(rows);
     }
     const { status } = req.query;
-    let sql = `SELECT t.*, sp.name AS plan_name, sp.price_monthly
-               FROM temples t LEFT JOIN subscription_plans sp ON sp.id = t.plan_id`;
-    const params = [];
-    if (status) {
-      sql += ` WHERE t.status = $1`;
-      params.push(status);
-    }
-    sql += ` ORDER BY t.id ASC`;
-    const { rows } = await query(sql, params);
+    const pool = await getPgPool();
+    const rows = await withTenantContext(
+      pool,
+      { roleScope: 'platform', userId: req.user.id },
+      async (client) => {
+        let sql = `SELECT t.*, sp.name AS plan_name, sp.price_monthly
+                   FROM temples t LEFT JOIN subscription_plans sp ON sp.id = t.plan_id`;
+        const params = [];
+        if (status) {
+          sql += ` WHERE t.status = $1`;
+          params.push(status);
+        }
+        sql += ` ORDER BY t.id ASC`;
+        const r = await client.query(sql, params);
+        return r.rows;
+      }
+    );
     res.json(rows.map((r) => ({ ...r, payment_settings: sanitizePaymentSettings(r.payment_settings) })));
   } catch (err) {
     next(err);
   }
 });
 
-// Public lookup by slug for Public Temple Website
+// Public lookup by slug for Public Temple Website (uses 0009 narrow SECURITY DEFINER helper)
 router.get('/temples/by-slug/:slug', async (req, res, next) => {
   try {
     const { rows } = await query(
-      `SELECT id, name, name_local, slug, deity, category, management_type, address, country, city, state, pincode,
-              trust_name, reg_number, phone, email, website_url, timings, status, suspension_type, branding, enabled_modules
-       FROM temples WHERE slug = $1`,
+      `SELECT * FROM public.public_lookup_temple_by_slug($1)`,
       [req.params.slug]
     );
     if (!rows[0]) return res.status(404).json({ error: 'Temple not found' });
