@@ -284,9 +284,6 @@ export default function CounterBookingPage() {
         opening_float: Number(openingFloat || 0),
         counted_cash: Number(countedCash || 0),
         variance_note: varianceNote,
-        expected_cash: dayCloseData.expectedCash,
-        expected_upi: dayCloseData.expectedUpi,
-        expected_card: dayCloseData.expectedCard,
       });
       if (res?.status === 'pending_approval') {
         toast.push('Cash variance exception queued for checker approval', { tone: 'warning' });

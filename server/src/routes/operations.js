@@ -223,6 +223,129 @@ function requireCounterDayCloseAccess(req, res, next) {
   return next();
 }
 
+function requireCounterDayCloseWriteAccess(req, res, next) {
+  if (!req.user) return res.status(401).json({ error: 'Authentication required' });
+  const role = req.user.role;
+  const isDirectPlatform = PLATFORM_READ_ROLES.has(role) && !req.user.impersonated_by;
+  if (isDirectPlatform) {
+    return res.status(403).json({
+      error: 'Direct platform writes to tenant routes are forbidden. Use an approved support grant.',
+      code: 'PLATFORM_DIRECT_WRITE_FORBIDDEN',
+    });
+  }
+  if (!COUNTER_DAY_CLOSE_VIEW_ROLES.has(role)) {
+    return res.status(403).json({ error: `Permission denied: ${role} cannot close counter day` });
+  }
+  return next();
+}
+
+const DAY_CLOSE_SERVER_DERIVED_FIELDS = [
+  'expected_cash',
+  'expectedCash',
+  'expected_upi',
+  'expectedUpi',
+  'expected_card',
+  'expectedCard',
+  'expected_drawer_cash',
+  'expectedDrawerCash',
+  'variance',
+  'system_total',
+  'systemTotal',
+  'total_expected',
+  'totalExpected',
+];
+
+function amountToPaise(val) {
+  if (val === null || val === undefined || val === '') return 0;
+  const str = typeof val === 'number' ? String(val) : String(val).trim();
+  const m = str.match(/^(-?)(\d+)(?:\.(\d+))?$/);
+  if (!m) return NaN;
+  const sign = m[1] === '-' ? -1 : 1;
+  const whole = Number(m[2]);
+  const frac = (m[3] || '').padEnd(2, '0').slice(0, 2);
+  return sign * (whole * 100 + Number(frac));
+}
+
+function parseNonNegativePaise(raw, fieldName) {
+  if (raw === undefined || raw === null || raw === '') {
+    return { ok: true, paise: 0 };
+  }
+  if (typeof raw === 'number' && !Number.isFinite(raw)) {
+    return { ok: false, error: `${fieldName} must be a finite non-negative amount` };
+  }
+  const str = String(raw).trim();
+  if (!/^\d+(?:\.\d{1,2})?$/.test(str)) {
+    return { ok: false, error: `${fieldName} must be a non-negative amount with at most 2 decimal places` };
+  }
+  const paise = amountToPaise(str);
+  if (!Number.isSafeInteger(paise) || paise < 0) {
+    return { ok: false, error: `${fieldName} is out of valid range` };
+  }
+  return { ok: true, paise };
+}
+
+function paiseToDecimal(paise) {
+  const sign = paise < 0 ? '-' : '';
+  const abs = Math.abs(paise);
+  return `${sign}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, '0')}`;
+}
+
+/**
+ * Computes authoritative counter day-close expected totals in integer paise.
+ * Strictly counts only collected/confirmed counter bookings (`confirmed`/`completed`),
+ * excluding `pending`, `waitlist`, `cancelled`, and `failed`.
+ */
+async function computeCounterDayCloseExpected(execQuery, templeId, date) {
+  const [bRes, dRes] = await Promise.all([
+    execQuery(
+      `SELECT amount, payment_mode, payment_split
+       FROM bookings
+       WHERE temple_id = $1 AND booking_date = $2 AND status IN ('confirmed', 'completed') AND channel = 'counter'`,
+      [templeId, date]
+    ),
+    execQuery(
+      `SELECT amount, payment_method
+       FROM donations
+       WHERE temple_id = $1 AND created_at::date = $2`,
+      [templeId, date]
+    ),
+  ]);
+
+  let expectedCashPaise = 0;
+  let expectedUpiPaise = 0;
+  let expectedCardPaise = 0;
+
+  for (const b of bRes.rows) {
+    if (b.payment_split && typeof b.payment_split === 'object') {
+      expectedCashPaise += amountToPaise(b.payment_split.Cash || 0);
+      expectedUpiPaise += amountToPaise(b.payment_split.UPI || 0);
+      expectedCardPaise += amountToPaise(b.payment_split.Card || 0);
+    } else {
+      const mode = String(b.payment_mode || '').toLowerCase();
+      const amt = amountToPaise(b.amount || 0);
+      if (mode === 'cash') expectedCashPaise += amt;
+      else if (mode === 'card') expectedCardPaise += amt;
+      else expectedUpiPaise += amt;
+    }
+  }
+
+  for (const d of dRes.rows) {
+    const mode = String(d.payment_method || '').toLowerCase();
+    const amt = amountToPaise(d.amount || 0);
+    if (mode === 'cash') expectedCashPaise += amt;
+    else if (mode === 'card') expectedCardPaise += amt;
+    else expectedUpiPaise += amt;
+  }
+
+  return {
+    bookingsCount: bRes.rows.length,
+    donationsCount: dRes.rows.length,
+    expectedCashPaise,
+    expectedUpiPaise,
+    expectedCardPaise,
+  };
+}
+
 // One Live Truth (Authenticated Temple Staff)
 router.get('/admin/live-truth', requireAuth, enforceTenantScope, requireAdminPermission('Overview', 'view'), async (req, res, next) => {
   try {
@@ -1218,19 +1341,8 @@ router.get('/counter/day-close', requireAuth, enforceTenantScope, requireCounter
     const templeId = req.templeId;
     const date = req.query.date || new Date().toISOString().slice(0, 10);
 
-    const [bRes, dRes, closeRes, pendingRes] = await Promise.all([
-      query(
-        `SELECT amount, payment_mode, payment_split, created_by_user_id
-         FROM bookings
-         WHERE temple_id = $1 AND booking_date = $2 AND status IN ('confirmed', 'completed') AND channel = 'counter'`,
-        [templeId, date]
-      ),
-      query(
-        `SELECT amount, payment_method
-         FROM donations
-         WHERE temple_id = $1 AND created_at::date = $2`,
-        [templeId, date]
-      ),
+    const [expected, closeRes, pendingRes] = await Promise.all([
+      computeCounterDayCloseExpected(query, templeId, date),
       query(
         `SELECT * FROM counter_day_closes WHERE temple_id = $1 AND close_date = $2 ORDER BY id DESC LIMIT 1`,
         [templeId, date]
@@ -1245,42 +1357,21 @@ router.get('/counter/day-close', requireAuth, enforceTenantScope, requireCounter
       ),
     ]);
 
-    let expectedCash = 0;
-    let expectedUpi = 0;
-    let expectedCard = 0;
-
-    for (const b of bRes.rows) {
-      if (b.payment_split && typeof b.payment_split === 'object') {
-        expectedCash += Number(b.payment_split.Cash || 0);
-        expectedUpi += Number(b.payment_split.UPI || 0);
-        expectedCard += Number(b.payment_split.Card || 0);
-      } else if (b.payment_mode === 'Cash') {
-        expectedCash += Number(b.amount || 0);
-      } else if (b.payment_mode === 'Card') {
-        expectedCard += Number(b.amount || 0);
-      } else {
-        expectedUpi += Number(b.amount || 0);
-      }
-    }
-
-    for (const d of dRes.rows) {
-      if (d.payment_method === 'Cash') expectedCash += Number(d.amount || 0);
-      else if (d.payment_method === 'Card') expectedCard += Number(d.amount || 0);
-      else expectedUpi += Number(d.amount || 0);
-    }
-
     const dayClose = closeRes.rows[0] || null;
-    const openingFloat = Number(dayClose?.opening_float || 0);
+    const openingFloatPaise = amountToPaise(dayClose?.opening_float || 0);
+    const totalPaise =
+      expected.expectedCashPaise + expected.expectedUpiPaise + expected.expectedCardPaise;
+
     res.json({
       date,
-      bookingsCount: bRes.rows.length,
-      donationsCount: dRes.rows.length,
-      openingFloat,
-      expectedCash,
-      expectedUpi,
-      expectedCard,
-      expectedDrawerCash: expectedCash + openingFloat,
-      totalExpected: expectedCash + expectedUpi + expectedCard,
+      bookingsCount: expected.bookingsCount,
+      donationsCount: expected.donationsCount,
+      openingFloat: openingFloatPaise / 100,
+      expectedCash: expected.expectedCashPaise / 100,
+      expectedUpi: expected.expectedUpiPaise / 100,
+      expectedCard: expected.expectedCardPaise / 100,
+      expectedDrawerCash: (expected.expectedCashPaise + openingFloatPaise) / 100,
+      totalExpected: totalPaise / 100,
       dayClose,
       pendingApprovals: pendingRes.rows,
     });
@@ -1289,19 +1380,59 @@ router.get('/counter/day-close', requireAuth, enforceTenantScope, requireCounter
   }
 });
 
-router.post('/counter/day-close', requireAuth, enforceTenantScope, blockFinanceDuringImpersonation, async (req, res, next) => {
+router.post('/counter/day-close', requireAuth, enforceTenantScope, requireCounterDayCloseWriteAccess, blockFinanceDuringImpersonation, async (req, res, next) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const forbiddenFields = DAY_CLOSE_SERVER_DERIVED_FIELDS.filter(
+    (field) => Object.prototype.hasOwnProperty.call(body, field) && body[field] !== undefined && body[field] !== null
+  );
+  if (forbiddenFields.length > 0) {
+    return res.status(422).json({
+      error: `Expected totals and variance are computed server-side: ${forbiddenFields.join(', ')}`,
+      code: 'SERVER_DERIVED_FIELD',
+    });
+  }
+
+  const date = body.date ? String(body.date).trim() : new Date().toISOString().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return res.status(422).json({ error: 'date must be in YYYY-MM-DD format', code: 'INVALID_DATE' });
+  }
+
+  const openingCheck = parseNonNegativePaise(body.opening_float, 'opening_float');
+  if (!openingCheck.ok) {
+    return res.status(422).json({ error: openingCheck.error, code: 'INVALID_AMOUNT' });
+  }
+  const countedRaw = body.counted_cash !== undefined ? body.counted_cash : body.actual_cash;
+  const countedCheck = parseNonNegativePaise(countedRaw, 'counted_cash');
+  if (!countedCheck.ok) {
+    return res.status(422).json({ error: countedCheck.error, code: 'INVALID_AMOUNT' });
+  }
+
+  const varianceNote = typeof body.variance_note === 'string' ? body.variance_note : '';
+  const templeId = req.templeId;
+
+  const pgPool = await (await import('../db/pool.js')).getPgPool();
+  const client = await pgPool.connect();
   try {
-    const templeId = req.templeId;
-    const { date = new Date().toISOString().slice(0, 10), opening_float = 0, counted_cash = 0, variance_note = '', expected_cash = 0, expected_upi = 0, expected_card = 0 } = req.body;
-    const counted = Number(counted_cash || 0);
-    const openingFloat = Number(opening_float || 0);
-    const expCash = Number(expected_cash || 0);
-    // Drawer cash must reconcile against opening float + cash collections.
-    const variance = counted - (expCash + openingFloat);
-    const hasVariance = Math.abs(variance) >= 0.005;
+    await client.query('BEGIN');
+    const expected = await computeCounterDayCloseExpected(
+      (text, params) => client.query(text, params),
+      templeId,
+      date
+    );
+
+    // Exact integer-paise reconciliation: drawer variance = counted - (expected_cash + opening_float)
+    const variancePaise = countedCheck.paise - (expected.expectedCashPaise + openingCheck.paise);
+    const hasVariance = variancePaise !== 0;
     const status = hasVariance ? 'pending_approval' : 'locked';
 
-    const { rows } = await query(
+    const openingFloatDec = paiseToDecimal(openingCheck.paise);
+    const expCashDec = paiseToDecimal(expected.expectedCashPaise);
+    const expUpiDec = paiseToDecimal(expected.expectedUpiPaise);
+    const expCardDec = paiseToDecimal(expected.expectedCardPaise);
+    const countedDec = paiseToDecimal(countedCheck.paise);
+    const varianceDec = paiseToDecimal(variancePaise);
+
+    const { rows } = await client.query(
       `INSERT INTO counter_day_closes (temple_id, close_date, user_id, user_email, opening_float, expected_cash, expected_upi, expected_card, counted_cash, variance, variance_note, status, approved_by, approved_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULL, NULL)
        ON CONFLICT (temple_id, close_date, user_id) DO UPDATE SET
@@ -1316,19 +1447,37 @@ router.post('/counter/day-close', requireAuth, enforceTenantScope, blockFinanceD
          approved_by = NULL,
          approved_at = NULL
        RETURNING *`,
-      [templeId, date, req.user.id, req.user.email, openingFloat, expCash, Number(expected_upi || 0), Number(expected_card || 0), counted, variance, variance_note, status]
+      [templeId, date, req.user.id, req.user.email, openingFloatDec, expCashDec, expUpiDec, expCardDec, countedDec, varianceDec, varianceNote, status]
     );
 
-    await writeAuditLog(req, {
-      action: hasVariance ? 'counter.day_close_pending_approval' : 'counter.day_closed',
-      entityType: 'counter_day_close',
-      entityId: String(rows[0].id),
-      templeId,
-      newValue: rows[0],
-    });
+    await writeAuditLog(
+      req,
+      {
+        action: hasVariance ? 'counter.day_close_pending_approval' : 'counter.day_closed',
+        entityType: 'counter_day_close',
+        entityId: String(rows[0].id),
+        templeId,
+        newValue: {
+          close_date: date,
+          opening_float: openingFloatDec,
+          expected_cash: expCashDec,
+          expected_upi: expUpiDec,
+          expected_card: expCardDec,
+          counted_cash: countedDec,
+          variance: varianceDec,
+          status,
+        },
+      },
+      { client }
+    );
+
+    await client.query('COMMIT');
     res.status(201).json(rows[0]);
   } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
     next(err);
+  } finally {
+    client.release();
   }
 });
 
