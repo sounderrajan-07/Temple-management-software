@@ -248,13 +248,13 @@ router.get('/reports', requireAdminPermission('Finance Ledger', 'view'), async (
       );
       const byFestival = await client.query(
         `SELECT f.title, f.budget,
-                COALESCE((SELECT SUM(d.amount) FROM donations d WHERE d.temple_id = f.temple_id AND LOWER(d.cause) LIKE '%' || LOWER(SPLIT_PART(f.title,' ',1)) || '%'), 0)::numeric AS collected
+                COALESCE((SELECT SUM(d.amount) FROM donations d WHERE d.temple_id = f.temple_id AND d.status = 'completed' AND LOWER(d.cause) LIKE '%' || LOWER(SPLIT_PART(f.title,' ',1)) || '%'), 0)::numeric AS collected
          FROM festivals f WHERE f.temple_id = $1 ORDER BY f.festival_date ASC`,
         [templeId]
       );
       const byDonor = await client.query(
         `SELECT donor_name, COUNT(*)::int AS count, COALESCE(SUM(amount),0)::numeric AS total
-         FROM donations WHERE temple_id = $1 AND is_anonymous = FALSE
+         FROM donations WHERE temple_id = $1 AND is_anonymous = FALSE AND status = 'completed'
          GROUP BY donor_name ORDER BY total DESC LIMIT 10`,
         [templeId]
       );
@@ -566,7 +566,7 @@ router.get('/trustee-pack', requireAdminPermission('Finance Ledger', 'view'), as
       const don80g = await client.query(
         `SELECT COUNT(*)::int AS count, COALESCE(SUM(amount),0)::numeric AS total
          FROM donations
-         WHERE temple_id = $1 AND is_80g = TRUE AND TO_CHAR(created_at, 'YYYY-MM') = $2`,
+         WHERE temple_id = $1 AND is_80g = TRUE AND status = 'completed' AND TO_CHAR(created_at, 'YYYY-MM') = $2`,
         [templeId, month]
       );
       const festivalsRes = await client.query(

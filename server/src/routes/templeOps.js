@@ -22,7 +22,7 @@ router.get('/ops/festivals', requireAuth, enforceTenantScope, requireModule('fes
         `SELECT f.*,
                 COALESCE((
                   SELECT SUM(d.amount) FROM donations d
-                  WHERE d.temple_id = f.temple_id
+                  WHERE d.temple_id = f.temple_id AND d.status = 'completed'
                     AND (d.festival_id = f.id OR LOWER(d.cause) LIKE '%' || LOWER(SPLIT_PART(f.title, ' ', 1)) || '%')
                 ), 0)::numeric AS collected,
                 COALESCE((
@@ -298,7 +298,7 @@ router.get('/ops/annadhanam', requireAuth, enforceTenantScope, requireModule('an
       );
       const sponsorsRes = await client.query(
         `SELECT id, receipt_no, donor_name, amount, sponsor_date FROM donations
-         WHERE temple_id = $1 AND LOWER(cause) LIKE '%annadhanam%' ORDER BY created_at DESC LIMIT 15`,
+         WHERE temple_id = $1 AND status = 'completed' AND LOWER(cause) LIKE '%annadhanam%' ORDER BY created_at DESC LIMIT 15`,
         [templeId]
       );
       const totalMeals = logsRes.rows.reduce((s, r) => s + Number(r.meal_count || 0), 0);
@@ -438,7 +438,7 @@ router.get('/reports/centre', requireAuth, enforceTenantScope, requireAdminPermi
       );
       const donationsRes = await client.query(
         `SELECT COUNT(*)::int AS count, COALESCE(SUM(amount),0)::numeric AS total
-         FROM donations WHERE temple_id = $1 AND created_at::date BETWEEN $2::date AND $3::date`,
+         FROM donations WHERE temple_id = $1 AND status = 'completed' AND created_at::date BETWEEN $2::date AND $3::date`,
         [templeId, from, to]
       );
       const ledgerRes = await client.query(

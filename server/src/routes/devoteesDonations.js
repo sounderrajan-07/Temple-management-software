@@ -285,17 +285,17 @@ router.get('/donations/summary', requireAuth, enforceTenantScope, requireAdminPe
     const data = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
       const byCategory = await client.query(
         `SELECT cause AS category, COUNT(*)::int AS count, COALESCE(SUM(amount),0)::numeric AS total
-         FROM donations WHERE temple_id = $1 GROUP BY cause ORDER BY total DESC`,
+         FROM donations WHERE temple_id = $1 AND status = 'completed' GROUP BY cause ORDER BY total DESC`,
         [templeId]
       );
       const byMonth = await client.query(
         `SELECT TO_CHAR(created_at, 'YYYY-MM') AS month, COUNT(*)::int AS count, COALESCE(SUM(amount),0)::numeric AS total
-         FROM donations WHERE temple_id = $1 GROUP BY month ORDER BY month DESC LIMIT 6`,
+         FROM donations WHERE temple_id = $1 AND status = 'completed' GROUP BY month ORDER BY month DESC LIMIT 6`,
         [templeId]
       );
       const sponsorDays = await client.query(
         `SELECT id, receipt_no, donor_name, cause, amount, sponsor_date, is_anonymous
-         FROM donations WHERE temple_id = $1 AND sponsor_date IS NOT NULL ORDER BY sponsor_date ASC`,
+         FROM donations WHERE temple_id = $1 AND status = 'completed' AND sponsor_date IS NOT NULL ORDER BY sponsor_date ASC`,
         [templeId]
       );
       const recurringRes = await client.query(
@@ -305,7 +305,7 @@ router.get('/donations/summary', requireAuth, enforceTenantScope, requireAdminPe
       const templeRes = await client.query(`SELECT * FROM temples WHERE id = $1 LIMIT 1`, [templeId]);
       const topDonorsRes = await client.query(
         `SELECT donor_name, donor_phone, COUNT(*)::int AS count, COALESCE(SUM(amount),0)::numeric AS total
-         FROM donations WHERE temple_id = $1 AND is_anonymous = FALSE
+         FROM donations WHERE temple_id = $1 AND is_anonymous = FALSE AND status = 'completed'
          GROUP BY donor_name, donor_phone ORDER BY total DESC LIMIT 10`,
         [templeId]
       );

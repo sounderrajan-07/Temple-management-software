@@ -136,10 +136,8 @@ export default function DevoteeMobilePage() {
     const donorName = user.full_name || guestDonorName.trim();
     if (!donorName) return;
     try {
-      const res = await api.post('/donations', {
-        donor_name: donorName,
-        donor_phone: user?.phone || undefined,
-        donor_email: user?.email || undefined,
+      const res = await api.post('/devotee/donations/initiate', {
+        temple_id: user.temple_id || 1,
         cause,
         amount: Number(amount),
         payment_method: method,
@@ -147,10 +145,7 @@ export default function DevoteeMobilePage() {
         show_on_donor_wall: Boolean(showOnWall),
         sponsor_date: cause === 'Daily Annadhanam' ? sponsorDate : null,
       });
-      if (cause === 'Daily Annadhanam') {
-        setSponsorReceipt({ ...res.donation, sponsor_date: sponsorDate });
-      }
-      showToast(`Offering received! Receipt: ${res.donation.receipt_no}`);
+      showToast(res?.message || `Donation initiated (${res.donation.receipt_no}). Pending payment verification.`);
       loadPublic();
       loadDevotee();
     } catch (err) {
@@ -603,11 +598,26 @@ export default function DevoteeMobilePage() {
                     </div>
                   ))}
                   {(homeData?.donations || []).map((d) => (
-                    <div key={`d-${d.id}`} className="p-3 rounded-sm bg-surface border border-border">
-                      <div className="font-medium">{d.cause} (80G Receipt)</div>
-                      <div className="text-label-sm text-muted tabular-nums">
-                        <span className="font-mono">{d.receipt_no}</span> • {formatINR(d.amount)}
+                    <div key={`d-${d.id}`} className="p-3 rounded-sm bg-surface border border-border flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-medium">
+                          {d.cause} {d.status === 'pending' ? '(Pending)' : d.status === 'failed' || d.status === 'cancelled' ? `(${d.status})` : '(80G Receipt)'}
+                        </div>
+                        <div className="text-label-sm text-muted tabular-nums">
+                          <span className="font-mono">{d.receipt_no}</span> • {formatINR(d.amount)}
+                        </div>
                       </div>
+                      <span
+                        className={`px-2 py-0.5 rounded text-label-sm font-label capitalize shrink-0 ${
+                          d.status === 'completed'
+                            ? 'bg-status-confirmed-bg text-status-confirmed'
+                            : d.status === 'pending'
+                            ? 'bg-status-pending-bg text-status-pending'
+                            : 'bg-surface-container text-on-surface-variant'
+                        }`}
+                      >
+                        {d.status || 'completed'}
+                      </span>
                     </div>
                   ))}
                 </div>

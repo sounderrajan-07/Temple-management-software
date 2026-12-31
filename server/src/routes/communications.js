@@ -133,7 +133,7 @@ router.post('/announcements', requireAuth, enforceTenantScope, requireModule('co
       } else if (audience === 'donors') {
         const r = await client.query(
           `SELECT DISTINCT donor_name AS name, donor_phone AS phone, donor_email AS email
-           FROM donations WHERE temple_id = $1 AND is_anonymous = FALSE`,
+           FROM donations WHERE temple_id = $1 AND is_anonymous = FALSE AND status = 'completed'`,
           [temple_id]
         );
         recipients = r.rows;

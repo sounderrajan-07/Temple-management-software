@@ -193,7 +193,7 @@ router.get('/temples/:id', async (req, res, next) => {
 
       const devoteesRes = await client.query(`SELECT COUNT(*)::int AS count FROM devotees WHERE temple_id = $1`, [templeId]);
       const bookingsRes = await client.query(`SELECT COUNT(*)::int AS count, COALESCE(SUM(amount),0)::numeric AS total FROM bookings WHERE temple_id = $1`, [templeId]);
-      const donationsRes = await client.query(`SELECT COUNT(*)::int AS count, COALESCE(SUM(amount),0)::numeric AS total FROM donations WHERE temple_id = $1`, [templeId]);
+      const donationsRes = await client.query(`SELECT COUNT(*)::int AS count, COALESCE(SUM(amount),0)::numeric AS total FROM donations WHERE temple_id = $1 AND status = 'completed'`, [templeId]);
       const lastLoginRes = await client.query(`SELECT MAX(last_login_at) AS last_login_at FROM users WHERE temple_id = $1`, [templeId]);
       const subsRes = await client.query(
         `SELECT ts.*, sp.name AS plan_name FROM temple_subscriptions ts

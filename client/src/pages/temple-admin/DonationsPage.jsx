@@ -63,6 +63,19 @@ export default function DonationsPage() {
     }
   }
 
+  async function handleDonationStatus(donationId, nextStatus) {
+    try {
+      await api.patch(`/donations/${donationId}/status`, { status: nextStatus });
+      toast.push(
+        nextStatus === 'completed' ? 'Donation marked paid and posted to ledger' : `Donation marked ${nextStatus}`,
+        { tone: 'success' }
+      );
+      load();
+    } catch (err) {
+      toast.push(err.message || 'Failed to update donation status', { tone: 'error' });
+    }
+  }
+
   async function handleCreateRecurring(e) {
     e.preventDefault();
     try {
@@ -166,6 +179,36 @@ export default function DonationsPage() {
                   { key: 'donor_name', label: 'Donor', className: 'font-medium' },
                   { key: 'cause', label: 'Category' },
                   { key: 'payment_method', label: 'Mode' },
+                  {
+                    key: 'status',
+                    label: 'Status',
+                    render: (d) => (
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <StatusBadge
+                          status={d.status === 'completed' ? 'confirmed' : d.status || 'confirmed'}
+                          label={d.status === 'completed' ? 'Completed' : d.status === 'pending' ? 'Pending' : d.status || 'Completed'}
+                        />
+                        {d.status === 'pending' && (
+                          <div className="flex gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleDonationStatus(d.id, 'completed')}
+                              className="px-2 py-0.5 rounded bg-status-confirmed-bg text-status-confirmed text-label-sm font-label font-semibold"
+                            >
+                              Mark Paid
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDonationStatus(d.id, 'failed')}
+                              className="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label"
+                            >
+                              Mark Failed
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ),
+                  },
                   {
                     key: 'amount',
                     label: 'Amount',

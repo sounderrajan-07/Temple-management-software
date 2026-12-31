@@ -370,7 +370,7 @@ async function computeCounterDayCloseExpected(execQuery, templeId, date) {
   const dRes = await execQuery(
     `SELECT amount, payment_method
      FROM donations
-     WHERE temple_id = $1 AND created_at::date = $2`,
+     WHERE temple_id = $1 AND created_at::date = $2 AND status = 'completed'`,
     [templeId, date]
   );
 
@@ -570,7 +570,7 @@ router.get('/admin/overview', requireAuth, enforceTenantScope, requireAdminPermi
         `SELECT f.*,
                 COALESCE((
                   SELECT SUM(d.amount) FROM donations d
-                  WHERE d.temple_id = f.temple_id AND LOWER(d.cause) LIKE '%' || LOWER(SPLIT_PART(f.title, ' ', 1)) || '%'
+                  WHERE d.temple_id = f.temple_id AND d.status = 'completed' AND LOWER(d.cause) LIKE '%' || LOWER(SPLIT_PART(f.title, ' ', 1)) || '%'
                 ), 0)::numeric AS collected
          FROM festivals f
          WHERE f.temple_id = $1
@@ -738,7 +738,7 @@ router.get('/admin/notifications', requireAuth, enforceTenantScope, requireAdmin
       if (existingCount.rows[0].count === 0) {
         const latestBooking = await client.query(`SELECT booking_code, devotee_name, service_name FROM bookings WHERE temple_id = $1 ORDER BY id DESC LIMIT 1`, [templeId]);
         const latestMsg = await client.query(`SELECT devotee_name, subject FROM seva_messages WHERE temple_id = $1 AND status = 'open' ORDER BY id DESC LIMIT 1`, [templeId]);
-        const latestDonation = await client.query(`SELECT receipt_no, donor_name, amount FROM donations WHERE temple_id = $1 ORDER BY id DESC LIMIT 1`, [templeId]);
+        const latestDonation = await client.query(`SELECT receipt_no, donor_name, amount FROM donations WHERE temple_id = $1 AND status = 'completed' ORDER BY id DESC LIMIT 1`, [templeId]);
         if (latestBooking.rows[0]) {
           const b = latestBooking.rows[0];
           await client.query(
@@ -1860,8 +1860,8 @@ router.post('/donations', requireAuth, enforceTenantScope, blockFinanceDuringImp
       }
 
       const { rows } = await client.query(
-        `INSERT INTO donations (temple_id, receipt_no, devotee_id, devotee_user_id, festival_id, donor_name, donor_phone, donor_email, cause, amount, payment_method, is_80g, is_anonymous, show_on_donor_wall, sponsor_date, message)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,
+        `INSERT INTO donations (temple_id, receipt_no, devotee_id, devotee_user_id, festival_id, donor_name, donor_phone, donor_email, cause, amount, payment_method, status, paid_at, is_80g, is_anonymous, show_on_donor_wall, sponsor_date, message)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'completed',NOW(),$12,$13,$14,$15,$16) RETURNING *`,
         [templeId, receiptNo, devotee_id || null, safeDevoteeUserId, festival_id || null, finalDonorName, donor_phone || null, donor_email || null, cause, amountDec, payment_method, Boolean(is_80g), Boolean(is_anonymous), Boolean(show_on_donor_wall), sponsor_date || null, message || null]
       );
       const donation = rows[0];
@@ -1920,6 +1920,201 @@ router.post('/donations', requireAuth, enforceTenantScope, blockFinanceDuringImp
     next(err);
   }
 });
+
+const DONATION_TARGET_STATUSES = new Set(['completed', 'failed', 'cancelled']);
+const PAYMENT_REF_RE = /^[A-Za-z0-9._:/-]{1,128}$/;
+
+/**
+ * Shared atomic transition helper for pending online donations.
+ * A future HMAC-verified payment-gateway webhook (e.g., Razorpay webhook)
+ * should call this same helper inside a tenant-scoped transaction so double
+ * confirmations and premature ledger entries remain impossible.
+ */
+async function transitionPendingDonationStatus(client, req, { templeId, donationId, targetStatus, paymentReference = null }) {
+  const lockedRes = await client.query(
+    `SELECT * FROM donations WHERE id = $1 AND temple_id = $2 FOR UPDATE`,
+    [donationId, templeId]
+  );
+  const existing = lockedRes.rows[0];
+  if (!existing) {
+    return { status: 404, body: NOT_FOUND_BODY };
+  }
+  if (existing.status !== 'pending') {
+    return {
+      status: 409,
+      body: {
+        error: `Cannot transition donation from '${existing.status}' to '${targetStatus}'`,
+        code: 'INVALID_STATUS_TRANSITION',
+      },
+    };
+  }
+
+  let cleanRef = null;
+  if (paymentReference !== undefined && paymentReference !== null && String(paymentReference).trim() !== '') {
+    const trimmed = String(paymentReference).trim();
+    if (!PAYMENT_REF_RE.test(trimmed)) {
+      return {
+        status: 422,
+        body: {
+          error: 'payment_reference must be 1-128 characters using letters, digits, or ._:/-',
+          code: 'INVALID_PAYMENT_REFERENCE',
+        },
+      };
+    }
+    cleanRef = trimmed;
+  }
+
+  if (targetStatus === 'completed') {
+    const postingMonth = new Date().toISOString().slice(0, 7);
+    const lockRes = await client.query(
+      `SELECT id FROM finance_period_locks WHERE temple_id = $1 AND period_month = $2 AND status = 'locked' LIMIT 1`,
+      [templeId, postingMonth]
+    );
+    if (lockRes.rows[0]) {
+      return {
+        status: 403,
+        body: { error: `Period ${postingMonth} is locked. Donations cannot be confirmed into a closed month.` },
+      };
+    }
+
+    let finalReceiptNo = existing.receipt_no;
+    if (String(existing.receipt_no || '').startsWith('PEND-')) {
+      const templeRes = await client.query(`SELECT * FROM temples WHERE id = $1 FOR UPDATE`, [templeId]);
+      const templeRow = templeRes.rows[0];
+      if (!templeRow) return { status: 404, body: NOT_FOUND_BODY };
+      const mergedSettings = buildMergedTempleSettings(templeRow);
+      const rt = mergedSettings?.receipts_tax || { receipt_prefix: 'TMP', next_receipt_number: 1001 };
+      const prefix = String(rt.receipt_prefix || 'TMP').trim().toUpperCase();
+      const seqNum = Number(rt.next_receipt_number || 1001);
+      finalReceiptNo = `${prefix}-${seqNum}`;
+
+      const nextStored = { ...(templeRow.temple_settings || {}) };
+      nextStored.receipts_tax = { ...(nextStored.receipts_tax || {}), receipt_prefix: prefix, next_receipt_number: seqNum + 1 };
+      const nextRt = { ...(templeRow.receipt_tax_settings || {}), receipt_prefix: prefix, next_receipt_number: seqNum + 1 };
+      await client.query(
+        `UPDATE temples SET temple_settings = $1::jsonb, receipt_tax_settings = $2::jsonb WHERE id = $3`,
+        [JSON.stringify(nextStored), JSON.stringify(nextRt), templeId]
+      );
+    }
+
+    const amountPaise = amountToPaise(existing.amount);
+    if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0) {
+      return { status: 422, body: { error: 'Stored donation amount is invalid', code: 'INVALID_AMOUNT' } };
+    }
+    const amountDec = paiseToDecimal(amountPaise);
+
+    const { rows } = await client.query(
+      `UPDATE donations
+       SET status = 'completed',
+           paid_at = NOW(),
+           receipt_no = $1,
+           payment_reference = COALESCE($2, payment_reference)
+       WHERE id = $3 AND temple_id = $4
+       RETURNING *`,
+      [finalReceiptNo, cleanRef, donationId, templeId]
+    );
+    const updated = rows[0];
+
+    await client.query(
+      `INSERT INTO ledger_entries (
+         temple_id, entry_date, entry_type, category, description, reference_code,
+         amount, payment_mode, created_by_user_id, created_by_email, status
+       )
+       VALUES ($1, CURRENT_DATE, 'income', 'Donations (80G)', $2, $3, $4, $5, $6, $7, 'reconciled')`,
+      [
+        templeId,
+        `${updated.cause} — ${updated.donor_name}`,
+        finalReceiptNo,
+        amountDec,
+        updated.payment_method,
+        req.user?.id ?? null,
+        req.user?.email ?? null,
+      ]
+    );
+
+    await writeAuditLog(
+      req,
+      {
+        action: 'donation.confirmed',
+        entityType: 'donation',
+        entityId: String(updated.id),
+        templeId,
+        oldValue: { status: existing.status, receipt_no: existing.receipt_no },
+        newValue: {
+          status: updated.status,
+          receipt_no: updated.receipt_no,
+          paid_at: updated.paid_at,
+          payment_reference: updated.payment_reference,
+          amount: amountDec,
+        },
+      },
+      { client, rethrow: true }
+    );
+
+    return { status: 200, body: { donation: updated } };
+  }
+
+  // 'failed' or 'cancelled': status update only, zero ledger_entries.
+  const { rows } = await client.query(
+    `UPDATE donations
+     SET status = $1,
+         payment_reference = COALESCE($2, payment_reference)
+     WHERE id = $3 AND temple_id = $4
+     RETURNING *`,
+    [targetStatus, cleanRef, donationId, templeId]
+  );
+  const updated = rows[0];
+
+  await writeAuditLog(
+    req,
+    {
+      action: 'donation.status_updated',
+      entityType: 'donation',
+      entityId: String(updated.id),
+      templeId,
+      oldValue: { status: existing.status },
+      newValue: { status: updated.status, payment_reference: updated.payment_reference },
+    },
+    { client, rethrow: true }
+  );
+
+  return { status: 200, body: { donation: updated } };
+}
+
+router.patch(
+  '/donations/:id/status',
+  requireAuth,
+  enforceTenantScope,
+  blockFinanceDuringImpersonation,
+  requireAdminPermission('Donations', 'edit'),
+  async (req, res, next) => {
+    try {
+      const donationId = Number(req.params.id);
+      if (!Number.isInteger(donationId) || donationId <= 0) {
+        return res.status(404).json(NOT_FOUND_BODY);
+      }
+      const targetStatus = String(req.body?.status || '').trim().toLowerCase();
+      if (!DONATION_TARGET_STATUSES.has(targetStatus)) {
+        return res.status(422).json({
+          error: "status must be one of 'completed', 'failed', or 'cancelled'",
+          code: 'INVALID_STATUS',
+        });
+      }
+      const pool = await getPgPool();
+      const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+        return transitionPendingDonationStatus(client, req, {
+          templeId: req.templeId,
+          donationId,
+          targetStatus,
+          paymentReference: req.body?.payment_reference ?? null,
+        });
+      });
+      res.status(result.status).json(result.body);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 // Finance & Trust Ledger
 router.get('/ledger', requireAuth, enforceTenantScope, requireModule('finance'), requireAdminPermission('Finance Ledger', 'view'), async (req, res, next) => {

@@ -289,9 +289,17 @@ export default function PublicWebsitePage() {
   async function submitDonation(e) {
     e.preventDefault();
     try {
-      const res = await api.post('/donations', { ...donationForm, temple_id: temple?.id || 1, amount: Number(donationForm.amount), payment_method: 'UPI', is_80g: true });
+      const res = await api.post('/devotee/donations/initiate', {
+        temple_id: user?.temple_id || temple?.id || 1,
+        cause: donationForm.cause,
+        amount: Number(donationForm.amount),
+        payment_method: 'UPI',
+        is_80g: true,
+      });
       setDonationForm({ donor_name: '', donor_phone: '', cause: 'Daily Annadhanam', amount: 1100 });
-      setBannerMsg(`Thank you! 80G Receipt ${res.donation.receipt_no} generated.`);
+      setBannerMsg(
+        res?.message || `Donation request saved (${res.donation.receipt_no}). Pending payment verification before receipt is issued.`
+      );
     } catch (err) {
       setBannerMsg(err?.message || 'Online donations are currently recorded at the temple counter.');
     }

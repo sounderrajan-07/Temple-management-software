@@ -2,10 +2,37 @@ import express from 'express';
 import { getPgPool } from '../db/pool.js';
 import { withTenantContext, tenantContextFromReq } from '../db/tenantContext.js';
 import { requireAuth, blockFinanceDuringImpersonation } from '../middleware/auth.js';
+import { writeAuditLog } from '../utils/audit.js';
+import crypto from 'node:crypto';
 
 const router = express.Router();
 const NOT_FOUND_BODY = { error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' };
 const TEMPLE_REQUIRED_BODY = { error: 'No temple assigned to this account', code: 'TEMPLE_ASSIGNMENT_REQUIRED' };
+const MAX_DONATION_PAISE = 1_000_000_000; // ₹1,00,00,000 upper safety cap
+const ALLOWED_ONLINE_DONATION_METHODS = new Set(['UPI', 'Card', 'NetBanking', 'Online', 'Bank Transfer']);
+
+function parsePositiveDonationPaise(raw) {
+  if (raw === undefined || raw === null || raw === '') {
+    return { ok: false, error: 'Donation amount is required' };
+  }
+  if (typeof raw === 'number' && !Number.isFinite(raw)) {
+    return { ok: false, error: 'Donation amount must be a finite positive amount' };
+  }
+  const str = String(raw).trim();
+  if (!/^\d+(?:\.\d{1,2})?$/.test(str)) {
+    return { ok: false, error: 'Donation amount must be a positive amount with at most 2 decimal places' };
+  }
+  const [wholeStr, fracStr = ''] = str.split('.');
+  const paise = Number(wholeStr) * 100 + Number(fracStr.padEnd(2, '0'));
+  if (!Number.isSafeInteger(paise) || paise <= 0 || paise > MAX_DONATION_PAISE) {
+    return { ok: false, error: 'Donation amount must be between ₹0.01 and ₹1,00,00,000.00' };
+  }
+  return { ok: true, paise };
+}
+
+function paiseToDecimal(paise) {
+  return `${Math.floor(paise / 100)}.${String(paise % 100).padStart(2, '0')}`;
+}
 
 function parsePositiveInt(raw) {
   const num = Number(raw);
@@ -35,7 +62,7 @@ router.get('/donor-wall', async (req, res, next) => {
         const r = await client.query(
           `SELECT id, donor_name, cause, amount, created_at
            FROM donations
-           WHERE temple_id = $1 AND show_on_donor_wall = TRUE AND is_anonymous = FALSE
+           WHERE temple_id = $1 AND status = 'completed' AND show_on_donor_wall = TRUE AND is_anonymous = FALSE
            ORDER BY created_at DESC LIMIT 20`,
           [meta.id]
         );
@@ -96,7 +123,7 @@ router.get('/home', requireAuth, async (req, res, next) => {
           [meta.id, userId, userPhone]
         );
         const donationsRes = await client.query(
-          `SELECT id, receipt_no, donor_name, cause, amount, payment_method, is_80g, show_on_donor_wall, created_at
+          `SELECT id, receipt_no, donor_name, cause, amount, payment_method, status, paid_at, payment_expires_at, payment_reference, is_80g, show_on_donor_wall, created_at
            FROM donations
            WHERE temple_id = $1
              AND (
@@ -144,11 +171,29 @@ router.get('/home', requireAuth, async (req, res, next) => {
           bookings.find((b) => String(b.booking_date).slice(0, 10) >= todayStr && b.status !== 'cancelled') || null;
         const wm = templeRes.rows[0]?.temple_settings?.website_mobile || {};
 
+        const totalDonatedRes = await client.query(
+          `SELECT COALESCE(SUM(amount), 0)::numeric AS total
+           FROM donations
+           WHERE temple_id = $1 AND status = 'completed'
+             AND (
+               devotee_user_id = $2
+               OR (
+                 devotee_user_id IS NULL
+                 AND (
+                   ($3::text != '' AND LOWER(TRIM(COALESCE(donor_email, ''))) = $3)
+                   OR ($4::text != '' AND TRIM(COALESCE(donor_phone, '')) = $4)
+                 )
+               )
+             )`,
+          [meta.id, userId, userEmail, userPhone]
+        );
+
         return {
           profile,
           upcomingBooking,
           bookings,
           donations: donationsRes.rows,
+          totalDonated: Number(totalDonatedRes.rows[0]?.total || 0),
           queueToken: queueRes.rows[0] || null,
           remoteQueueEnabled: wm.remote_queue_enabled !== false,
           notifications: messagesRes.rows.map((m) => ({
@@ -320,6 +365,124 @@ router.post('/repeat-booking/:bookingId', requireAuth, blockFinanceDuringImperso
     if (!booking) return res.status(404).json(NOT_FOUND_BODY);
 
     res.status(201).json({ booking });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Devotee online donation initiation (strictly pending; zero premature ledger_entries or 80G receipt).
+// Future payment-gateway order creation (e.g., Razorpay Order API) attaches here before redirecting to checkout.
+router.post('/donations/initiate', requireAuth, blockFinanceDuringImpersonation, async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const assignedTempleId = parsePositiveInt(req.user.temple_id);
+    if (!assignedTempleId) return res.status(403).json(TEMPLE_REQUIRED_BODY);
+
+    const bodyTempleRaw = req.body?.temple_id;
+    if (bodyTempleRaw !== undefined && bodyTempleRaw !== null && bodyTempleRaw !== '') {
+      const requestedTempleId = parsePositiveInt(bodyTempleRaw);
+      if (!requestedTempleId || requestedTempleId !== assignedTempleId) {
+        return res.status(404).json(NOT_FOUND_BODY);
+      }
+    }
+
+    const amtCheck = parsePositiveDonationPaise(req.body?.amount);
+    if (!amtCheck.ok) {
+      return res.status(422).json({ error: amtCheck.error, code: 'INVALID_AMOUNT' });
+    }
+    const amountDec = paiseToDecimal(amtCheck.paise);
+
+    const rawCause = String(req.body?.cause || req.body?.purpose || req.body?.fund_category || 'Daily Annadhanam').trim();
+    const cause = (rawCause || 'Daily Annadhanam').slice(0, 100);
+    const rawMethod = String(req.body?.payment_method || 'UPI').trim();
+    const paymentMethod = ALLOWED_ONLINE_DONATION_METHODS.has(rawMethod) ? rawMethod : 'UPI';
+    const isAnonymous = Boolean(req.body?.is_anonymous);
+    const showOnDonorWall = !isAnonymous && Boolean(req.body?.show_on_donor_wall);
+    const is80g = req.body?.is_80g !== undefined ? Boolean(req.body.is_80g) : true;
+    const sponsorDate =
+      typeof req.body?.sponsor_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.body.sponsor_date.trim())
+        ? req.body.sponsor_date.trim()
+        : null;
+    const message = req.body?.message ? String(req.body.message).trim().slice(0, 500) : null;
+
+    const pool = await getPgPool();
+    const meta = await resolvePublicTemple(pool, assignedTempleId);
+    if (!meta) return res.status(404).json(NOT_FOUND_BODY);
+
+    const dateTag = new Date().toISOString().slice(2, 10).replace(/-/g, '');
+    const pendingRef = `PEND-${dateTag}-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+
+    const donation = await withTenantContext(
+      pool,
+      tenantContextFromReq(req, { roleScope: 'devotee', orgId: meta.organization_id, templeId: meta.id }),
+      async (client) => {
+        // Fetch authoritative donor identity from DB inside RLS (auth JWTs omit phone).
+        const uRes = await client.query(`SELECT full_name, email, phone FROM users WHERE id = $1 LIMIT 1`, [userId]);
+        const u = uRes.rows[0];
+        const donorName = isAnonymous
+          ? 'Anonymous Devotee'
+          : String(u?.full_name || req.user.full_name || 'Devotee').trim().slice(0, 140);
+        const donorPhone = u?.phone ? String(u.phone).trim().slice(0, 30) : null;
+        const donorEmail = (u?.email || req.user.email)
+          ? String(u?.email || req.user.email).trim().toLowerCase().slice(0, 140)
+          : null;
+
+        const { rows } = await client.query(
+          `INSERT INTO donations (
+             temple_id, receipt_no, devotee_user_id, donor_name, donor_phone, donor_email,
+             cause, amount, payment_method, status, paid_at, payment_expires_at,
+             is_80g, is_anonymous, show_on_donor_wall, sponsor_date, message
+           )
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending',NULL,NOW() + INTERVAL '15 minutes',$10,$11,$12,$13,$14)
+           RETURNING id, temple_id, receipt_no, devotee_user_id, donor_name, cause, amount, payment_method,
+                     status, paid_at, payment_expires_at, payment_reference, is_80g, is_anonymous,
+                     show_on_donor_wall, sponsor_date, created_at`,
+          [
+            meta.id,
+            pendingRef,
+            userId,
+            donorName,
+            donorPhone,
+            donorEmail,
+            cause,
+            amountDec,
+            paymentMethod,
+            is80g,
+            isAnonymous,
+            showOnDonorWall,
+            sponsorDate,
+            message,
+          ]
+        );
+        const created = rows[0];
+
+        await writeAuditLog(
+          req,
+          {
+            action: 'donation.initiated',
+            entityType: 'donation',
+            entityId: String(created.id),
+            templeId: meta.id,
+            newValue: {
+              receipt_no: created.receipt_no,
+              amount: created.amount,
+              cause: created.cause,
+              payment_method: created.payment_method,
+              status: created.status,
+            },
+          },
+          { client, rethrow: true }
+        );
+
+        return created;
+      }
+    );
+
+    res.status(201).json({
+      donation,
+      paymentPending: true,
+      message: 'Donation initiated and pending payment verification.',
+    });
   } catch (err) {
     next(err);
   }

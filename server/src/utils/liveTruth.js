@@ -62,7 +62,7 @@ export async function getTempleLiveTruth(templeId = 1, { client = null } = {}) {
   const donationsTodayRes = await exec(
     `SELECT COALESCE(SUM(amount), 0)::numeric AS total
      FROM donations
-     WHERE temple_id = $1 AND created_at::date = CURRENT_DATE`,
+     WHERE temple_id = $1 AND created_at::date = CURRENT_DATE AND status = 'completed'`,
     [tid]
   );
   const incomeRes = await exec(
@@ -162,7 +162,7 @@ export async function getPlatformLiveTruth({ client = null } = {}) {
   const subsRes = await exec(`SELECT status, billing_cycle, amount, is_free_pilot FROM temple_subscriptions`);
   const paidInvRes = await exec(`SELECT amount, refund_amount, paid_at FROM platform_invoices WHERE status IN ('paid', 'refunded')`);
   const bookingsRes = await exec(`SELECT COUNT(*)::int AS count, COALESCE(SUM(amount), 0)::numeric AS total FROM bookings WHERE status != 'cancelled'`);
-  const donationsRes = await exec(`SELECT COUNT(*)::int AS count, COALESCE(SUM(amount), 0)::numeric AS total FROM donations`);
+  const donationsRes = await exec(`SELECT COUNT(*)::int AS count, COALESCE(SUM(amount), 0)::numeric AS total FROM donations WHERE status = 'completed'`);
 
   const mrr =
     Math.round(
