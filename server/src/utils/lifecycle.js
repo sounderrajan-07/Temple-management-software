@@ -16,8 +16,17 @@ export async function getBillingSettings({ client = null } = {}) {
   );
 }
 
+/**
+ * Allocates the next sequential platform invoice number (INV-YYYY-NNNN).
+ * Callers MUST pass a transactional `client` (e.g., from withTenantContext)
+ * so the transaction-scoped advisory lock holds until COMMIT/ROLLBACK and
+ * prevents concurrent 23505 collisions on platform_invoices_invoice_no_key.
+ */
 export async function allocateInvoiceNumber({ client = null } = {}) {
   const exec = client ? client.query.bind(client) : query;
+  // Built-in Postgres advisory lock; callable by NOBYPASSRLS app_runtime roles.
+  await exec(`SELECT pg_advisory_xact_lock(hashtext('platform_invoice_number'))`);
+
   const cfg = await getBillingSettings({ client });
   const prefix = cfg.invoice_prefix || 'INV';
   const year = new Date().getFullYear();

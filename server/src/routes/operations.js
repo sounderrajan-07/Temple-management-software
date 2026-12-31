@@ -1789,6 +1789,47 @@ router.get('/donations', requireAuth, enforceTenantScope, requireAdminPermission
   }
 });
 
+/**
+ * Serializes per-temple sequential donation receipt allocation inside the
+ * active transaction so concurrent counter POST /donations and online
+ * PATCH /donations/:id/status confirmations cannot collide on receipt_no (23505).
+ */
+async function allocateDonationReceiptNumber(client, templeId) {
+  await client.query(`SELECT pg_advisory_xact_lock(hashtext('donation_receipt:' || $1::text))`, [templeId]);
+  const templeRes = await client.query(`SELECT * FROM temples WHERE id = $1 FOR UPDATE`, [templeId]);
+  const templeRow = templeRes.rows[0];
+  if (!templeRow) return null;
+
+  const mergedSettings = buildMergedTempleSettings(templeRow);
+  const rt = mergedSettings?.receipts_tax || {
+    receipt_prefix: 'TMP',
+    next_receipt_number: 1001,
+    receipt_template_lang: 'bilingual',
+  };
+  const prefix = String(rt.receipt_prefix || 'TMP').trim().toUpperCase();
+  const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const maxRes = await client.query(
+    `SELECT COALESCE(MAX(CAST(SUBSTRING(receipt_no FROM '[0-9]+$') AS INTEGER)), 0) AS max_seq
+     FROM donations
+     WHERE receipt_no LIKE $1 AND receipt_no ~ ('^' || $2 || '-[0-9]+$')`,
+    [`${prefix}-%`, escapedPrefix]
+  );
+  const maxExisting = Number(maxRes.rows[0]?.max_seq || 0);
+  const cfgNum = Number(rt.next_receipt_number || 1001);
+  const seqNum = Math.max(cfgNum, maxExisting + 1);
+  const receiptNo = `${prefix}-${seqNum}`;
+
+  const nextStored = { ...(templeRow.temple_settings || {}) };
+  nextStored.receipts_tax = { ...(nextStored.receipts_tax || {}), receipt_prefix: prefix, next_receipt_number: seqNum + 1 };
+  const nextRt = { ...(templeRow.receipt_tax_settings || {}), receipt_prefix: prefix, next_receipt_number: seqNum + 1 };
+  await client.query(
+    `UPDATE temples SET temple_settings = $1::jsonb, receipt_tax_settings = $2::jsonb WHERE id = $3`,
+    [JSON.stringify(nextStored), JSON.stringify(nextRt), templeId]
+  );
+
+  return { receiptNo, templeRow, rt, prefix };
+}
+
 router.post('/donations', requireAuth, enforceTenantScope, blockFinanceDuringImpersonation, requireAdminPermission('Donations', 'create'), async (req, res, next) => {
   try {
     const templeId = req.templeId;
@@ -1820,24 +1861,9 @@ router.post('/donations', requireAuth, enforceTenantScope, blockFinanceDuringImp
 
     const pool = await getPgPool();
     const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
-      const templeRes = await client.query(`SELECT * FROM temples WHERE id = $1 LIMIT 1`, [templeId]);
-      const templeRow = templeRes.rows[0];
-      if (!templeRow) return { status: 404, body: NOT_FOUND_BODY };
-
-      const mergedSettings = buildMergedTempleSettings(templeRow);
-      const rt = mergedSettings?.receipts_tax || { receipt_prefix: 'TMP', next_receipt_number: 1001, receipt_template_lang: 'bilingual' };
-      const prefix = String(rt.receipt_prefix || 'TMP').trim().toUpperCase();
-      const seqNum = Number(rt.next_receipt_number || 1001);
-      const receiptNo = `${prefix}-${seqNum}`;
-
-      // Increment next_receipt_number in temple_settings + receipt_tax_settings
-      const nextStored = { ...(templeRow.temple_settings || {}) };
-      nextStored.receipts_tax = { ...(nextStored.receipts_tax || {}), receipt_prefix: prefix, next_receipt_number: seqNum + 1 };
-      const nextRt = { ...(templeRow.receipt_tax_settings || {}), receipt_prefix: prefix, next_receipt_number: seqNum + 1 };
-      await client.query(
-        `UPDATE temples SET temple_settings = $1::jsonb, receipt_tax_settings = $2::jsonb WHERE id = $3`,
-        [JSON.stringify(nextStored), JSON.stringify(nextRt), templeId]
-      );
+      const alloc = await allocateDonationReceiptNumber(client, templeId);
+      if (!alloc) return { status: 404, body: NOT_FOUND_BODY };
+      const { receiptNo, templeRow, rt } = alloc;
 
       let safeDevoteeUserId = null;
       if (
@@ -1977,24 +2003,14 @@ async function transitionPendingDonationStatus(client, req, { templeId, donation
       };
     }
 
+    // Note on payment_expires_at: intentionally allow authorized staff to confirm a
+    // 'pending' donation even after payment_expires_at < NOW() so delayed UPI/NEFT/bank
+    // settlements can be reconciled cleanly with an optional payment_reference.
     let finalReceiptNo = existing.receipt_no;
     if (String(existing.receipt_no || '').startsWith('PEND-')) {
-      const templeRes = await client.query(`SELECT * FROM temples WHERE id = $1 FOR UPDATE`, [templeId]);
-      const templeRow = templeRes.rows[0];
-      if (!templeRow) return { status: 404, body: NOT_FOUND_BODY };
-      const mergedSettings = buildMergedTempleSettings(templeRow);
-      const rt = mergedSettings?.receipts_tax || { receipt_prefix: 'TMP', next_receipt_number: 1001 };
-      const prefix = String(rt.receipt_prefix || 'TMP').trim().toUpperCase();
-      const seqNum = Number(rt.next_receipt_number || 1001);
-      finalReceiptNo = `${prefix}-${seqNum}`;
-
-      const nextStored = { ...(templeRow.temple_settings || {}) };
-      nextStored.receipts_tax = { ...(nextStored.receipts_tax || {}), receipt_prefix: prefix, next_receipt_number: seqNum + 1 };
-      const nextRt = { ...(templeRow.receipt_tax_settings || {}), receipt_prefix: prefix, next_receipt_number: seqNum + 1 };
-      await client.query(
-        `UPDATE temples SET temple_settings = $1::jsonb, receipt_tax_settings = $2::jsonb WHERE id = $3`,
-        [JSON.stringify(nextStored), JSON.stringify(nextRt), templeId]
-      );
+      const alloc = await allocateDonationReceiptNumber(client, templeId);
+      if (!alloc) return { status: 404, body: NOT_FOUND_BODY };
+      finalReceiptNo = alloc.receiptNo;
     }
 
     const amountPaise = amountToPaise(existing.amount);

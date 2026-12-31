@@ -16,6 +16,8 @@ export default function DonationsPage() {
     receiptSettings: {},
   });
   const [receiptModal, setReceiptModal] = useState(null);
+  const [verifyingId, setVerifyingId] = useState(null);
+  const [paymentRefInput, setPaymentRefInput] = useState('');
 
   const [form, setForm] = useState({
     donor_name: '',
@@ -63,9 +65,14 @@ export default function DonationsPage() {
     }
   }
 
-  async function handleDonationStatus(donationId, nextStatus) {
+  async function handleDonationStatus(donationId, nextStatus, paymentReference = '') {
     try {
-      await api.patch(`/donations/${donationId}/status`, { status: nextStatus });
+      const payload = { status: nextStatus };
+      const cleanRef = String(paymentReference || '').trim();
+      if (cleanRef) payload.payment_reference = cleanRef;
+      await api.patch(`/donations/${donationId}/status`, payload);
+      setVerifyingId(null);
+      setPaymentRefInput('');
       toast.push(
         nextStatus === 'completed' ? 'Donation marked paid and posted to ledger' : `Donation marked ${nextStatus}`,
         { tone: 'success' }
@@ -182,32 +189,80 @@ export default function DonationsPage() {
                   {
                     key: 'status',
                     label: 'Status',
-                    render: (d) => (
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <StatusBadge
-                          status={d.status === 'completed' ? 'confirmed' : d.status || 'confirmed'}
-                          label={d.status === 'completed' ? 'Completed' : d.status === 'pending' ? 'Pending' : d.status || 'Completed'}
-                        />
-                        {d.status === 'pending' && (
-                          <div className="flex gap-1">
-                            <button
-                              type="button"
-                              onClick={() => handleDonationStatus(d.id, 'completed')}
-                              className="px-2 py-0.5 rounded bg-status-confirmed-bg text-status-confirmed text-label-sm font-label font-semibold"
-                            >
-                              Mark Paid
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDonationStatus(d.id, 'failed')}
-                              className="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label"
-                            >
-                              Mark Failed
-                            </button>
+                    render: (d) => {
+                      const isExpired =
+                        d.status === 'pending' &&
+                        d.payment_expires_at &&
+                        new Date(d.payment_expires_at).getTime() < Date.now();
+                      return (
+                        <div className="flex flex-col gap-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <StatusBadge
+                              status={d.status === 'completed' ? 'confirmed' : d.status || 'confirmed'}
+                              label={
+                                d.status === 'completed'
+                                  ? 'Completed'
+                                  : d.status === 'pending'
+                                  ? isExpired
+                                    ? 'Pending (Expired)'
+                                    : 'Pending'
+                                  : d.status || 'Completed'
+                              }
+                            />
+                            {d.status === 'pending' && verifyingId !== d.id && (
+                              <div className="flex gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setVerifyingId(d.id);
+                                    setPaymentRefInput('');
+                                  }}
+                                  className="px-2 py-0.5 rounded bg-status-confirmed-bg text-status-confirmed text-label-sm font-label font-semibold"
+                                >
+                                  Mark Paid
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDonationStatus(d.id, 'failed')}
+                                  className="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label"
+                                >
+                                  Mark Failed
+                                </button>
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </div>
-                    ),
+                          {d.status === 'pending' && verifyingId === d.id && (
+                            <div className="flex items-center gap-1 flex-wrap">
+                              <input
+                                type="text"
+                                value={paymentRefInput}
+                                onChange={(e) => setPaymentRefInput(e.target.value)}
+                                placeholder="UTR / Ref (optional)"
+                                maxLength={128}
+                                className="px-2 py-0.5 rounded border border-outline text-label-sm w-36 bg-surface-container-lowest"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleDonationStatus(d.id, 'completed', paymentRefInput)}
+                                className="px-2 py-0.5 rounded bg-status-confirmed-bg text-status-confirmed text-label-sm font-label font-semibold"
+                              >
+                                Confirm
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setVerifyingId(null);
+                                  setPaymentRefInput('');
+                                }}
+                                className="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    },
                   },
                   {
                     key: 'amount',
