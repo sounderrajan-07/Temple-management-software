@@ -13,12 +13,13 @@
 --      (`neondb_owner`). Do NOT transfer ownership of those 9 functions to a
 --      NOBYPASSRLS `app_migrator`, because FORCE ROW LEVEL SECURITY applies
 --      even to table owners lacking BYPASSRLS.
---   4. CRITICAL BOOT GUARD before flipping `DATABASE_URL`:
---      `server/src/index.js` currently calls `initDatabase()` on boot, which
---      runs DDL/seeding when `SELECT COUNT(*) FROM temples` returns 0 under
---      NOBYPASSRLS. Disable automatic `initDatabase()` on boot before switching
---      live `DATABASE_URL` to `app_runtime` (or gate behind an explicit flag).
---   5. Update `server/.env` (ONLY in Slice 8d-2, after boot guard is in place):
+--   4. BOOT GUARD:
+--      Set `SKIP_INIT_DB=true` in `server/.env` so `ensureReady()` in
+--      `server/src/index.js` runs only a lightweight `SELECT 1` instead of
+--      `initDatabase()` (which would otherwise fail with 42501 DDL errors
+--      under NOBYPASSRLS `app_runtime`).
+--   5. Update `server/.env` (ONLY in Slice 8d-2, after provisioning roles):
+--        SKIP_INIT_DB=true
 --        DATABASE_URL=<pooled -pooler connection string for app_runtime>
 --        DATABASE_MIGRATOR_URL=<DIRECT non-pooler connection string for neondb_owner / app_migrator>
 --      Keep `DATABASE_MIGRATOR_URL` direct (no `-pooler`) so `-- no-transaction`
@@ -61,11 +62,15 @@ REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.audit_logs, public.inventory_mov
 -- Migration metadata table: completely inaccessible to API runtime
 REVOKE ALL PRIVILEGES ON TABLE public.schema_migrations FROM app_runtime;
 
--- Default privileges for future tables/sequences created by the active migrator role
-ALTER DEFAULT PRIVILEGES IN SCHEMA public
+-- Default privileges for future tables/sequences created by `neondb_owner`
+-- (active DATABASE_MIGRATOR_URL role in Neon). Reminder: inside any future
+-- migration creating an append-only/immutable table, immediately REVOKE
+-- UPDATE, DELETE, TRUNCATE from `app_runtime`!
+ALTER DEFAULT PRIVILEGES FOR ROLE neondb_owner IN SCHEMA public
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_runtime;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public
+ALTER DEFAULT PRIVILEGES FOR ROLE neondb_owner IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO app_runtime;
+
 -- If future migrations execute as `app_migrator` instead of `neondb_owner`, also run as `neondb_owner`:
 --   ALTER DEFAULT PRIVILEGES FOR ROLE app_migrator IN SCHEMA public
 --     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_runtime;

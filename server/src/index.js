@@ -3,6 +3,7 @@ import cors from 'cors';
 import morgan from 'morgan';
 import dotenv from 'dotenv';
 import { initDatabase } from './db/init.js';
+import { query } from './db/pool.js';
 import { optionalAuth } from './middleware/auth.js';
 import { requestIdMiddleware } from './middleware/requestId.js';
 import { createV1Router } from './middleware/apiV1.js';
@@ -49,18 +50,30 @@ let readyPromise = null;
 
 export function ensureReady() {
   if (!readyPromise) {
-    readyPromise = initDatabase()
-      .then((res) => {
-        console.log('Database ready:', res);
-        runSubscriptionLifecycle().catch((e) =>
-          console.error('Initial lifecycle check error:', e.message)
-        );
-        return res;
-      })
-      .catch((err) => {
-        readyPromise = null;
-        throw err;
-      });
+    if (process.env.SKIP_INIT_DB === 'true') {
+      readyPromise = query('SELECT 1')
+        .then(() => {
+          console.log('Database ready (SKIP_INIT_DB=true, DDL/seeding skipped)');
+          return { seeded: false, skippedInit: true };
+        })
+        .catch((err) => {
+          readyPromise = null;
+          throw err;
+        });
+    } else {
+      readyPromise = initDatabase()
+        .then((res) => {
+          console.log('Database ready:', res);
+          runSubscriptionLifecycle().catch((e) =>
+            console.error('Initial lifecycle check error:', e.message)
+          );
+          return res;
+        })
+        .catch((err) => {
+          readyPromise = null;
+          throw err;
+        });
+    }
   }
   return readyPromise;
 }

@@ -312,12 +312,14 @@ describe('Wave 1 — Slice 8a: auth.js Wired to 0009 Lookups & withTenantContext
       checkClient.release();
     }
 
-    // Direct devotee UPDATE temples must STILL fail closed (42501)
+    // Direct devotee UPDATE temples must modify 0 rows under split 0012 p_temples_update_rls (or throw 42501)
     await withTenantContext(pool, { roleScope: 'devotee', templeId: temple1, userId: reg.json.user.id }, async (client) => {
-      await assert.rejects(
-        () => client.query(`UPDATE temples SET last_activity_at = NOW() WHERE id = $1`, [temple1]),
-        (err) => err.code === '42501'
-      );
+      try {
+        const upd = await client.query(`UPDATE temples SET last_activity_at = '2000-01-01T00:00:00Z' WHERE id = $1`, [temple1]);
+        assert.equal(upd.rowCount, 0, 'devotee UPDATE temples must affect 0 rows under p_temples_update_rls');
+      } catch (err) {
+        assert.equal(err.code, '42501');
+      }
     });
   });
 

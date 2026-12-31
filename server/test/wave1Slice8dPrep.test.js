@@ -9,6 +9,7 @@ import { getDb, getPgPool, getMigratorDatabaseUrl, closeDb } from '../src/db/poo
 import { runMigrations } from '../src/db/migrate.js';
 import { withTenantContext } from '../src/db/tenantContext.js';
 import { createV1Router } from '../src/middleware/apiV1.js';
+import { signToken } from '../src/middleware/auth.js';
 import { getBillingSettings } from '../src/utils/lifecycle.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -228,5 +229,105 @@ describe('Wave 1 — Slice 8d-1: app_runtime cutover readiness & roles.sql parit
     assert.ok(lifeRead.cfg, 'billing settings must be readable');
     assert.ok(lifeRead.subsCount >= 1, 'lifecycle subscription join must succeed under NOBYPASSRLS');
     assert.ok(lifeRead.donCount >= 1, 'platform aggregate SELECT on donations must succeed under 0012 RLS');
+  });
+
+  it('SKIP_INIT_DB=true skips initDatabase() DDL/seeding and serves full Express app under NOBYPASSRLS', async () => {
+    const prevVercel = process.env.VERCEL;
+    const prevSkip = process.env.SKIP_INIT_DB;
+    process.env.VERCEL = '1';
+    process.env.SKIP_INIT_DB = 'true';
+
+    let appServer;
+    try {
+      // Ensure pool.connect and pool.query both enforce s8d_rls_<nonce> (NOBYPASSRLS, no CREATE).
+      pool.connect = async (...args) => {
+        if (typeof args[0] === 'function') return origConnect(...args);
+        const client = await origConnect(...args);
+        const rawQuery = client.query.bind(client);
+        const rawRelease = client.release.bind(client);
+        client.query = async (text, params) => {
+          const res = await rawQuery(text, params);
+          if (typeof text === 'string' && text.trim().toUpperCase() === 'BEGIN') {
+            await rawQuery(`SET LOCAL ROLE ${rlsRole}`);
+          }
+          return res;
+        };
+        client.release = (err) => {
+          client.query = rawQuery;
+          client.release = rawRelease;
+          return rawRelease(err);
+        };
+        return client;
+      };
+      pool.query = async (text, params) => {
+        const client = await origConnect();
+        try {
+          await client.query('BEGIN');
+          await client.query(`SET LOCAL ROLE ${rlsRole}`);
+          const res = await client.query(text, params);
+          await client.query('COMMIT');
+          return res;
+        } catch (err) {
+          await client.query('ROLLBACK').catch(() => {});
+          throw err;
+        } finally {
+          client.release();
+        }
+      };
+
+      const { default: app, ensureReady } = await import('../src/index.js');
+      const ready = await ensureReady();
+      assert.deepEqual(ready, { seeded: false, skippedInit: true });
+
+      await new Promise((resolve) => {
+        appServer = app.listen(0, '127.0.0.1', resolve);
+      });
+      const appUrl = `http://127.0.0.1:${appServer.address().port}`;
+
+      const h1 = await fetch(`${appUrl}/api/health`);
+      assert.equal(h1.status, 200);
+      const h2 = await fetch(`${appUrl}/api/v1/health`);
+      assert.equal(h2.status, 200);
+
+      const pub = await fetch(`${appUrl}/api/temples`);
+      assert.equal(pub.status, 200);
+      const pubJson = await pub.json();
+      assert.ok(Array.isArray(pubJson) && pubJson.length >= 1);
+      assert.ok(pubJson.every((t) => t.status === undefined || t.status === 'verified'), 'public directory must only return verified temples');
+
+      const badEmail = `s8d_unknown_${nonce}@example.test`;
+      const badLogin = await fetch(`${appUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: badEmail, password: 'wrong-password-123' }),
+      });
+      assert.equal(badLogin.status, 401);
+
+      const audCheck = await origQuery(
+        `SELECT COUNT(*)::int AS cnt FROM audit_logs WHERE action = 'auth.login_failed' AND actor_email = $1`,
+        [badEmail]
+      );
+      assert.equal(audCheck.rows[0].cnt, 1, 'failed login audit must persist cleanly via auth_log_failed_login (immutable row retained)');
+
+      const adminToken = signToken(
+        { id: null, email: `s8d_admin_${nonce}@example.test`, role: 'temple_admin', temple_id: 1, full_name: 'S8d Smoke Admin' },
+        {},
+        '15m'
+      );
+      const cfgRes = await fetch(`${appUrl}/api/admin/config`, {
+        headers: { authorization: `Bearer ${adminToken}` },
+      });
+      assert.equal(cfgRes.status, 200);
+      const cfgJson = await cfgRes.json();
+      assert.equal(cfgJson.temple.id, 1);
+    } finally {
+      if (appServer) await new Promise((resolve) => appServer.close(resolve));
+      if (origConnect) pool.connect = origConnect;
+      if (origQuery) pool.query = origQuery;
+      if (prevVercel === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = prevVercel;
+      if (prevSkip === undefined) delete process.env.SKIP_INIT_DB;
+      else process.env.SKIP_INIT_DB = prevSkip;
+    }
   });
 });
