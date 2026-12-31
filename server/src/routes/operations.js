@@ -1257,18 +1257,41 @@ router.post('/bookings', requireAuth, blockFinanceDuringImpersonation, async (re
           .replace('{SEQ}', String(seq));
 
         const safeDevoteeId = isDevotee ? null : devotee_id || null;
+        let safeDevoteeUserId = null;
+        if (isDevotee) {
+          // Never trust client-supplied devotee_user_id for devotee callers.
+          safeDevoteeUserId = req.user.id;
+        } else if (
+          req.body?.devotee_user_id !== undefined &&
+          req.body?.devotee_user_id !== null &&
+          req.body?.devotee_user_id !== ''
+        ) {
+          const parsedDevUserId = Number(req.body.devotee_user_id);
+          if (!Number.isInteger(parsedDevUserId) || parsedDevUserId <= 0) {
+            return { status: 400, body: { error: 'devotee_user_id must be a positive integer' } };
+          }
+          const duRes = await client.query(
+            `SELECT id FROM users WHERE id = $1 AND temple_id = $2 AND role = 'devotee' LIMIT 1`,
+            [parsedDevUserId, temple_id]
+          );
+          if (!duRes.rows[0]) {
+            return { status: 404, body: { error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' } };
+          }
+          safeDevoteeUserId = duRes.rows[0].id;
+        }
 
         const { rows } = await client.query(
           `INSERT INTO bookings (
-            temple_id, booking_code, devotee_id, devotee_name, devotee_phone, gotra, nakshatra,
+            temple_id, booking_code, devotee_id, devotee_user_id, devotee_name, devotee_phone, gotra, nakshatra,
             service_id, service_name, booking_date, time_slot, priest_name, payment_mode, payment_split,
             amount, quantity, family_members, discount_amount, discount_reason, channel, created_by_user_id,
             payment_expires_at, status, sankalpa_notes
-          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17::jsonb,0,NULL,$18,$19,NOW() + INTERVAL '10 minutes',$20,$21) RETURNING *`,
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,$16,$17,$18::jsonb,0,NULL,$19,$20,NOW() + INTERVAL '10 minutes',$21,$22) RETURNING *`,
           [
             temple_id,
             code,
             safeDevoteeId,
+            safeDevoteeUserId,
             devotee_name,
             devotee_phone,
             gotra || null,
@@ -1816,10 +1839,30 @@ router.post('/donations', requireAuth, enforceTenantScope, blockFinanceDuringImp
         [JSON.stringify(nextStored), JSON.stringify(nextRt), templeId]
       );
 
+      let safeDevoteeUserId = null;
+      if (
+        req.body?.devotee_user_id !== undefined &&
+        req.body?.devotee_user_id !== null &&
+        req.body?.devotee_user_id !== ''
+      ) {
+        const parsedDevUserId = Number(req.body.devotee_user_id);
+        if (!Number.isInteger(parsedDevUserId) || parsedDevUserId <= 0) {
+          return { status: 400, body: { error: 'devotee_user_id must be a positive integer' } };
+        }
+        const duRes = await client.query(
+          `SELECT id FROM users WHERE id = $1 AND temple_id = $2 AND role = 'devotee' LIMIT 1`,
+          [parsedDevUserId, templeId]
+        );
+        if (!duRes.rows[0]) {
+          return { status: 404, body: NOT_FOUND_BODY };
+        }
+        safeDevoteeUserId = duRes.rows[0].id;
+      }
+
       const { rows } = await client.query(
-        `INSERT INTO donations (temple_id, receipt_no, devotee_id, festival_id, donor_name, donor_phone, donor_email, cause, amount, payment_method, is_80g, is_anonymous, show_on_donor_wall, sponsor_date, message)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
-        [templeId, receiptNo, devotee_id || null, festival_id || null, finalDonorName, donor_phone || null, donor_email || null, cause, amountDec, payment_method, Boolean(is_80g), Boolean(is_anonymous), Boolean(show_on_donor_wall), sponsor_date || null, message || null]
+        `INSERT INTO donations (temple_id, receipt_no, devotee_id, devotee_user_id, festival_id, donor_name, donor_phone, donor_email, cause, amount, payment_method, is_80g, is_anonymous, show_on_donor_wall, sponsor_date, message)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,
+        [templeId, receiptNo, devotee_id || null, safeDevoteeUserId, festival_id || null, finalDonorName, donor_phone || null, donor_email || null, cause, amountDec, payment_method, Boolean(is_80g), Boolean(is_anonymous), Boolean(show_on_donor_wall), sponsor_date || null, message || null]
       );
       const donation = rows[0];
 

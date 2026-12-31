@@ -72,16 +72,25 @@ router.get('/home', requireAuth, async (req, res, next) => {
       tenantContextFromReq(req, { roleScope: 'devotee', orgId: meta.organization_id, templeId: meta.id }),
       async (client) => {
         const profileRes = await client.query(`SELECT * FROM devotee_profiles WHERE user_id = $1 LIMIT 1`, [userId]);
-        const userPhone = String(req.user.phone || '').trim();
-        const userEmail = String(req.user.email || '').trim().toLowerCase();
+        // Real auth JWTs omit phone; look up the authenticated user's own DB phone inside RLS.
+        const userRowRes = await client.query(`SELECT phone, email FROM users WHERE id = $1 LIMIT 1`, [userId]);
+        const userPhone = String(userRowRes.rows[0]?.phone ?? req.user.phone ?? '').trim();
+        const userEmail = String(userRowRes.rows[0]?.email ?? req.user.email ?? '').trim().toLowerCase();
 
-        // Ownership matching strictly via verified user ID or non-empty phone/email (no name matching).
+        // Prefer explicit verified devotee_user_id ownership; fall back to
+        // legacy creator/phone/email matching ONLY when devotee_user_id IS NULL.
         const bookingsRes = await client.query(
           `SELECT * FROM bookings
            WHERE temple_id = $1
              AND (
-               created_by_user_id = $2
-               OR ($3::text != '' AND TRIM(COALESCE(devotee_phone, '')) = $3)
+               devotee_user_id = $2
+               OR (
+                 devotee_user_id IS NULL
+                 AND (
+                   created_by_user_id = $2
+                   OR ($3::text != '' AND TRIM(COALESCE(devotee_phone, '')) = $3)
+                 )
+               )
              )
            ORDER BY booking_date DESC, id DESC LIMIT 25`,
           [meta.id, userId, userPhone]
@@ -91,11 +100,17 @@ router.get('/home', requireAuth, async (req, res, next) => {
            FROM donations
            WHERE temple_id = $1
              AND (
-               ($2::text != '' AND LOWER(TRIM(COALESCE(donor_email, ''))) = $2)
-               OR ($3::text != '' AND TRIM(COALESCE(donor_phone, '')) = $3)
+               devotee_user_id = $2
+               OR (
+                 devotee_user_id IS NULL
+                 AND (
+                   ($3::text != '' AND LOWER(TRIM(COALESCE(donor_email, ''))) = $3)
+                   OR ($4::text != '' AND TRIM(COALESCE(donor_phone, '')) = $4)
+                 )
+               )
              )
            ORDER BY created_at DESC LIMIT 25`,
-          [meta.id, userEmail, userPhone]
+          [meta.id, userId, userEmail, userPhone]
         );
         const queueRes = await client.query(
           `SELECT * FROM virtual_queue_tokens
@@ -226,7 +241,6 @@ router.post('/repeat-booking/:bookingId', requireAuth, blockFinanceDuringImperso
     if (!templeId) return res.status(403).json(TEMPLE_REQUIRED_BODY);
 
     const userId = req.user.id;
-    const userPhone = String(req.user.phone || '').trim();
     const bookingDate = req.body?.booking_date || new Date(Date.now() + 86400000).toISOString().slice(0, 10);
     const code = `BK-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
     const pool = await getPgPool();
@@ -235,12 +249,21 @@ router.post('/repeat-booking/:bookingId', requireAuth, blockFinanceDuringImperso
       pool,
       tenantContextFromReq(req, { roleScope: 'devotee', templeId }),
       async (client) => {
+        const userRowRes = await client.query(`SELECT phone, full_name FROM users WHERE id = $1 LIMIT 1`, [userId]);
+        const userPhone = String(userRowRes.rows[0]?.phone ?? req.user.phone ?? '').trim();
+        const userFullName = userRowRes.rows[0]?.full_name || req.user.full_name;
         const origRes = await client.query(
           `SELECT * FROM bookings
            WHERE id = $1 AND temple_id = $2
              AND (
-               created_by_user_id = $3
-               OR ($4::text != '' AND TRIM(COALESCE(devotee_phone, '')) = $4)
+               devotee_user_id = $3
+               OR (
+                 devotee_user_id IS NULL
+                 AND (
+                   created_by_user_id = $3
+                   OR ($4::text != '' AND TRIM(COALESCE(devotee_phone, '')) = $4)
+                 )
+               )
              )`,
           [bookingId, templeId, userId, userPhone]
         );
@@ -268,26 +291,26 @@ router.post('/repeat-booking/:bookingId', requireAuth, blockFinanceDuringImperso
 
         const { rows } = await client.query(
           `INSERT INTO bookings (
-             temple_id, booking_code, service_id, service_name, devotee_name, devotee_phone,
+             temple_id, booking_code, devotee_user_id, service_id, service_name, devotee_name, devotee_phone,
              gotra, nakshatra, booking_date, time_slot, quantity, amount, discount_amount,
              payment_mode, channel, created_by_user_id, payment_expires_at, status
            )
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,0,'UPI','online',$13,NOW() + INTERVAL '10 minutes','pending')
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,0,'UPI','online',$3,NOW() + INTERVAL '10 minutes','pending')
            RETURNING *`,
           [
             orig.temple_id,
             code,
+            userId,
             serviceRow.id,
             serviceRow.name,
-            req.user.full_name || orig.devotee_name,
-            req.user.phone || orig.devotee_phone,
+            userFullName || orig.devotee_name,
+            userPhone || orig.devotee_phone,
             orig.gotra,
             orig.nakshatra,
             bookingDate,
             orig.time_slot || '07:00 AM',
             qty,
             netAmount,
-            userId,
           ]
         );
 
