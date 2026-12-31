@@ -110,13 +110,26 @@ describe('Task 2 (P0-1): RBAC Role Allowlist, Session Revocation, Self-Guard & 4
       await new Promise((resolve) => server.close(resolve));
     }
     if (pool && createdUserIds.length > 0) {
-      await pool.query(`DELETE FROM audit_logs WHERE actor_user_id = ANY($1::int[]) OR entity_id = ANY($2::text[])`, [
-        createdUserIds,
-        createdUserIds.map(String),
-      ]);
+      // audit_logs is append-only (trg_audit_logs_immutable, migration 0007); clean up mutable
+      // records and only delete temp users not referenced by immutable audit_logs (ON DELETE SET NULL
+      // fires BEFORE UPDATE on audit_logs).
       await pool.query(`DELETE FROM refresh_tokens WHERE user_id = ANY($1::int[])`, [createdUserIds]);
       await pool.query(`DELETE FROM user_sessions WHERE user_id = ANY($1::int[])`, [createdUserIds]);
-      await pool.query(`DELETE FROM users WHERE id = ANY($1::int[])`, [createdUserIds]);
+      await pool.query(
+        `DELETE FROM users u
+         WHERE u.id = ANY($1::int[])
+           AND NOT EXISTS (SELECT 1 FROM audit_logs a WHERE a.actor_user_id = u.id)`,
+        [createdUserIds]
+      );
+      const retained = await pool.query(
+        `UPDATE users SET is_active = FALSE WHERE id = ANY($1::int[]) RETURNING id`,
+        [createdUserIds]
+      );
+      if (retained.rows.length > 0) {
+        console.log(
+          `[rbacP01] Note: retained ${retained.rows.length} deactivated temp user(s) referenced by immutable audit_logs (ON DELETE SET NULL blocked by trg_audit_logs_immutable)`
+        );
+      }
     }
     await closeDb();
   });

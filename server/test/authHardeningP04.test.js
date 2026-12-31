@@ -66,8 +66,24 @@ describe('Task 6 (P0-4): JWT_SECRET Enforcement, v1 Envelope Encryption & Rate L
   after(async () => {
     if (server) await new Promise((resolve) => server.close(resolve));
     if (pool && createdUserIds.length > 0) {
-      await pool.query(`DELETE FROM audit_logs WHERE actor_user_id = ANY($1::int[])`, [createdUserIds]);
-      await pool.query(`DELETE FROM users WHERE id = ANY($1::int[])`, [createdUserIds]);
+      // audit_logs is append-only (trg_audit_logs_immutable, migration 0007); ON DELETE SET NULL
+      // also triggers BEFORE UPDATE on audit_logs, so only delete unreferenced temp users and
+      // deactivate any temp users retained for immutable audit_logs FK integrity.
+      await pool.query(
+        `DELETE FROM users u
+         WHERE u.id = ANY($1::int[])
+           AND NOT EXISTS (SELECT 1 FROM audit_logs a WHERE a.actor_user_id = u.id)`,
+        [createdUserIds]
+      );
+      const retained = await pool.query(
+        `UPDATE users SET is_active = FALSE WHERE id = ANY($1::int[]) RETURNING id`,
+        [createdUserIds]
+      );
+      if (retained.rows.length > 0) {
+        console.log(
+          `[authHardeningP04] Note: retained ${retained.rows.length} deactivated temp user(s) referenced by immutable audit_logs (ON DELETE SET NULL blocked by trg_audit_logs_immutable)`
+        );
+      }
     }
     await closeDb();
   });

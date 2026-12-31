@@ -94,12 +94,28 @@ describe('Task 8 (P1-6): Tenant-Scoped role_permissions, website_mobile Seed, Ac
   after(async () => {
     if (server) await new Promise((resolve) => server.close(resolve));
     if (pool) {
-      if (createdUserIds.length > 0) {
-        await pool.query(`DELETE FROM audit_logs WHERE actor_user_id = ANY($1::int[])`, [createdUserIds]);
-        await pool.query(`DELETE FROM users WHERE id = ANY($1::int[])`, [createdUserIds]);
-      }
       if (createdPermIds.length > 0) {
         await pool.query(`DELETE FROM role_permissions WHERE id = ANY($1::int[])`, [createdPermIds]);
+      }
+      if (createdUserIds.length > 0) {
+        // audit_logs is append-only (trg_audit_logs_immutable, migration 0007); delete unreferenced
+        // temp users and deactivate any referenced by immutable audit_logs (ON DELETE SET NULL fires
+        // BEFORE UPDATE on audit_logs).
+        await pool.query(
+          `DELETE FROM users u
+           WHERE u.id = ANY($1::int[])
+             AND NOT EXISTS (SELECT 1 FROM audit_logs a WHERE a.actor_user_id = u.id)`,
+          [createdUserIds]
+        );
+        const retained = await pool.query(
+          `UPDATE users SET is_active = FALSE WHERE id = ANY($1::int[]) RETURNING id`,
+          [createdUserIds]
+        );
+        if (retained.rows.length > 0) {
+          console.log(
+            `[tenantRbacP16] Note: retained ${retained.rows.length} deactivated temp user(s) referenced by immutable audit_logs (ON DELETE SET NULL blocked by trg_audit_logs_immutable)`
+          );
+        }
       }
     }
     await closeDb();

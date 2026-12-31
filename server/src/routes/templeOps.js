@@ -419,7 +419,7 @@ router.get('/reports/centre', requireAuth, enforceTenantScope, requireAdminPermi
   }
 });
 
-router.get('/reports/presets', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.get('/reports/presets', requireAuth, enforceTenantScope, requireAdminPermission('Finance Ledger', 'view'), async (req, res, next) => {
   try {
     const { rows } = await query(`SELECT * FROM saved_report_schedules WHERE temple_id = $1 ORDER BY id DESC`, [req.templeId]);
     res.json(rows);
@@ -428,7 +428,7 @@ router.get('/reports/presets', requireAuth, enforceTenantScope, async (req, res,
   }
 });
 
-router.post('/reports/presets', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.post('/reports/presets', requireAuth, enforceTenantScope, requireAdminPermission('Finance Ledger', 'create'), async (req, res, next) => {
   try {
     const { name, report_type = 'daily_collection', filters = {}, schedule_cron = 'none', recipient_email = '' } = req.body || {};
     if (!name) return res.status(400).json({ error: 'Preset name required' });

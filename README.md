@@ -1,4 +1,4 @@
-# Temple Management Platform
+agy# Temple Management Platform
 
 A multi-tenant SaaS, Temple ERP, bilingual public website/CMS, and native mobile platform built for Indian charitable trusts and temples (`organizations` → `temples`) with **`Small` / `Medium` / `Large`** progressive operating modes and full **English (`EN`) + Tamil (`தமிழ்`)** support.
 

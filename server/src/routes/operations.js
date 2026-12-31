@@ -453,8 +453,28 @@ router.get('/admin/search', requireAuth, enforceTenantScope, async (req, res, ne
   }
 });
 
+const NOT_FOUND_BODY = { error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' };
+
+/**
+ * Default-deny guard for `/admin/notifications*`.
+ * Delegates to the `Communications` domain permission matrix, while explicitly allowing
+ * `comms_coordinator` (whose `Communications` row is not yet seeded in `role_permissions`).
+ */
+function requireNotificationPermission(action = 'view') {
+  const permCheck = requireAdminPermission('Communications', action);
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+    if (req.user.role === 'comms_coordinator') {
+      return next();
+    }
+    return permCheck(req, res, next);
+  };
+}
+
 // Notification Centre & Per-User Preferences
-router.get('/admin/notifications', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.get('/admin/notifications', requireAuth, enforceTenantScope, requireNotificationPermission('view'), async (req, res, next) => {
   try {
     const templeId = req.templeId;
     const userId = req.user.id;
@@ -498,7 +518,9 @@ router.get('/admin/notifications', requireAuth, enforceTenantScope, async (req, 
         `SELECT * FROM admin_notifications WHERE temple_id = $1 ORDER BY is_read ASC, created_at DESC LIMIT 20`,
         [templeId]
       ),
-      query(`SELECT * FROM user_notification_prefs WHERE user_id = $1`, [userId]),
+      userId
+        ? query(`SELECT * FROM user_notification_prefs WHERE user_id = $1`, [userId])
+        : Promise.resolve({ rows: [] }),
     ]);
 
     const prefs = prefsRes.rows[0] || {
@@ -519,20 +541,24 @@ router.get('/admin/notifications', requireAuth, enforceTenantScope, async (req, 
   }
 });
 
-router.patch('/admin/notifications/:id/read', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.patch('/admin/notifications/:id/read', requireAuth, enforceTenantScope, requireNotificationPermission('edit'), async (req, res, next) => {
   try {
+    const notifId = Number(req.params.id);
+    if (!Number.isInteger(notifId) || notifId <= 0) {
+      return res.status(404).json(NOT_FOUND_BODY);
+    }
     const { rows } = await query(
       `UPDATE admin_notifications SET is_read = TRUE WHERE id = $1 AND temple_id = $2 RETURNING *`,
-      [req.params.id, req.templeId]
+      [notifId, req.templeId]
     );
-    if (!rows[0]) return res.status(404).json({ error: 'Notification not found' });
+    if (!rows[0]) return res.status(404).json(NOT_FOUND_BODY);
     res.json(rows[0]);
   } catch (err) {
     next(err);
   }
 });
 
-router.post('/admin/notifications/read-all', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.post('/admin/notifications/read-all', requireAuth, enforceTenantScope, requireNotificationPermission('edit'), async (req, res, next) => {
   try {
     await query(`UPDATE admin_notifications SET is_read = TRUE WHERE temple_id = $1`, [req.templeId]);
     res.json({ success: true });
@@ -541,8 +567,11 @@ router.post('/admin/notifications/read-all', requireAuth, enforceTenantScope, as
   }
 });
 
-router.put('/admin/notifications/preferences', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.put('/admin/notifications/preferences', requireAuth, enforceTenantScope, requireNotificationPermission('edit'), async (req, res, next) => {
   try {
+    if (!req.user.id) {
+      return res.status(400).json({ error: 'Valid user ID required' });
+    }
     const { new_booking = true, payment = true, query: qPref = true, low_stock = true, approval = true } = req.body || {};
     const { rows } = await query(
       `INSERT INTO user_notification_prefs (user_id, new_booking, payment, query, low_stock, approval, updated_at)
