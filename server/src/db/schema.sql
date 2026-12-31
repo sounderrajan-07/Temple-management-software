@@ -706,7 +706,8 @@ CREATE TABLE IF NOT EXISTS support_grants (
   expires_at TIMESTAMPTZ NOT NULL,
   revoked_at TIMESTAMPTZ NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT chk_support_grants_distinct_actors CHECK (approved_by <> assigned_exec_id)
 );
 
 CREATE TABLE IF NOT EXISTS idempotency_keys (
