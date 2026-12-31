@@ -13,7 +13,14 @@ import {
 const router = express.Router();
 
 router.use(['/plans', '/plans/*', '/coupons', '/coupons/*'], (req, res, next) => {
-  const action = req.method === 'GET' ? 'can_view' : 'can_edit';
+  let action = 'can_edit';
+  if (req.method === 'GET' || (req.method === 'POST' && req.path === '/coupons/validate')) {
+    action = 'can_view';
+  } else if (req.method === 'POST' && (req.path === '/plans' || req.path === '/coupons')) {
+    action = 'can_create';
+  } else if (req.method === 'DELETE') {
+    action = 'can_delete';
+  }
   return requirePlatformPermission('Plans', action)(req, res, next);
 });
 

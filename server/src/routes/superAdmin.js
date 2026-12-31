@@ -43,6 +43,11 @@ function generateTempPassword() {
   return 'Tpl#' + crypto.randomBytes(4).toString('hex');
 }
 
+function sanitizeTempleRow(temple) {
+  if (!temple) return temple;
+  return { ...temple, payment_settings: sanitizePaymentSettings(temple.payment_settings) };
+}
+
 // GET /api/super/temples — Searchable, filterable, sortable, paginated directory
 router.get('/temples', async (req, res, next) => {
   try {
@@ -490,7 +495,7 @@ router.post('/temples', async (req, res, next) => {
       return {
         status: 201,
         body: {
-          temple,
+          temple: sanitizeTempleRow(temple),
           adminCredentials: {
             email: adminUser.email,
             tempPassword: send_invite_only ? null : tempPassword,
@@ -550,7 +555,7 @@ router.patch('/temples/:id', async (req, res, next) => {
         }
       }
 
-      if (updates.length === 0) return { status: 200, body: oldTemple };
+      if (updates.length === 0) return { status: 200, body: sanitizeTempleRow(oldTemple) };
 
       params.push(templeId);
       const { rows } = await client.query(
@@ -571,7 +576,7 @@ router.patch('/temples/:id', async (req, res, next) => {
         { client, rethrow: true }
       );
 
-      return { status: 200, body: rows[0] };
+      return { status: 200, body: sanitizeTempleRow(rows[0]) };
     });
 
     res.status(result.status).json(result.body);
@@ -623,7 +628,7 @@ router.patch('/temples/:id/status', async (req, res, next) => {
         },
         { client, rethrow: true }
       );
-      return rows[0];
+      return sanitizeTempleRow(rows[0]);
     });
     if (!row) return res.status(404).json({ error: 'Temple not found', code: 'RESOURCE_NOT_FOUND' });
 
@@ -679,7 +684,7 @@ router.patch('/temples/:id/verification', async (req, res, next) => {
         },
         { client, rethrow: true }
       );
-      return rows[0];
+      return sanitizeTempleRow(rows[0]);
     });
     if (!row) return res.status(404).json({ error: 'Temple not found', code: 'RESOURCE_NOT_FOUND' });
 
@@ -771,7 +776,7 @@ router.patch('/temples/:id/plan', async (req, res, next) => {
         { client, rethrow: true }
       );
 
-      return { status: 200, body: rows[0] };
+      return { status: 200, body: sanitizeTempleRow(rows[0]) };
     });
 
     res.status(result.status).json(result.body);

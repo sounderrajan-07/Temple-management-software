@@ -92,10 +92,26 @@ router.patch('/users/:id', requirePlatformPermission('Users', 'can_edit'), async
     const { role, is_active, temple_id } = req.body;
     const pool = await getPgPool();
 
-    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+    const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
       const oldRes = await client.query(`SELECT id, email, role, is_active, temple_id FROM users WHERE id = $1`, [uid]);
       const oldUser = oldRes.rows[0];
-      if (!oldUser) return null;
+      if (!oldUser) return { status: 404, body: { error: 'User not found', code: 'RESOURCE_NOT_FOUND' } };
+
+      const isSelf = req.user?.id !== undefined && req.user?.id !== null && Number(uid) === Number(req.user.id);
+      if (isSelf) {
+        if (role && role !== oldUser.role) {
+          return {
+            status: 403,
+            body: { error: 'You cannot change or demote your own platform role.', code: 'SELF_LOCKOUT_FORBIDDEN' },
+          };
+        }
+        if (is_active === false) {
+          return {
+            status: 403,
+            body: { error: 'You cannot deactivate your own account.', code: 'SELF_LOCKOUT_FORBIDDEN' },
+          };
+        }
+      }
 
       const { rows } = await client.query(
         `UPDATE users
@@ -118,11 +134,10 @@ router.patch('/users/:id', requirePlatformPermission('Users', 'can_edit'), async
         },
         { client, rethrow: true }
       );
-      return rows[0];
+      return { status: 200, body: rows[0] };
     });
-    if (!row) return res.status(404).json({ error: 'User not found', code: 'RESOURCE_NOT_FOUND' });
 
-    res.json(row);
+    res.status(result.status).json(result.body);
   } catch (err) {
     next(err);
   }
@@ -291,28 +306,64 @@ router.patch('/platform-permissions/:id', requirePlatformPermission('Users', 'ca
   }
 });
 
-// Support Impersonation ("Login as temple admin") — 30 min time-boxed
+// Support Impersonation ("Login as temple admin") — 30 min time-boxed, gated on approved support_grants row
 router.post('/impersonate/:templeId', requirePlatformPermission('Temples', 'can_impersonate'), async (req, res, next) => {
   try {
     const templeId = Number(req.params.templeId);
-    const { reason = '', user_id = null } = req.body;
-    if (!reason.trim()) {
+    const { reason = '', user_id = null, support_grant_id = null } = req.body || {};
+    if (!String(reason).trim()) {
       return res.status(400).json({ error: 'Support impersonation reason is required' });
+    }
+
+    const allowLegacy = process.env.ALLOW_LEGACY_IMPERSONATION === 'true';
+    const hasGrantId = support_grant_id !== null && support_grant_id !== undefined && support_grant_id !== '';
+    if (!hasGrantId && !allowLegacy) {
+      return res.status(403).json({
+        error: 'Approved support grant with verified 2FA OTP is required for impersonation.',
+        code: 'SUPPORT_GRANT_REQUIRED',
+      });
     }
 
     const pool = await getPgPool();
     const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      let verifiedGrant = null;
+      if (hasGrantId) {
+        const gid = Number(support_grant_id);
+        if (!Number.isInteger(gid) || gid <= 0) {
+          return { status: 403, body: { error: 'Invalid support_grant_id.', code: 'SUPPORT_GRANT_INVALID' } };
+        }
+        const gRes = await client.query(
+          `SELECT id, temple_id, approved_by, assigned_exec_id, otp_verified_at, finance_locked, expires_at, revoked_at
+           FROM support_grants
+           WHERE id = $1 AND temple_id = $2`,
+          [gid, templeId]
+        );
+        const grant = gRes.rows[0];
+        if (!grant || grant.revoked_at || new Date(grant.expires_at) <= new Date()) {
+          return { status: 403, body: { error: 'Support grant is inactive, expired, or revoked.', code: 'SUPPORT_GRANT_INACTIVE' } };
+        }
+        if (!grant.approved_by || Number(grant.approved_by) === Number(grant.assigned_exec_id)) {
+          return { status: 403, body: { error: 'Support grant requires maker-checker approval.', code: 'SUPPORT_GRANT_APPROVAL_REQUIRED' } };
+        }
+        if (!grant.otp_verified_at) {
+          return { status: 403, body: { error: 'Support grant requires verified 2FA OTP.', code: 'SUPPORT_GRANT_OTP_REQUIRED' } };
+        }
+        verifiedGrant = grant;
+      }
+
       const targetRes = user_id
-        ? await client.query(`SELECT * FROM users WHERE id = $1 AND temple_id = $2`, [Number(user_id), templeId])
+        ? await client.query(`SELECT id, temple_id, full_name, email, role, is_active FROM users WHERE id = $1 AND temple_id = $2`, [Number(user_id), templeId])
         : await client.query(
-            `SELECT * FROM users WHERE temple_id = $1 AND role = 'temple_admin' AND is_active = TRUE ORDER BY id ASC LIMIT 1`,
+            `SELECT id, temple_id, full_name, email, role, is_active FROM users WHERE temple_id = $1 AND role = 'temple_admin' AND is_active = TRUE ORDER BY id ASC LIMIT 1`,
             [templeId]
           );
       const target = targetRes.rows[0];
-      if (!target) return null;
+      if (!target) return { status: 404, body: { error: 'No active temple admin found for this temple', code: 'RESOURCE_NOT_FOUND' } };
 
       const jti = crypto.randomUUID();
-      const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+      const expiresAt = verifiedGrant
+        ? new Date(Math.min(Date.now() + 30 * 60 * 1000, new Date(verifiedGrant.expires_at).getTime())).toISOString()
+        : new Date(Date.now() + 30 * 60 * 1000).toISOString();
       const ip = (typeof req.headers['x-forwarded-for'] === 'string' ? req.headers['x-forwarded-for'].split(',')[0].trim() : null) || req.ip || null;
 
       await client.query(
@@ -320,18 +371,20 @@ router.post('/impersonate/:templeId', requirePlatformPermission('Temples', 'can_
            jti, user_id, user_email, user_role, ip_address, user_agent,
            is_impersonation, impersonated_by_id, impersonated_by_email, impersonation_reason, expires_at
          ) VALUES ($1, $2, $3, $4, $5, $6, TRUE, $7, $8, $9, $10::timestamptz)`,
-        [jti, target.id, target.email, target.role, ip, req.headers['user-agent'] || '', req.user.id, req.user.email, reason.trim(), expiresAt]
+        [jti, target.id, target.email, target.role, ip, req.headers['user-agent'] || '', req.user.id, req.user.email, String(reason).trim(), expiresAt]
       );
 
       const claims = {
         jti,
+        ...(verifiedGrant ? { support_grant_id: verifiedGrant.id } : {}),
         impersonated_by: {
           id: req.user.id,
           email: req.user.email,
           full_name: req.user.full_name,
           role: req.user.role,
         },
-        impersonation_reason: reason.trim(),
+        impersonation_reason: String(reason).trim(),
+        finance_locked: true,
         allow_finance_impersonation: false,
       };
 
@@ -342,12 +395,14 @@ router.post('/impersonate/:templeId', requirePlatformPermission('Temples', 'can_
         {
           action: 'support.impersonation_started',
           entityType: 'user_session',
-          entityId: jti,
+          entityId: jti.slice(0, 8),
           templeId,
           newValue: {
             target_user: target.email,
             impersonated_by: req.user.email,
-            reason: reason.trim(),
+            reason: String(reason).trim(),
+            support_grant_id: verifiedGrant?.id ?? null,
+            finance_locked: true,
             expires_at: expiresAt,
           },
         },
@@ -355,34 +410,42 @@ router.post('/impersonate/:templeId', requirePlatformPermission('Temples', 'can_
       );
 
       return {
-        token,
-        expiresAt,
-        user: {
-          id: target.id,
-          temple_id: target.temple_id,
-          full_name: target.full_name,
-          email: target.email,
-          role: target.role,
-          impersonated_by: claims.impersonated_by,
-          impersonation_reason: reason.trim(),
+        status: 200,
+        body: {
+          token,
+          expiresAt,
+          finance_locked: true,
+          support_grant_id: verifiedGrant?.id ?? null,
+          user: {
+            id: target.id,
+            temple_id: target.temple_id,
+            full_name: target.full_name,
+            email: target.email,
+            role: target.role,
+            impersonated_by: claims.impersonated_by,
+            impersonation_reason: String(reason).trim(),
+          },
         },
       };
     });
-    if (!result) return res.status(404).json({ error: 'No active temple admin found for this temple', code: 'RESOURCE_NOT_FOUND' });
 
-    res.json(result);
+    res.status(result.status).json(result.body);
   } catch (err) {
     next(err);
   }
 });
 
-// Active Platform Sessions & Revoke
+// Active Platform Sessions & Revoke (never expose raw jti)
 router.get('/sessions', requirePlatformPermission('Users', 'can_view'), async (req, res, next) => {
   try {
     const pool = await getPgPool();
     const rows = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
       const r = await client.query(`
-        SELECT * FROM user_sessions
+        SELECT id, user_id, user_email, user_role, ip_address, user_agent,
+               is_impersonation, impersonated_by_id, impersonated_by_email, impersonation_reason,
+               created_at, expires_at, revoked_at,
+               LEFT(jti, 8) || '...' AS jti_preview
+        FROM user_sessions
         WHERE revoked_at IS NULL AND expires_at > NOW()
         ORDER BY created_at DESC
         LIMIT 100
@@ -401,7 +464,9 @@ router.post('/sessions/:id/revoke', requirePlatformPermission('Users', 'can_edit
     const pool = await getPgPool();
     const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
       const { rows } = await client.query(
-        `UPDATE user_sessions SET revoked_at = NOW() WHERE id = $1 RETURNING *`,
+        `UPDATE user_sessions SET revoked_at = NOW() WHERE id = $1
+         RETURNING id, user_id, user_email, user_role, is_impersonation, revoked_at, expires_at,
+                   LEFT(jti, 8) || '...' AS jti_preview`,
         [sid]
       );
       if (!rows[0]) return null;
@@ -412,7 +477,7 @@ router.post('/sessions/:id/revoke', requirePlatformPermission('Users', 'can_edit
           action: 'session.revoked',
           entityType: 'user_session',
           entityId: sid,
-          newValue: { user_email: rows[0].user_email, jti: rows[0].jti },
+          newValue: { user_email: rows[0].user_email, jti_preview: rows[0].jti_preview },
         },
         { client, rethrow: true }
       );

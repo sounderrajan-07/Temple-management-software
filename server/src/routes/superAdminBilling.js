@@ -4,8 +4,104 @@ import { withTenantContext, tenantContextFromReq } from '../db/tenantContext.js'
 import { requirePlatformPermission } from '../middleware/auth.js';
 import { writeAuditLog } from '../utils/audit.js';
 import { allocateInvoiceNumber, getBillingSettings, runSubscriptionLifecycle } from '../utils/lifecycle.js';
+import { computeRequestHash } from '../middleware/idempotency.js';
 
 const router = express.Router();
+const SAFE_IDEM_KEY_RE = /^[A-Za-z0-9_-]{1,128}$/;
+
+function amountToPaise(val) {
+  if (val === null || val === undefined || val === '') return 0;
+  const str = String(val).trim();
+  const m = str.match(/^(-?)(\d+)(?:\.(\d+))?$/);
+  if (!m) return NaN;
+  const sign = m[1] === '-' ? -1 : 1;
+  return sign * (Number(m[2]) * 100 + Number((m[3] || '').padEnd(2, '0').slice(0, 2)));
+}
+
+function parseNonNegativePaise(raw, fieldName) {
+  if (typeof raw === 'number' && !Number.isFinite(raw)) {
+    return { ok: false, error: `${fieldName} must be a finite non-negative amount` };
+  }
+  const str = String(raw ?? '').trim();
+  if (!/^\d+(?:\.\d{1,2})?$/.test(str)) {
+    return { ok: false, error: `${fieldName} must be a non-negative amount with at most 2 decimal places` };
+  }
+  const paise = amountToPaise(str);
+  if (!Number.isSafeInteger(paise) || paise < 0) {
+    return { ok: false, error: `${fieldName} is out of valid range` };
+  }
+  return { ok: true, paise };
+}
+
+function paiseToDecimal(paise) {
+  const sign = paise < 0 ? '-' : '';
+  const abs = Math.abs(paise);
+  return `${sign}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, '0')}`;
+}
+
+async function runWithOptionalIdempotency(req, res, routeKey, fn) {
+  const rawKey = req.headers['idempotency-key'];
+  if (!rawKey) {
+    return fn(null);
+  }
+  if (typeof rawKey !== 'string' || !SAFE_IDEM_KEY_RE.test(rawKey)) {
+    res.status(400).json({ error: 'Idempotency-Key must be 1-128 characters matching [A-Za-z0-9_-]', code: 'IDEMPOTENCY_KEY_INVALID' });
+    return null;
+  }
+  const scopeKey = `platform:${req.user?.id ?? 'anon'}`;
+  const requestHash = computeRequestHash(req.body);
+  const pool = await getPgPool();
+
+  const ins = await pool.query(
+    `INSERT INTO idempotency_keys (scope_key, method, route_key, idempotency_key, request_hash, status, expires_at)
+     VALUES ($1, $2, $3, $4, $5, 'in_progress', NOW() + INTERVAL '24 hours')
+     ON CONFLICT (scope_key, method, route_key, idempotency_key) DO NOTHING
+     RETURNING id`,
+    [scopeKey, req.method.toUpperCase(), routeKey, rawKey, requestHash]
+  );
+
+  let slotId = ins.rows[0]?.id || null;
+  if (!slotId) {
+    const existingRes = await pool.query(
+      `SELECT id, request_hash, status, response_status, response_body, expires_at
+       FROM idempotency_keys
+       WHERE scope_key = $1 AND method = $2 AND route_key = $3 AND idempotency_key = $4`,
+      [scopeKey, req.method.toUpperCase(), routeKey, rawKey]
+    );
+    const existing = existingRes.rows[0];
+    if (!existing) {
+      res.status(409).json({ error: 'Concurrent request in progress', code: 'IDEMPOTENCY_IN_PROGRESS' });
+      return null;
+    }
+    if (existing.request_hash !== requestHash) {
+      res.status(422).json({ error: 'Idempotency-Key was already used with a different request payload', code: 'IDEMPOTENCY_PAYLOAD_MISMATCH' });
+      return null;
+    }
+    if (existing.status === 'completed') {
+      res.setHeader('x-idempotency-replayed', 'true');
+      res.status(existing.response_status || 200).json(existing.response_body);
+      return null;
+    }
+    res.status(409).json({ error: 'Concurrent request in progress', code: 'IDEMPOTENCY_IN_PROGRESS' });
+    return null;
+  }
+
+  try {
+    const out = await fn(slotId);
+    if (out && out.status >= 200 && out.status < 500) {
+      await pool.query(
+        `UPDATE idempotency_keys SET status = 'completed', response_status = $1, response_body = $2::jsonb WHERE id = $3`,
+        [out.status, JSON.stringify(out.body), slotId]
+      );
+    } else {
+      await pool.query(`DELETE FROM idempotency_keys WHERE id = $1 AND status = 'in_progress'`, [slotId]).catch(() => {});
+    }
+    return out;
+  } catch (err) {
+    await pool.query(`DELETE FROM idempotency_keys WHERE id = $1 AND status = 'in_progress'`, [slotId]).catch(() => {});
+    throw err;
+  }
+}
 
 // Enforce Billing permissions on all /subscriptions, /invoices, and /revenue routes
 router.use(['/subscriptions', '/subscriptions/*', '/invoices', '/invoices/*', '/revenue'], (req, res, next) => {
@@ -113,100 +209,104 @@ router.patch('/subscriptions/:id', async (req, res, next) => {
 router.post('/subscriptions/:id/renew', async (req, res, next) => {
   try {
     const subId = Number(req.params.id);
-    const { amount, payment_mode = 'UPI', payment_ref = '', payment_date, billing_cycle } = req.body;
-    const pool = await getPgPool();
+    const { amount, payment_mode = 'UPI', payment_ref = '', payment_date, billing_cycle } = req.body || {};
 
-    const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
-      const subRes = await client.query(
-        `SELECT ts.*, t.receipt_tax_settings, t.status AS temple_status
-         FROM temple_subscriptions ts JOIN temples t ON t.id = ts.temple_id
-         WHERE ts.id = $1`,
-        [subId]
-      );
-      const sub = subRes.rows[0];
-      if (!sub) return { status: 404, body: { error: 'Subscription not found', code: 'RESOURCE_NOT_FOUND' } };
-
-      const payAmt = Number(amount ?? sub.amount ?? 0);
-      if (payAmt < 0) return { status: 400, body: { error: 'Invalid payment amount' } };
-
-      const cycle = billing_cycle || sub.billing_cycle || 'monthly';
-      const monthsToAdd = cycle === 'yearly' ? 12 : 1;
-
-      const baseDateRes = await client.query(
-        `SELECT GREATEST(COALESCE($1::date, CURRENT_DATE), CURRENT_DATE) AS base_dt`,
-        [sub.end_date]
-      );
-      const nextEndRes = await client.query(
-        `SELECT ($1::date + ($2 || ' months')::interval)::date AS next_end`,
-        [baseDateRes.rows[0].base_dt, String(monthsToAdd)]
-      );
-      const nextEndDate = nextEndRes.rows[0].next_end;
-
-      const { rows: updatedSub } = await client.query(
-        `UPDATE temple_subscriptions
-         SET status = 'active',
-             billing_cycle = $1,
-             amount = $2,
-             payment_failed = FALSE,
-             end_date = $3,
-             last_payment_at = COALESCE($4::timestamptz, NOW()),
-             last_payment_mode = $5,
-             last_payment_ref = $6
-         WHERE id = $7 RETURNING *`,
-        [cycle, payAmt, nextEndDate, payment_date || null, payment_mode, payment_ref, subId]
-      );
-
-      if (sub.temple_status === 'suspended' || sub.temple_status === 'inactive') {
-        await client.query(
-          `UPDATE temples SET status = 'verified', suspended_reason = NULL, suspended_at = NULL, suspension_type = NULL WHERE id = $1`,
-          [sub.temple_id]
+    const out = await runWithOptionalIdempotency(req, res, `/super/subscriptions/${subId}/renew`, async () => {
+      const pool = await getPgPool();
+      return withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+        const subRes = await client.query(
+          `SELECT ts.*, t.receipt_tax_settings, t.status AS temple_status
+           FROM temple_subscriptions ts JOIN temples t ON t.id = ts.temple_id
+           WHERE ts.id = $1 FOR UPDATE OF ts`,
+          [subId]
         );
-      }
+        const sub = subRes.rows[0];
+        if (!sub) return { status: 404, body: { error: 'Subscription not found', code: 'RESOURCE_NOT_FOUND' } };
 
-      const taxCfg = sub.receipt_tax_settings || {};
-      const gstPct = taxCfg.enable_gst ? Number(taxCfg.default_tax_pct || 0) : 0;
-      const gstAmount = gstPct > 0 ? Math.round((payAmt * gstPct) / (100 + gstPct)) : 0;
-      const subtotal = payAmt - gstAmount;
-      const invNo = await allocateInvoiceNumber({ client });
+        const amtCheck = parseNonNegativePaise(amount ?? sub.amount ?? 0, 'amount');
+        if (!amtCheck.ok) return { status: 422, body: { error: amtCheck.error, code: 'INVALID_AMOUNT' } };
+        const payAmt = amtCheck.paise / 100;
+        const payAmtDec = paiseToDecimal(amtCheck.paise);
 
-      const { rows: invRows } = await client.query(
-        `INSERT INTO platform_invoices (
-           invoice_no, temple_id, subscription_id, subtotal, gst_pct, gst_amount, amount,
-           status, payment_mode, payment_ref, paid_at, notes
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'paid', $8, $9, COALESCE($10::timestamptz, NOW()), $11)
-         RETURNING *`,
-        [
-          invNo,
-          sub.temple_id,
-          subId,
-          subtotal,
-          gstPct,
-          gstAmount,
-          payAmt,
-          payment_mode,
-          payment_ref || null,
-          payment_date || null,
-          `Renewal (${cycle}) via ${payment_mode}`,
-        ]
-      );
+        const cycle = billing_cycle || sub.billing_cycle || 'monthly';
+        const monthsToAdd = cycle === 'yearly' ? 12 : 1;
 
-      await writeAuditLog(
-        req,
-        {
-          action: 'subscription.renewed_manual_payment',
-          entityType: 'subscription',
-          entityId: subId,
-          templeId: sub.temple_id,
-          oldValue: { status: sub.status, end_date: sub.end_date },
-          newValue: { status: 'active', end_date: nextEndDate, amount: payAmt, payment_mode, invoice_no: invNo },
-        },
-        { client, rethrow: true }
-      );
+        const baseDateRes = await client.query(
+          `SELECT GREATEST(COALESCE($1::date, CURRENT_DATE), CURRENT_DATE) AS base_dt`,
+          [sub.end_date]
+        );
+        const nextEndRes = await client.query(
+          `SELECT ($1::date + ($2 || ' months')::interval)::date AS next_end`,
+          [baseDateRes.rows[0].base_dt, String(monthsToAdd)]
+        );
+        const nextEndDate = nextEndRes.rows[0].next_end;
 
-      return { status: 200, body: { subscription: updatedSub[0], invoice: invRows[0] } };
+        const { rows: updatedSub } = await client.query(
+          `UPDATE temple_subscriptions
+           SET status = 'active',
+               billing_cycle = $1,
+               amount = $2,
+               payment_failed = FALSE,
+               end_date = $3,
+               last_payment_at = COALESCE($4::timestamptz, NOW()),
+               last_payment_mode = $5,
+               last_payment_ref = $6
+           WHERE id = $7 RETURNING *`,
+          [cycle, payAmtDec, nextEndDate, payment_date || null, payment_mode, payment_ref, subId]
+        );
+
+        if (sub.temple_status === 'suspended' || sub.temple_status === 'inactive') {
+          await client.query(
+            `UPDATE temples SET status = 'verified', suspended_reason = NULL, suspended_at = NULL, suspension_type = NULL WHERE id = $1`,
+            [sub.temple_id]
+          );
+        }
+
+        const taxCfg = sub.receipt_tax_settings || {};
+        const gstPct = taxCfg.enable_gst ? Number(taxCfg.default_tax_pct || 0) : 0;
+        const gstAmount = gstPct > 0 ? Math.round((payAmt * gstPct) / (100 + gstPct)) : 0;
+        const subtotal = payAmt - gstAmount;
+        const invNo = await allocateInvoiceNumber({ client });
+
+        const { rows: invRows } = await client.query(
+          `INSERT INTO platform_invoices (
+             invoice_no, temple_id, subscription_id, subtotal, gst_pct, gst_amount, amount,
+             status, payment_mode, payment_ref, paid_at, notes
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'paid', $8, $9, COALESCE($10::timestamptz, NOW()), $11)
+           RETURNING *`,
+          [
+            invNo,
+            sub.temple_id,
+            subId,
+            subtotal,
+            gstPct,
+            gstAmount,
+            payAmtDec,
+            payment_mode,
+            payment_ref || null,
+            payment_date || null,
+            `Renewal (${cycle}) via ${payment_mode}`,
+          ]
+        );
+
+        await writeAuditLog(
+          req,
+          {
+            action: 'subscription.renewed_manual_payment',
+            entityType: 'subscription',
+            entityId: subId,
+            templeId: sub.temple_id,
+            oldValue: { status: sub.status, end_date: sub.end_date },
+            newValue: { status: 'active', end_date: nextEndDate, amount: payAmtDec, payment_mode, invoice_no: invNo },
+          },
+          { client, rethrow: true }
+        );
+
+        return { status: 200, body: { subscription: updatedSub[0], invoice: invRows[0] } };
+      });
     });
 
-    res.status(result.status).json(result.body);
+    if (out) res.status(out.status).json(out.body);
   } catch (err) {
     next(err);
   }
@@ -528,23 +628,27 @@ router.get('/invoices', async (req, res, next) => {
 router.post('/invoices/:id/mark-paid', async (req, res, next) => {
   try {
     const invId = Number(req.params.id);
-    const { payment_mode = 'UPI', payment_ref = '' } = req.body;
+    const { payment_mode = 'UPI', payment_ref = '' } = req.body || {};
     const pool = await getPgPool();
-    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+    const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const existing = await client.query(`SELECT id, status, temple_id FROM platform_invoices WHERE id = $1 FOR UPDATE`, [invId]);
+      if (!existing.rows[0]) return { status: 404, body: { error: 'Invoice not found', code: 'RESOURCE_NOT_FOUND' } };
+      if (existing.rows[0].status === 'refunded') {
+        return { status: 409, body: { error: 'Refunded invoice cannot be marked paid.', code: 'INVOICE_ALREADY_REFUNDED' } };
+      }
+
       const { rows } = await client.query(
         `UPDATE platform_invoices SET status = 'paid', payment_mode = $1, payment_ref = $2, paid_at = NOW() WHERE id = $3 RETURNING *`,
         [payment_mode, payment_ref, invId]
       );
-      if (!rows[0]) return null;
       await writeAuditLog(
         req,
         { action: 'invoice.marked_paid', entityType: 'invoice', entityId: invId, templeId: rows[0].temple_id, newValue: { payment_mode, payment_ref } },
         { client, rethrow: true }
       );
-      return rows[0];
+      return { status: 200, body: rows[0] };
     });
-    if (!row) return res.status(404).json({ error: 'Invoice not found', code: 'RESOURCE_NOT_FOUND' });
-    res.json(row);
+    res.status(result.status).json(result.body);
   } catch (err) {
     next(err);
   }
@@ -577,33 +681,59 @@ router.post('/invoices/:id/mark-unpaid', async (req, res, next) => {
 router.post('/invoices/:id/refund', async (req, res, next) => {
   try {
     const invId = Number(req.params.id);
-    const { refund_amount, refund_reason = '' } = req.body;
-    const pool = await getPgPool();
-    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
-      const oldRes = await client.query(`SELECT * FROM platform_invoices WHERE id = $1`, [invId]);
-      const inv = oldRes.rows[0];
-      if (!inv) return null;
+    const { refund_amount, refund_reason = '' } = req.body || {};
 
-      const refAmt = Number(refund_amount ?? inv.amount);
-      const { rows } = await client.query(
-        `UPDATE platform_invoices SET status = 'refunded', refund_amount = $1, refund_reason = $2, refunded_at = NOW() WHERE id = $3 RETURNING *`,
-        [refAmt, refund_reason, invId]
-      );
-      await writeAuditLog(
-        req,
-        {
-          action: 'invoice.refunded',
-          entityType: 'invoice',
-          entityId: invId,
-          templeId: inv.temple_id,
-          newValue: { refund_amount: refAmt, refund_reason },
-        },
-        { client, rethrow: true }
-      );
-      return rows[0];
+    const out = await runWithOptionalIdempotency(req, res, `/super/invoices/${invId}/refund`, async () => {
+      const pool = await getPgPool();
+      return withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+        const oldRes = await client.query(`SELECT * FROM platform_invoices WHERE id = $1 FOR UPDATE`, [invId]);
+        const inv = oldRes.rows[0];
+        if (!inv) return { status: 404, body: { error: 'Invoice not found', code: 'RESOURCE_NOT_FOUND' } };
+
+        if (inv.status === 'refunded') {
+          return { status: 409, body: { error: 'Invoice has already been refunded.', code: 'INVOICE_ALREADY_REFUNDED' } };
+        }
+
+        const rawRefund = refund_amount !== undefined && refund_amount !== null ? refund_amount : inv.amount;
+        const refCheck = parseNonNegativePaise(rawRefund, 'refund_amount');
+        if (!refCheck.ok || refCheck.paise <= 0) {
+          return { status: 422, body: { error: 'refund_amount must be a positive amount with at most 2 decimal places', code: 'INVALID_AMOUNT' } };
+        }
+
+        const invPaise = amountToPaise(inv.amount || 0);
+        const alreadyRefundedPaise = amountToPaise(inv.refund_amount || 0);
+        const refundablePaise = Math.max(invPaise - alreadyRefundedPaise, 0);
+        if (refCheck.paise > refundablePaise) {
+          return {
+            status: 422,
+            body: {
+              error: `refund_amount cannot exceed refundable balance (${paiseToDecimal(refundablePaise)})`,
+              code: 'REFUND_EXCEEDS_AMOUNT',
+            },
+          };
+        }
+
+        const refDec = paiseToDecimal(refCheck.paise);
+        const { rows } = await client.query(
+          `UPDATE platform_invoices SET status = 'refunded', refund_amount = $1, refund_reason = $2, refunded_at = NOW() WHERE id = $3 RETURNING *`,
+          [refDec, refund_reason, invId]
+        );
+        await writeAuditLog(
+          req,
+          {
+            action: 'invoice.refunded',
+            entityType: 'invoice',
+            entityId: invId,
+            templeId: inv.temple_id,
+            newValue: { refund_amount: refDec, refund_reason },
+          },
+          { client, rethrow: true }
+        );
+        return { status: 200, body: rows[0] };
+      });
     });
-    if (!row) return res.status(404).json({ error: 'Invoice not found', code: 'RESOURCE_NOT_FOUND' });
-    res.json(row);
+
+    if (out) res.status(out.status).json(out.body);
   } catch (err) {
     next(err);
   }

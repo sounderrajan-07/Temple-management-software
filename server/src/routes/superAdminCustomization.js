@@ -16,16 +16,18 @@ import {
   validateUploadUrlOrDataUrl,
 } from '../utils/templeConfig.js';
 
+import { escapeCsvCell } from '../utils/csv.js';
+
 const router = express.Router({ mergeParams: true });
 
+function sanitizeTempleRow(temple) {
+  if (!temple) return temple;
+  return { ...temple, payment_settings: sanitizePaymentSettings(temple.payment_settings) };
+}
+
 function toCsv(rows, columns) {
-  const esc = (v) => {
-    if (v === null || v === undefined) return '';
-    const s = String(v).replace(/"/g, '""');
-    return /[",\n]/.test(s) ? `"${s}"` : s;
-  };
-  const header = columns.join(',');
-  const lines = rows.map((r) => columns.map((c) => esc(r[c])).join(','));
+  const header = columns.map((c) => escapeCsvCell(c)).join(',');
+  const lines = rows.map((r) => columns.map((c) => escapeCsvCell(r[c])).join(','));
   return [header, ...lines].join('\n');
 }
 
@@ -85,7 +87,7 @@ router.put('/', async (req, res, next) => {
 
     if (branding !== undefined) {
       if (!validateUploadUrlOrDataUrl(branding.logo_url) || !validateUploadUrlOrDataUrl(branding.favicon_url)) {
-        return res.status(400).json({ error: 'Invalid logo or favicon file type/size (only PNG/JPEG/WEBP/SVG images <= 2MB allowed).' });
+        return res.status(400).json({ error: 'Invalid logo or favicon file type/size (only PNG/JPEG/WEBP/GIF images <= 2MB or HTTPS/HTTP URLs allowed; inline SVG is rejected).' });
       }
     }
 
@@ -184,7 +186,7 @@ router.put('/', async (req, res, next) => {
         status: 200,
         body: {
           ok: true,
-          temple: info.temple,
+          temple: sanitizeTempleRow(info.temple),
           effectiveLimits: info.effectiveLimits,
           usage: info.usage,
           payment_settings: sanitizePaymentSettings(info.temple.payment_settings),
@@ -391,12 +393,45 @@ router.get('/export', async (req, res, next) => {
 router.post('/reset-demo', async (req, res, next) => {
   try {
     const templeId = Number(req.params.id);
+    const { confirm = false, confirm_slug = '' } = req.body || {};
     const pool = await getPgPool();
-    await withTenantContext(pool, tenantContextFromReq(req, { templeId }), async (client) => {
-      await client.query(`DELETE FROM bookings WHERE temple_id = $1`, [templeId]);
-      await client.query(`DELETE FROM donations WHERE temple_id = $1`, [templeId]);
-      await client.query(`DELETE FROM ledger_entries WHERE temple_id = $1`, [templeId]);
-      await client.query(`DELETE FROM devotees WHERE temple_id = $1`, [templeId]);
+
+    const result = await withTenantContext(pool, tenantContextFromReq(req, { templeId }), async (client) => {
+      const tRes = await client.query(`SELECT id, slug, status, temple_settings FROM temples WHERE id = $1`, [templeId]);
+      const temple = tRes.rows[0];
+      if (!temple) return { status: 404, body: { error: 'Temple not found', code: 'RESOURCE_NOT_FOUND' } };
+
+      const isExplicitlyConfirmed = confirm === true || (typeof confirm_slug === 'string' && confirm_slug.trim() === temple.slug);
+      if (!isExplicitlyConfirmed) {
+        return {
+          status: 400,
+          body: { error: 'Explicit confirmation required (pass confirm: true or matching confirm_slug).', code: 'CONFIRMATION_REQUIRED' },
+        };
+      }
+
+      const isDemoTemple = Boolean(temple.temple_settings?.demo_mode_enabled || temple.temple_settings?.is_demo);
+      if (!isDemoTemple) {
+        return {
+          status: 403,
+          body: { error: 'Demo reset is only allowed on temples explicitly marked in demo mode.', code: 'DEMO_MODE_REQUIRED' },
+        };
+      }
+
+      const bkgDel = await client.query(`DELETE FROM bookings WHERE temple_id = $1`, [templeId]);
+      const donDel = await client.query(`DELETE FROM donations WHERE temple_id = $1`, [templeId]);
+      const ledDel = await client.query(`DELETE FROM ledger_entries WHERE temple_id = $1`, [templeId]);
+      const devDel = await client.query(`DELETE FROM devotees WHERE temple_id = $1`, [templeId]);
+
+      const clearedCounts = {
+        bookings: bkgDel.rowCount || 0,
+        donations: donDel.rowCount || 0,
+        ledger_entries: ledDel.rowCount || 0,
+        devotees: devDel.rowCount || 0,
+      };
+      const skippedTables = [];
+      if (clearedCounts.bookings === 0) skippedTables.push('bookings (RLS-protected or empty)');
+      if (clearedCounts.donations === 0) skippedTables.push('donations (RLS-protected or empty)');
+      if (clearedCounts.ledger_entries === 0) skippedTables.push('ledger_entries (RLS-protected or empty)');
 
       await writeAuditLog(
         req,
@@ -406,13 +441,15 @@ router.post('/reset-demo', async (req, res, next) => {
           entityId: templeId,
           templeId,
           oldValue: null,
-          newValue: { cleared: ['bookings', 'donations', 'ledger_entries', 'devotees'] },
+          newValue: { clearedCounts, skippedTables },
         },
         { client, rethrow: true }
       );
+
+      return { status: 200, body: { ok: true, clearedCounts, skippedTables } };
     });
 
-    res.json({ ok: true });
+    res.status(result.status).json(result.body);
   } catch (err) {
     next(err);
   }
@@ -453,7 +490,7 @@ router.post('/archive', async (req, res, next) => {
         },
         { client, rethrow: true }
       );
-      return { status: 200, body: rows[0] };
+      return { status: 200, body: sanitizeTempleRow(rows[0]) };
     });
 
     res.status(result.status).json(result.body);
@@ -489,7 +526,7 @@ router.post('/restore', async (req, res, next) => {
         },
         { client, rethrow: true }
       );
-      return rows[0];
+      return sanitizeTempleRow(rows[0]);
     });
     if (!row) return res.status(404).json({ error: 'Temple not found', code: 'RESOURCE_NOT_FOUND' });
 

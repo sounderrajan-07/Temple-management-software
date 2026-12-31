@@ -106,12 +106,16 @@ export function sanitizePaymentSettings(paymentSettings = {}) {
 export function validateUploadUrlOrDataUrl(val, { allowPdf = false, maxBytes = 2 * 1024 * 1024 } = {}) {
   if (!val) return true;
   if (typeof val !== 'string') return false;
-  if (val.startsWith('/images/') || val.startsWith('https://') || val.startsWith('http://')) return true;
+  const trimmed = val.trim();
+  if (!trimmed) return true;
+  if (trimmed.startsWith('/images/') && !trimmed.includes('..')) return true;
+  if (/^https?:\/\//i.test(trimmed)) return true;
+  // Reject inline SVG (data:image/svg+xml) and unsafe schemes (javascript:, vbscript:, etc.) to prevent stored XSS.
   const pattern = allowPdf
-    ? /^data:(image\/(png|jpeg|jpg|webp|svg\+xml)|application\/pdf);base64,/i
-    : /^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,/i;
-  if (!pattern.test(val)) return false;
-  const b64 = val.split(',')[1] || '';
+    ? /^data:(image\/(png|jpeg|jpg|webp|gif)|application\/pdf);base64,/i
+    : /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i;
+  if (!pattern.test(trimmed)) return false;
+  const b64 = trimmed.split(',')[1] || '';
   const approxBytes = Math.ceil((b64.length * 3) / 4);
   return approxBytes <= maxBytes;
 }

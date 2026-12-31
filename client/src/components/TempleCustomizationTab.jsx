@@ -213,10 +213,22 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
   }
 
   async function handleResetDemo() {
-    await api.post(`/super/temples/${templeId}/customization/reset-demo`, {});
-    load();
-    if (onSaved) onSaved();
-    showToast('Demo/sample data reset for this temple.');
+    if (!window.confirm(`Reset demo/sample data for "${cfg.slug}"? Financial ledger records remain protected.`)) {
+      return;
+    }
+    setError('');
+    try {
+      await api.post(`/super/temples/${templeId}/customization/reset-demo`, {
+        confirm: true,
+        confirm_slug: cfg.slug,
+      });
+      load();
+      if (onSaved) onSaved();
+      showToast('Demo/sample data reset for this temple.');
+    } catch (err) {
+      setError(err.message);
+      showToast(err.message);
+    }
   }
 
   async function handleArchive() {
