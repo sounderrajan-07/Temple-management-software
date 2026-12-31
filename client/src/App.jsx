@@ -46,6 +46,7 @@ const AuditLogsPage = lazy(() => import('./pages/super-admin/AuditLogsPage'));
 // Public & Mobile Pages
 const PublicWebsitePage = lazy(() => import('./pages/public/PublicWebsitePage'));
 const DevoteeMobilePage = lazy(() => import('./pages/public/DevoteeMobilePage'));
+const NotFoundPage = lazy(() => import('./pages/public/NotFoundPage'));
 
 function RouteLoadingFallback() {
   return (
@@ -137,7 +138,7 @@ function AppRoutes() {
       <Route path="/super/settings" element={<PortalLayout darshan={darshan}><PlatformSettingsPage /></PortalLayout>} />
       <Route path="/super/audit" element={<PortalLayout darshan={darshan}><AuditLogsPage /></PortalLayout>} />
 
-      <Route path="*" element={<RoleHomeRedirect />} />
+      <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Suspense>
   );

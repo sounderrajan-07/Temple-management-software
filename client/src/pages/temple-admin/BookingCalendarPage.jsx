@@ -183,7 +183,7 @@ export default function BookingCalendarPage() {
   }, [filteredBookings]);
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5 min-w-0">
       {/* Header & View Mode Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -363,7 +363,7 @@ export default function BookingCalendarPage() {
           )}
         </section>
       ) : (
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-card overflow-hidden">
+        <section className="w-full max-w-full min-w-0 bg-surface-container-lowest border border-outline-variant rounded-md shadow-card overflow-hidden">
           {filteredBookings.length === 0 ? (
             <div className="p-4">
               <EmptyState
@@ -375,7 +375,12 @@ export default function BookingCalendarPage() {
               />
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div
+              role="region"
+              aria-label="Scrollable bookings register"
+              tabIndex={0}
+              className="overflow-x-auto w-full max-w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
+            >
               <table className="w-full min-w-[980px] text-left text-body-md">
                 <thead className="bg-surface-container text-label-md text-on-surface-variant border-b border-outline-variant">
                   <tr>
