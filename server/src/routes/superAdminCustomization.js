@@ -432,6 +432,7 @@ router.post('/reset-demo', async (req, res, next) => {
       if (clearedCounts.bookings === 0) skippedTables.push('bookings (RLS-protected or empty)');
       if (clearedCounts.donations === 0) skippedTables.push('donations (RLS-protected or empty)');
       if (clearedCounts.ledger_entries === 0) skippedTables.push('ledger_entries (RLS-protected or empty)');
+      if (clearedCounts.devotees === 0) skippedTables.push('devotees (RLS-protected or empty)');
 
       await writeAuditLog(
         req,

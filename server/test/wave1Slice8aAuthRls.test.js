@@ -87,6 +87,7 @@ describe('Wave 1 — Slice 8a: auth.js Wired to 0009 Lookups & withTenantContext
     await pool.query(`GRANT EXECUTE ON FUNCTION public.auth_lookup_user_by_email(TEXT) TO ${rlsRole}`);
     await pool.query(`GRANT EXECUTE ON FUNCTION public.auth_lookup_refresh_token(TEXT) TO ${rlsRole}`);
     await pool.query(`GRANT EXECUTE ON FUNCTION public.auth_lookup_session_by_jti(TEXT) TO ${rlsRole}`);
+    await pool.query(`GRANT EXECUTE ON FUNCTION public.auth_register_devotee(INT, TEXT, TEXT, TEXT, TEXT, TEXT) TO ${rlsRole}`);
     await pool.query(`GRANT EXECUTE ON FUNCTION public.auth_lookup_temple_status(INT) TO ${rlsRole}`);
     await pool.query(`GRANT EXECUTE ON FUNCTION public.public_lookup_temple_by_slug(TEXT) TO ${rlsRole}`);
     await pool.query(`GRANT EXECUTE ON FUNCTION public.auth_log_failed_login(TEXT, TEXT, TEXT) TO ${rlsRole}`);
@@ -177,6 +178,7 @@ describe('Wave 1 — Slice 8a: auth.js Wired to 0009 Lookups & withTenantContext
       await pool.query(`REVOKE ALL PRIVILEGES ON FUNCTION public.auth_lookup_user_by_email(TEXT) FROM ${rlsRole}`).catch(() => {});
       await pool.query(`REVOKE ALL PRIVILEGES ON FUNCTION public.auth_lookup_refresh_token(TEXT) FROM ${rlsRole}`).catch(() => {});
       await pool.query(`REVOKE ALL PRIVILEGES ON FUNCTION public.auth_lookup_session_by_jti(TEXT) FROM ${rlsRole}`).catch(() => {});
+      await pool.query(`REVOKE ALL PRIVILEGES ON FUNCTION public.auth_register_devotee(INT, TEXT, TEXT, TEXT, TEXT, TEXT) FROM ${rlsRole}`).catch(() => {});
       await pool.query(`REVOKE ALL PRIVILEGES ON FUNCTION public.auth_lookup_temple_status(INT) FROM ${rlsRole}`).catch(() => {});
       await pool.query(`REVOKE ALL PRIVILEGES ON FUNCTION public.public_lookup_temple_by_slug(TEXT) FROM ${rlsRole}`).catch(() => {});
       await pool.query(`REVOKE ALL PRIVILEGES ON FUNCTION public.auth_log_failed_login(TEXT, TEXT, TEXT) FROM ${rlsRole}`).catch(() => {});

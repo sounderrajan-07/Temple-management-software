@@ -53,6 +53,7 @@ describe('Wave 1 — Slice 8b: Public Discovery Routes & lifecycle.js under NOBY
     await pool.query(`GRANT EXECUTE ON FUNCTION public.auth_lookup_temple_status(INT) TO ${rlsRole}`);
     await pool.query(`GRANT EXECUTE ON FUNCTION public.public_lookup_temple_by_slug(TEXT) TO ${rlsRole}`);
     await pool.query(`GRANT EXECUTE ON FUNCTION public.public_list_verified_temples() TO ${rlsRole}`);
+    await pool.query(`GRANT EXECUTE ON FUNCTION public.public_list_temple_priests(INT) TO ${rlsRole}`);
 
     origConnect = pool.connect.bind(pool);
     origQuery = pool.query.bind(pool);
@@ -114,6 +115,7 @@ describe('Wave 1 — Slice 8b: Public Discovery Routes & lifecycle.js under NOBY
       await pool.query(`REVOKE ALL PRIVILEGES ON FUNCTION public.auth_lookup_temple_status(INT) FROM ${rlsRole}`).catch(() => {});
       await pool.query(`REVOKE ALL PRIVILEGES ON FUNCTION public.public_lookup_temple_by_slug(TEXT) FROM ${rlsRole}`).catch(() => {});
       await pool.query(`REVOKE ALL PRIVILEGES ON FUNCTION public.public_list_verified_temples() FROM ${rlsRole}`).catch(() => {});
+      await pool.query(`REVOKE ALL PRIVILEGES ON FUNCTION public.public_list_temple_priests(INT) FROM ${rlsRole}`).catch(() => {});
       await pool.query(`REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM ${rlsRole}`).catch(() => {});
       await pool.query(`REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM ${rlsRole}`).catch(() => {});
       await pool.query(`REVOKE USAGE ON SCHEMA public FROM ${rlsRole}`).catch(() => {});

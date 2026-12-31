@@ -287,19 +287,11 @@ router.post('/register', authLimiter, async (req, res, next) => {
     }
 
     const hash = await bcrypt.hash(password, 10);
-    const user = await withTenantContext(
-      pool,
-      { roleScope: 'devotee', orgId: temple.organization_id ?? null, templeId: temple.id, userId: null },
-      async (client) => {
-        const { rows } = await client.query(
-          `INSERT INTO users (temple_id, full_name, email, phone, password_hash, role, preferred_language)
-           VALUES ($1, $2, $3, $4, $5, 'devotee', $6)
-           RETURNING id, temple_id, full_name, email, phone, role, preferred_language, must_change_password`,
-          [temple.id, full_name, email, phone || null, hash, preferred_language]
-        );
-        return rows[0];
-      }
+    const { rows } = await pool.query(
+      `SELECT * FROM public.auth_register_devotee($1, $2, $3, $4, $5, $6)`,
+      [temple.id, full_name, email, phone || null, hash, preferred_language]
     );
+    const user = rows[0];
 
     const token = signToken(user);
     res.status(201).json({ token, user });

@@ -159,6 +159,7 @@ describe('Wave 1 — Slice 8c-6b: superAdmin customization, users, billing, plan
     for (const sig of [
       'auth_lookup_user_by_email(TEXT)',
       'auth_lookup_refresh_token(TEXT)',
+      'auth_lookup_session_by_jti(TEXT)',
       'auth_lookup_temple_status(INT)',
       'public_lookup_temple_by_slug(TEXT)',
       'public_list_verified_temples()',
@@ -332,23 +333,24 @@ describe('Wave 1 — Slice 8c-6b: superAdmin customization, users, billing, plan
     assert.equal(nonDemo.status, 403);
     assert.equal(nonDemo.json.code, 'DEMO_MODE_REQUIRED');
 
-    // reset-demo: isolated demo temple -> reports exact rowCounts (bookings/donations/ledger_entries = 0 under 0012 RLS)
+    // reset-demo: isolated demo temple -> reports exact rowCounts (all 4 protected tables = 0 under 0012/0013 RLS)
     const demoOk = await reqJson('POST', `/api/super/temples/${tempDemoTempleId}/customization/reset-demo`, {
       token: tokens.sa,
       body: { confirm_slug: tempDemoSlug },
     });
     assert.equal(demoOk.status, 200);
     assert.equal(demoOk.json.clearedCounts.bookings, 0);
-    assert.equal(demoOk.json.clearedCounts.devotees, 1);
+    assert.equal(demoOk.json.clearedCounts.devotees, 0);
     assert.equal(demoOk.json.clearedCounts.donations, 0);
     assert.equal(demoOk.json.clearedCounts.ledger_entries, 0);
-    assert.equal(demoOk.json.skippedTables.length, 3);
+    assert.equal(demoOk.json.skippedTables.length, 4);
 
     const aud = await origQuery(
       `SELECT new_value FROM audit_logs WHERE temple_id = $1 AND action = 'temple.demo_data_reset' ORDER BY id DESC LIMIT 1`,
       [tempDemoTempleId]
     );
     assert.equal(aud.rows[0].new_value.clearedCounts.bookings, 0);
+    assert.equal(aud.rows[0].new_value.clearedCounts.devotees, 0);
     assert.equal(aud.rows[0].new_value.clearedCounts.donations, 0);
     assert.equal(aud.rows[0].new_value.clearedCounts.ledger_entries, 0);
   });

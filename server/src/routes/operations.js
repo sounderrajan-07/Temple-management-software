@@ -201,9 +201,7 @@ router.get('/public/temple-details', async (req, res, next) => {
       async (client) => {
         const priestsRes = await client.query(
           `SELECT id, full_name, role, preferred_language
-           FROM users
-           WHERE temple_id = $1 AND role = 'priest' AND is_active = TRUE
-           ORDER BY id ASC`,
+           FROM public.public_list_temple_priests($1)`,
           [meta.id]
         );
         const templeRes = await client.query(

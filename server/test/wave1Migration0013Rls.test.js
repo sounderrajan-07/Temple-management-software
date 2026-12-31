@@ -28,11 +28,6 @@ const TIER1_RLS_TABLES = [
 ];
 
 const UNTOUCHED_NON_RLS_TABLES = [
-  // Migration 0014 reserved
-  'users',
-  'user_sessions',
-  'refresh_tokens',
-  'idempotency_keys',
   // Tier 2
   'notification_logs',
   'admin_notifications',
@@ -196,6 +191,8 @@ describe('Wave 1 — Migration 0013: 15 Tier 1 FORCE RLS Tables, Session Lookup 
       'auth_lookup_temple_status(INT)',
       'public_lookup_temple_by_slug(TEXT)',
       'public_list_verified_temples()',
+      'public_list_temple_priests(INT)',
+      'auth_register_devotee(INT, TEXT, TEXT, TEXT, TEXT, TEXT)',
       'auth_log_failed_login(TEXT, TEXT, TEXT)',
       'touch_temple_activity(INT)',
       'public_register_temple(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT)',
@@ -295,7 +292,7 @@ describe('Wave 1 — Migration 0013: 15 Tier 1 FORCE RLS Tables, Session Lookup 
     await closeDb();
   });
 
-  it('enables FORCE RLS on all 15 Tier 1 tables and leaves 0014/Tier 2/catalog tables untouched', async () => {
+  it('enables FORCE RLS on all 15 Tier 1 tables and leaves Tier 2/catalog tables untouched', async () => {
     const res = await origQuery(
       `SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity
        FROM pg_class c
@@ -310,7 +307,7 @@ describe('Wave 1 — Migration 0013: 15 Tier 1 FORCE RLS Tables, Session Lookup 
       assert.equal(byName.get(t)?.relforcerowsecurity, true, `${t} must have FORCE RLS`);
     }
     for (const t of UNTOUCHED_NON_RLS_TABLES) {
-      assert.equal(byName.get(t)?.relrowsecurity, false, `${t} must remain non-RLS in 0013`);
+      assert.equal(byName.get(t)?.relrowsecurity, false, `${t} must remain non-RLS`);
     }
   });
 

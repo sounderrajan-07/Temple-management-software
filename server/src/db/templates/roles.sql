@@ -8,9 +8,9 @@
 --      `app_migrator` with strong randomly generated passwords stored in your
 --      secret manager.
 --   2. Run the grants block below as `neondb_owner` (owner of public schema).
---   3. Verify migrations `0009`–`0013` have been applied so all 10 narrow
+--   3. Verify migrations `0009`–`0014` have been applied so all 12 narrow
 --      SECURITY DEFINER helpers exist and remain owned by a BYPASSRLS role
---      (`neondb_owner`). Do NOT transfer ownership of those 10 functions to a
+--      (`neondb_owner`). Do NOT transfer ownership of those 12 functions to a
 --      NOBYPASSRLS `app_migrator`, because FORCE ROW LEVEL SECURITY applies
 --      even to table owners lacking BYPASSRLS.
 --   4. BOOT GUARD:
@@ -77,8 +77,8 @@ ALTER DEFAULT PRIVILEGES FOR ROLE neondb_owner IN SCHEMA public
 --   ALTER DEFAULT PRIVILEGES FOR ROLE app_migrator IN SCHEMA public
 --     GRANT USAGE, SELECT ON SEQUENCES TO app_runtime;
 
--- 4. Narrow pre-auth & public lookup/audit/registration helpers (from migrations 0009, 0010, 0011, 0012 & 0013)
---    NOTE: Keep all 10 SECURITY DEFINER helpers owned by a BYPASSRLS role (e.g., neondb_owner)
+-- 4. Narrow pre-auth & public lookup/audit/registration helpers (from migrations 0009–0014)
+--    NOTE: Keep all 12 SECURITY DEFINER helpers owned by a BYPASSRLS role (e.g., neondb_owner)
 --    because FORCE ROW LEVEL SECURITY applies even to table owners lacking BYPASSRLS.
 REVOKE ALL ON FUNCTION public.auth_lookup_user_by_email(TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.auth_lookup_refresh_token(TEXT) FROM PUBLIC;
@@ -86,6 +86,8 @@ REVOKE ALL ON FUNCTION public.auth_lookup_session_by_jti(TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.auth_lookup_temple_status(INT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.public_lookup_temple_by_slug(TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.public_list_verified_temples() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.public_list_temple_priests(INT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.auth_register_devotee(INT, TEXT, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.auth_log_failed_login(TEXT, TEXT, TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.touch_temple_activity(INT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.public_register_temple(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;
@@ -97,6 +99,8 @@ GRANT EXECUTE ON FUNCTION public.auth_lookup_session_by_jti(TEXT) TO app_runtime
 GRANT EXECUTE ON FUNCTION public.auth_lookup_temple_status(INT) TO app_runtime;
 GRANT EXECUTE ON FUNCTION public.public_lookup_temple_by_slug(TEXT) TO app_runtime;
 GRANT EXECUTE ON FUNCTION public.public_list_verified_temples() TO app_runtime;
+GRANT EXECUTE ON FUNCTION public.public_list_temple_priests(INT) TO app_runtime;
+GRANT EXECUTE ON FUNCTION public.auth_register_devotee(INT, TEXT, TEXT, TEXT, TEXT, TEXT) TO app_runtime;
 GRANT EXECUTE ON FUNCTION public.auth_log_failed_login(TEXT, TEXT, TEXT) TO app_runtime;
 GRANT EXECUTE ON FUNCTION public.touch_temple_activity(INT) TO app_runtime;
 GRANT EXECUTE ON FUNCTION public.public_register_temple(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) TO app_runtime;
