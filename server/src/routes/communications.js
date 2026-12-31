@@ -1,9 +1,28 @@
 import express from 'express';
 import { query } from '../db/pool.js';
-import { requireAuth, enforceTenantScope, requireModule, requireAdminPermission, PLATFORM_ROLES } from '../middleware/auth.js';
+import { requireAuth, enforceTenantScope, requireModule, requireAdminPermission } from '../middleware/auth.js';
 import { writeAuditLog } from '../utils/audit.js';
 
 const router = express.Router();
+const NOT_FOUND_BODY = { error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' };
+
+function parsePositiveInt(raw) {
+  const num = Number(raw);
+  return Number.isInteger(num) && num > 0 ? num : null;
+}
+
+function requireMessagesReadAccess(req, res, next) {
+  if (!req.user) {
+    return res.status(401).json({ error: 'Authentication required' });
+  }
+  if (req.user.role === 'devotee') {
+    return next();
+  }
+  return enforceTenantScope(req, res, (err) => {
+    if (err) return next(err);
+    return requireAdminPermission('Communications', 'view')(req, res, next);
+  });
+}
 
 // Live Darshan & Queue Status
 router.get('/darshan', async (req, res, next) => {
@@ -160,28 +179,36 @@ router.post('/announcements', requireAuth, enforceTenantScope, requireModule('co
 });
 
 // Two-way Devotee Helpdesk & Priest Sankalpa Messages (Auth required; devotees see only their own)
-router.get('/messages', requireAuth, async (req, res, next) => {
+router.get('/messages', requireAuth, requireMessagesReadAccess, async (req, res, next) => {
   try {
     const { status } = req.query;
     if (req.user.role === 'devotee') {
-      let sql = `SELECT * FROM seva_messages WHERE (devotee_email = $1 OR ($2::text IS NOT NULL AND devotee_phone = $2))`;
-      const params = [req.user.email, req.user.phone || null];
+      const userTempleId = parsePositiveInt(req.user.temple_id);
+      if (!userTempleId) {
+        return res.status(403).json({ error: 'User is not assigned to any temple' });
+      }
+      const queryTempleRaw = req.query?.templeId ?? req.query?.temple_id;
+      if (queryTempleRaw !== undefined && queryTempleRaw !== null && queryTempleRaw !== '') {
+        if (parsePositiveInt(queryTempleRaw) !== userTempleId) {
+          return res.status(404).json(NOT_FOUND_BODY);
+        }
+      }
+      let sql = `SELECT * FROM seva_messages
+                 WHERE temple_id = $1
+                   AND (($2::text IS NOT NULL AND devotee_email = $2)
+                     OR ($3::text IS NOT NULL AND devotee_phone = $3))`;
+      const params = [userTempleId, req.user.email || null, req.user.phone || null];
       if (status && status !== 'all') {
         params.push(status);
-        sql += ` AND status = $3`;
+        sql += ` AND status = $4`;
       }
       sql += ` ORDER BY created_at DESC`;
       const { rows } = await query(sql, params);
       return res.json(rows);
     }
 
-    const templeId = PLATFORM_ROLES.includes(req.user.role)
-      ? Number(req.query.templeId || 1)
-      : Number(req.user.temple_id);
-    if (!templeId) return res.status(403).json({ error: 'User is not assigned to any temple' });
-
     let sql = `SELECT * FROM seva_messages WHERE temple_id = $1`;
-    const params = [templeId];
+    const params = [req.templeId];
     if (status && status !== 'all') {
       params.push(status);
       sql += ` AND status = $2`;
@@ -213,6 +240,9 @@ router.post('/messages', async (req, res, next) => {
 
 router.patch('/messages/:id/reply', requireAuth, enforceTenantScope, requireModule('communications'), requireAdminPermission('Communications', 'edit'), async (req, res, next) => {
   try {
+    const messageId = parsePositiveInt(req.params.id);
+    if (!messageId) return res.status(404).json(NOT_FOUND_BODY);
+
     const { reply_text, replied_by = 'Pt. Subramanian Shastri', status = 'replied' } = req.body;
     if (!reply_text && status !== 'resolved') {
       return res.status(400).json({ error: 'Reply text is required' });
@@ -223,10 +253,10 @@ router.patch('/messages/:id/reply', requireAuth, enforceTenantScope, requireModu
            replied_by = $2,
            replied_at = NOW(),
            status = $3
-       WHERE id = $4 RETURNING *`,
-      [reply_text || null, replied_by, status, req.params.id]
+       WHERE id = $4 AND temple_id = $5 RETURNING *`,
+      [reply_text || null, replied_by, status, messageId, req.templeId]
     );
-    if (!rows[0]) return res.status(404).json({ error: 'Message not found' });
+    if (!rows[0]) return res.status(404).json(NOT_FOUND_BODY);
 
     const msg = rows[0];
     if (reply_text) {
@@ -245,18 +275,21 @@ router.patch('/messages/:id/reply', requireAuth, enforceTenantScope, requireModu
 
 router.patch('/messages/:id/assign', requireAuth, enforceTenantScope, requireModule('communications'), requireAdminPermission('Communications', 'edit'), async (req, res, next) => {
   try {
+    const messageId = parsePositiveInt(req.params.id);
+    if (!messageId) return res.status(404).json(NOT_FOUND_BODY);
+
     const { assigned_to } = req.body || {};
     const { rows } = await query(
       `UPDATE seva_messages SET assigned_to = $1 WHERE id = $2 AND temple_id = $3 RETURNING *`,
-      [assigned_to || null, req.params.id, req.templeId]
+      [assigned_to || null, messageId, req.templeId]
     );
-    if (!rows[0]) return res.status(404).json({ error: 'Message not found' });
+    if (!rows[0]) return res.status(404).json(NOT_FOUND_BODY);
     await writeAuditLog(req, {
-      action: 'darshan.updated',
-      entityType: 'live_darshan_updates',
-      entityId: temple_id,
-      templeId: temple_id,
-      newValue: { darshan_status, queue_wait_mins, next_aarti_name, next_aarti_time },
+      action: 'seva_message.assigned',
+      entityType: 'seva_messages',
+      entityId: String(rows[0].id),
+      templeId: req.templeId,
+      newValue: { assigned_to: rows[0].assigned_to },
     });
 
     res.json(rows[0]);
@@ -280,7 +313,7 @@ router.post('/darshan/schedule', requireAuth, enforceTenantScope, requireModule(
   }
 });
 
-router.get('/darshan/scheduled', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.get('/darshan/scheduled', requireAuth, enforceTenantScope, requireModule('communications'), requireAdminPermission('Communications', 'view'), async (req, res, next) => {
   try {
     const { rows } = await query(
       `SELECT * FROM scheduled_darshan_updates WHERE temple_id = $1 ORDER BY scheduled_for ASC LIMIT 10`,
