@@ -487,7 +487,7 @@ router.get('/accountant-home', requireAdminPermission('Finance Ledger', 'view'),
 
       const anomalies = [];
       for (const dc of dayCloseRes.rows) {
-        const variance = Number(dc.actual_cash || 0) - Number(dc.expected_cash || 0);
+        const variance = Number(dc.counted_cash || 0) - Number(dc.expected_cash || 0);
         if (Math.abs(variance) > 0) {
           anomalies.push({
             id: `dc-${dc.id}`,

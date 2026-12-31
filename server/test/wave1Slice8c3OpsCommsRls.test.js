@@ -304,8 +304,10 @@ describe('Wave 1 — Slice 8c-3: operations, templeOps & communications under NO
     assert.equal(truth.data.temple_id, temple1);
 
     const extras = await reqJson('GET', '/api/admin/command-extras', { token: tokens.admin });
-    assert.equal(extras.status, 200, 'annadhanam_batches guard must prevent 25P02 aborted txn');
-    assert.deepEqual(extras.data.annadhanamToday, { served: 0, planned: 0 });
+    assert.equal(extras.status, 200, 'annadhanam_logs query must succeed cleanly');
+    assert.equal(typeof extras.data.annadhanamToday?.served, 'number');
+    assert.ok(extras.data.annadhanamToday.served >= 0);
+    assert.equal(extras.data.annadhanamToday.planned, 0);
 
     const bBad = await reqJson('POST', '/api/bookings', {
       token: tokens.counter,
@@ -391,12 +393,11 @@ describe('Wave 1 — Slice 8c-3: operations, templeOps & communications under NO
     const pubPanch = await reqJson('GET', `/api/panchangam?templeId=${temple1}`);
     assert.equal(pubPanch.status, 200);
 
-    // Flag unauthenticated POST /donations hitting 42501 under NOBYPASSRLS
+    // Unauthenticated POST /donations is now rejected at auth middleware (401)
     const unauthDon = await reqJson('POST', '/api/donations', {
       body: { temple_id: temple1, donor_name: 'Unauth', amount: 100 },
     });
-    assert.equal(unauthDon.status, 500);
-    assert.equal(unauthDon.data.code, '42501', 'unauthenticated POST /donations must fail closed under NOBYPASSRLS');
+    assert.equal(unauthDon.status, 401, 'unauthenticated POST /donations must return 401');
   });
 
   it('templeOps: festivals, devotee registration, inventory movement & immutable trigger under NOBYPASSRLS', async () => {

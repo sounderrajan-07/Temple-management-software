@@ -500,14 +500,14 @@ router.get('/admin/command-extras', requireAuth, enforceTenantScope, requireAdmi
          ORDER BY day ASC`,
         [templeId]
       );
-      // Guard optional legacy table name so missing table never aborts transaction (25P02).
-      const hasBatches = (await client.query(`SELECT to_regclass('public.annadhanam_batches') IS NOT NULL AS exists`)).rows[0]?.exists;
-      const annRes = hasBatches
+      // Guard optional annadhanam_logs table so missing table never aborts transaction (25P02).
+      const hasAnnLogs = (await client.query(`SELECT to_regclass('public.annadhanam_logs') IS NOT NULL AS exists`)).rows[0]?.exists;
+      const annRes = hasAnnLogs
         ? await client.query(
-            `SELECT COALESCE(SUM(meals_served), 0)::int AS served,
-                    COALESCE(SUM(meals_planned), 0)::int AS planned
-             FROM annadhanam_batches
-             WHERE temple_id = $1 AND batch_date = CURRENT_DATE`,
+            `SELECT COALESCE(SUM(meal_count), 0)::int AS served,
+                    0::int AS planned
+             FROM annadhanam_logs
+             WHERE temple_id = $1 AND service_date = CURRENT_DATE`,
             [templeId]
           )
         : { rows: [{ served: 0, planned: 0 }] };
@@ -1320,21 +1320,37 @@ router.post('/bookings', requireAuth, blockFinanceDuringImpersonation, async (re
   }
 });
 
-router.patch('/bookings/:id/status', requireAuth, enforceTenantScope, requireModule('bookings'), requireAdminPermission('Bookings', 'edit'), async (req, res, next) => {
+router.patch('/bookings/:id/status', requireAuth, enforceTenantScope, blockFinanceDuringImpersonation, requireModule('bookings'), requireAdminPermission('Bookings', 'edit'), async (req, res, next) => {
   try {
-    const { status, refund_amount = 0, refund_reason = '' } = req.body;
+    const { status, refund_amount = 0, refund_reason = '' } = req.body || {};
+    const refundCheck = parseNonNegativePaise(refund_amount, 'refund_amount');
+    if (!refundCheck.ok) {
+      return res.status(422).json({ error: refundCheck.error, code: 'INVALID_AMOUNT' });
+    }
     const pool = await getPgPool();
     const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
       const oldRes = await client.query(`SELECT * FROM bookings WHERE id = $1 AND temple_id = $2`, [req.params.id, req.templeId]);
-      if (!oldRes.rows[0]) return null;
+      if (!oldRes.rows[0]) return { status: 404, body: { error: 'Booking not found' } };
 
+      const maxRefundPaise = amountToPaise(oldRes.rows[0].amount || 0);
+      if (refundCheck.paise > maxRefundPaise) {
+        return {
+          status: 422,
+          body: {
+            error: `refund_amount cannot exceed booking amount (${paiseToDecimal(maxRefundPaise)})`,
+            code: 'REFUND_EXCEEDS_AMOUNT',
+          },
+        };
+      }
+
+      const refundDec = paiseToDecimal(refundCheck.paise);
       const { rows } = await client.query(
         `UPDATE bookings
          SET status = $1,
              refund_amount = COALESCE($2, refund_amount),
              refund_reason = COALESCE(NULLIF($3, ''), refund_reason)
          WHERE id = $4 AND temple_id = $5 RETURNING *`,
-        [status, Number(refund_amount || 0), String(refund_reason || ''), req.params.id, req.templeId]
+        [status, refundDec, String(refund_reason || ''), req.params.id, req.templeId]
       );
       const updated = rows[0];
 
@@ -1371,11 +1387,9 @@ router.patch('/bookings/:id/status', requireAuth, enforceTenantScope, requireMod
           waitlistNotified = wl.booking_code;
         }
       }
-      return { ...updated, waitlistNotified };
+      return { status: 200, body: { ...updated, waitlistNotified } };
     });
-    if (!result) return res.status(404).json({ error: 'Booking not found' });
-
-    res.json(result);
+    res.status(result.status).json(result.body);
   } catch (err) {
     next(err);
   }
@@ -1449,7 +1463,7 @@ router.patch('/bookings/:id/assign-priest', requireAuth, enforceTenantScope, req
   }
 });
 
-router.post('/bookings/bulk', requireAuth, enforceTenantScope, requireModule('bookings'), requireAdminPermission('Bookings', 'edit'), async (req, res, next) => {
+router.post('/bookings/bulk', requireAuth, enforceTenantScope, blockFinanceDuringImpersonation, requireModule('bookings'), requireAdminPermission('Bookings', 'edit'), async (req, res, next) => {
   try {
     const { ids = [], action } = req.body;
     if (!Array.isArray(ids) || !ids.length) return res.status(400).json({ error: 'No booking IDs selected' });
@@ -1745,71 +1759,113 @@ router.get('/donations', requireAuth, enforceTenantScope, requireAdminPermission
   }
 });
 
-router.post('/donations', blockFinanceDuringImpersonation, async (req, res, next) => {
+router.post('/donations', requireAuth, enforceTenantScope, blockFinanceDuringImpersonation, requireAdminPermission('Donations', 'create'), async (req, res, next) => {
   try {
-    const { temple_id = 1, devotee_id = null, festival_id = null, donor_name, donor_phone, donor_email, cause = 'Daily Annadhanam', amount, payment_method = 'UPI', is_80g = true, is_anonymous = false, show_on_donor_wall = false, sponsor_date = null, message } = req.body;
-    if ((!donor_name && !is_anonymous) || !amount || Number(amount) <= 0) {
+    const templeId = req.templeId;
+    const {
+      devotee_id = null,
+      festival_id = null,
+      donor_name,
+      donor_phone,
+      donor_email,
+      cause = 'Daily Annadhanam',
+      amount,
+      payment_method = 'UPI',
+      is_80g = true,
+      is_anonymous = false,
+      show_on_donor_wall = false,
+      sponsor_date = null,
+      message,
+    } = req.body || {};
+
+    if (!donor_name && !is_anonymous) {
       return res.status(400).json({ error: 'Donor name and valid amount are required' });
     }
-    const finalDonorName = is_anonymous ? 'Anonymous Devotee' : donor_name;
-    const templeRes = await query(`SELECT * FROM temples WHERE id = $1 LIMIT 1`, [temple_id]);
-    const templeRow = templeRes.rows[0];
-    const mergedSettings = templeRow ? buildMergedTempleSettings(templeRow) : null;
-    const rt = mergedSettings?.receipts_tax || { receipt_prefix: 'TMP', next_receipt_number: 1001, receipt_template_lang: 'bilingual' };
-    const prefix = String(rt.receipt_prefix || 'TMP').trim().toUpperCase();
-    const seqNum = Number(rt.next_receipt_number || 1001);
-    const receiptNo = `${prefix}-${seqNum}`;
+    const amtCheck = parseNonNegativePaise(amount, 'amount');
+    if (!amtCheck.ok || amtCheck.paise <= 0) {
+      return res.status(400).json({ error: 'Donor name and valid positive amount are required' });
+    }
+    const amountDec = paiseToDecimal(amtCheck.paise);
+    const finalDonorName = is_anonymous ? 'Anonymous Devotee' : String(donor_name).trim();
 
-    // Increment next_receipt_number in temple_settings + receipt_tax_settings
-    if (templeRow) {
+    const pool = await getPgPool();
+    const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const templeRes = await client.query(`SELECT * FROM temples WHERE id = $1 LIMIT 1`, [templeId]);
+      const templeRow = templeRes.rows[0];
+      if (!templeRow) return { status: 404, body: NOT_FOUND_BODY };
+
+      const mergedSettings = buildMergedTempleSettings(templeRow);
+      const rt = mergedSettings?.receipts_tax || { receipt_prefix: 'TMP', next_receipt_number: 1001, receipt_template_lang: 'bilingual' };
+      const prefix = String(rt.receipt_prefix || 'TMP').trim().toUpperCase();
+      const seqNum = Number(rt.next_receipt_number || 1001);
+      const receiptNo = `${prefix}-${seqNum}`;
+
+      // Increment next_receipt_number in temple_settings + receipt_tax_settings
       const nextStored = { ...(templeRow.temple_settings || {}) };
       nextStored.receipts_tax = { ...(nextStored.receipts_tax || {}), receipt_prefix: prefix, next_receipt_number: seqNum + 1 };
       const nextRt = { ...(templeRow.receipt_tax_settings || {}), receipt_prefix: prefix, next_receipt_number: seqNum + 1 };
-      await query(
+      await client.query(
         `UPDATE temples SET temple_settings = $1::jsonb, receipt_tax_settings = $2::jsonb WHERE id = $3`,
-        [JSON.stringify(nextStored), JSON.stringify(nextRt), temple_id]
+        [JSON.stringify(nextStored), JSON.stringify(nextRt), templeId]
       );
-    }
 
-    const { rows } = await query(
-      `INSERT INTO donations (temple_id, receipt_no, devotee_id, festival_id, donor_name, donor_phone, donor_email, cause, amount, payment_method, is_80g, is_anonymous, show_on_donor_wall, sponsor_date, message)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
-      [temple_id, receiptNo, devotee_id || null, festival_id || null, finalDonorName, donor_phone || null, donor_email || null, cause, amount, payment_method, is_80g, Boolean(is_anonymous), Boolean(show_on_donor_wall), sponsor_date || null, message || null]
-    );
-    const donation = rows[0];
+      const { rows } = await client.query(
+        `INSERT INTO donations (temple_id, receipt_no, devotee_id, festival_id, donor_name, donor_phone, donor_email, cause, amount, payment_method, is_80g, is_anonymous, show_on_donor_wall, sponsor_date, message)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
+        [templeId, receiptNo, devotee_id || null, festival_id || null, finalDonorName, donor_phone || null, donor_email || null, cause, amountDec, payment_method, Boolean(is_80g), Boolean(is_anonymous), Boolean(show_on_donor_wall), sponsor_date || null, message || null]
+      );
+      const donation = rows[0];
 
-    await query(
-      `INSERT INTO ledger_entries (temple_id, entry_date, entry_type, category, description, reference_code, amount, payment_mode, status)
-       VALUES ($1, CURRENT_DATE, 'income', 'Donations (80G)', $2, $3, $4, $5, 'reconciled')`,
-      [temple_id, `${cause} — ${finalDonorName}`, receiptNo, amount, payment_method]
-    );
+      await client.query(
+        `INSERT INTO ledger_entries (temple_id, entry_date, entry_type, category, description, reference_code, amount, payment_mode, created_by_user_id, created_by_email, status)
+         VALUES ($1, CURRENT_DATE, 'income', 'Donations (80G)', $2, $3, $4, $5, $6, $7, 'reconciled')`,
+        [templeId, `${cause} — ${finalDonorName}`, receiptNo, amountDec, payment_method, req.user.id ?? null, req.user.email ?? null]
+      );
 
-    const tplLang = rt.receipt_template_lang || 'bilingual';
-    const preview =
-      tplLang === 'ta'
-        ? `நன்றி ${finalDonorName}! உங்கள் ₹${amount} காணிக்கை (${cause}). ரசீது: ${receiptNo}.`
-        : tplLang === 'bilingual'
-        ? `Namaste ${finalDonorName}! Thank you for your ₹${amount} offering toward ${cause}. Receipt: ${receiptNo}. / நன்றி ${finalDonorName}! உங்கள் ₹${amount} காணிக்கை ரசீது: ${receiptNo}.`
-        : `Namaste ${finalDonorName}! Thank you for your ₹${amount} offering toward ${cause}. Receipt: ${receiptNo}.`;
-    await query(
-      `INSERT INTO notification_logs (temple_id, recipient_name, recipient_phone, channel, template_name, message_preview, status)
-       VALUES ($1, $2, $3, 'WhatsApp', 'donation_80g_receipt', $4, 'delivered')`,
-      [temple_id, finalDonorName, String(donor_phone || 'N/A').slice(0, 30), preview]
-    );
+      await writeAuditLog(
+        req,
+        {
+          action: 'donation.created',
+          entityType: 'donation',
+          entityId: String(donation.id),
+          templeId,
+          newValue: { receipt_no: receiptNo, amount: amountDec, cause, payment_method, is_80g: Boolean(is_80g) },
+        },
+        { client, rethrow: true }
+      );
 
-    res.status(201).json({
-      donation,
-      notificationPreview: preview,
-      receiptMeta: {
-        templeName: templeRow?.name || 'Sri Kapaleeshwarar Temple',
-        templeNameLocal: templeRow?.name_local || '',
-        address: templeRow?.address || '',
-        enable_80g: Boolean(rt.enable_80g),
-        reg_80g_number: rt.reg_80g_number || '',
-        reg_80g_validity: rt.reg_80g_validity || '',
-        templateLang: tplLang,
-      },
+      const tplLang = rt.receipt_template_lang || 'bilingual';
+      const preview =
+        tplLang === 'ta'
+          ? `நன்றி ${finalDonorName}! உங்கள் ₹${amountDec} காணிக்கை (${cause}). ரசீது: ${receiptNo}.`
+          : tplLang === 'bilingual'
+          ? `Namaste ${finalDonorName}! Thank you for your ₹${amountDec} offering toward ${cause}. Receipt: ${receiptNo}. / நன்றி ${finalDonorName}! உங்கள் ₹${amountDec} காணிக்கை ரசீது: ${receiptNo}.`
+          : `Namaste ${finalDonorName}! Thank you for your ₹${amountDec} offering toward ${cause}. Receipt: ${receiptNo}.`;
+      await client.query(
+        `INSERT INTO notification_logs (temple_id, recipient_name, recipient_phone, channel, template_name, message_preview, status)
+         VALUES ($1, $2, $3, 'WhatsApp', 'donation_80g_receipt', $4, 'delivered')`,
+        [templeId, finalDonorName, String(donor_phone || 'N/A').slice(0, 30), preview]
+      );
+
+      return {
+        status: 201,
+        body: {
+          donation,
+          notificationPreview: preview,
+          receiptMeta: {
+            templeName: templeRow.name || 'Sri Kapaleeshwarar Temple',
+            templeNameLocal: templeRow.name_local || '',
+            address: templeRow.address || '',
+            enable_80g: Boolean(rt.enable_80g),
+            reg_80g_number: rt.reg_80g_number || '',
+            reg_80g_validity: rt.reg_80g_validity || '',
+            templateLang: tplLang,
+          },
+        },
+      };
     });
+
+    res.status(result.status).json(result.body);
   } catch (err) {
     next(err);
   }

@@ -128,26 +128,34 @@ export default function DevoteeMobilePage() {
 
   async function handleDonate(e) {
     e.preventDefault();
-    const donorName = user?.full_name || guestDonorName.trim();
-    if (!donorName) return;
-    const res = await api.post('/donations', {
-      donor_name: donorName,
-      donor_phone: user?.phone || undefined,
-      donor_email: user?.email || undefined,
-      cause,
-      amount: Number(amount),
-      payment_method: method,
-      is_80g: true,
-      show_on_donor_wall: Boolean(showOnWall),
-      sponsor_date: cause === 'Daily Annadhanam' ? sponsorDate : null,
-    });
-    if (cause === 'Daily Annadhanam') {
-      setSponsorReceipt({ ...res.donation, sponsor_date: sponsorDate });
+    if (!user) {
+      showToast('Please sign in or visit the temple counter to complete a donation.');
+      setTab('login');
+      return;
     }
-    showToast(`Offering received! Receipt: ${res.donation.receipt_no}`);
-    if (!user) setGuestDonorName('');
-    loadPublic();
-    loadDevotee();
+    const donorName = user.full_name || guestDonorName.trim();
+    if (!donorName) return;
+    try {
+      const res = await api.post('/donations', {
+        donor_name: donorName,
+        donor_phone: user?.phone || undefined,
+        donor_email: user?.email || undefined,
+        cause,
+        amount: Number(amount),
+        payment_method: method,
+        is_80g: true,
+        show_on_donor_wall: Boolean(showOnWall),
+        sponsor_date: cause === 'Daily Annadhanam' ? sponsorDate : null,
+      });
+      if (cause === 'Daily Annadhanam') {
+        setSponsorReceipt({ ...res.donation, sponsor_date: sponsorDate });
+      }
+      showToast(`Offering received! Receipt: ${res.donation.receipt_no}`);
+      loadPublic();
+      loadDevotee();
+    } catch (err) {
+      showToast(err?.message || 'Online donations are currently recorded at the temple counter.');
+    }
   }
 
   async function handleBookSeva(e) {
@@ -196,12 +204,18 @@ export default function DevoteeMobilePage() {
   }
 
   async function handleRepeatBooking(bookingId) {
-    const res = await api.post(`/devotee/repeat-booking/${bookingId}`, {});
-    localStorage.setItem('templeos_offline_pass', JSON.stringify(res.booking));
-    setOfflinePass(res.booking);
-    showToast(`1-Tap Repeat Confirmed: ${res.booking.booking_code}`);
-    loadDevotee();
-    setTab('pass');
+    try {
+      const res = await api.post(`/devotee/repeat-booking/${bookingId}`, {});
+      const bk = res.booking;
+      const amtLabel = bk?.amount !== undefined ? formatINR(bk.amount) : '';
+      localStorage.setItem('templeos_offline_pass', JSON.stringify(bk));
+      setOfflinePass(bk);
+      showToast(`Repeat booking ${bk.booking_code} saved (${amtLabel}) — pending payment.`);
+      loadDevotee();
+      setTab('pass');
+    } catch (err) {
+      showToast(err?.message || 'Could not repeat booking. Please try again.');
+    }
   }
 
   async function handleJoinQueue() {

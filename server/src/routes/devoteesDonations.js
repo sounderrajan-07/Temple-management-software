@@ -133,7 +133,7 @@ router.patch('/devotees/:id', requireAuth, enforceTenantScope, requireAdminPermi
 });
 
 // Merge duplicate devotees
-router.post('/devotees/merge', requireAuth, enforceTenantScope, requireAdminPermission('Devotees', 'edit'), async (req, res, next) => {
+router.post('/devotees/merge', requireAuth, enforceTenantScope, blockFinanceDuringImpersonation, requireAdminPermission('Devotees', 'edit'), async (req, res, next) => {
   try {
     const templeId = req.templeId;
     const { primaryId, duplicateId } = req.body || {};
@@ -382,7 +382,7 @@ router.post('/donations/recurring', requireAuth, enforceTenantScope, blockFinanc
   }
 });
 
-router.post('/donations/recurring/send-reminders', requireAuth, enforceTenantScope, requireAdminPermission('Donations', 'edit'), async (req, res, next) => {
+router.post('/donations/recurring/send-reminders', requireAuth, enforceTenantScope, blockFinanceDuringImpersonation, requireAdminPermission('Donations', 'edit'), async (req, res, next) => {
   try {
     const templeId = req.templeId;
     const pool = await getPgPool();

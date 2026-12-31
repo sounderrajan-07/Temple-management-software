@@ -19,6 +19,7 @@ describe('Wave 1 — Slice 8c-4: devoteePortal & staffHomes under NOBYPASSRLS', 
   const rlsRole = `s8c4_rls_${nonce}`;
   const createdUserIds = [];
   const createdBookingIds = [];
+  const createdServiceIds = [];
   const createdDonationIds = [];
   const createdLeaveIds = [];
   const createdQueueIds = [];
@@ -81,10 +82,17 @@ describe('Wave 1 — Slice 8c-4: devoteePortal & staffHomes under NOBYPASSRLS', 
     tokens.counter = signToken(counter, {}, '30m');
     tokens.gate = signToken(gate, {}, '30m');
 
+    const s1 = await pool.query(
+      `INSERT INTO poojas_services (temple_id, name, category, duration_mins, price, is_active)
+       VALUES ($1, $2, 'Daily Seva', 30, 351.00, TRUE) RETURNING id`,
+      [temple1, `S8c4 Own Seva ${nonce}`]
+    );
+    createdServiceIds.push(s1.rows[0].id);
+
     const b1 = await pool.query(
-      `INSERT INTO bookings (temple_id, booking_code, devotee_name, devotee_phone, service_name, booking_date, time_slot, amount, payment_mode, status)
-       VALUES ($1, $2, $3, $4, 'S8c4 Own Seva', CURRENT_DATE, '07:00 AM', 251.00, 'UPI', 'confirmed') RETURNING id`,
-      [temple1, `S8C4-1-${nonce.slice(-4)}`, dev1.full_name, dev1.phone]
+      `INSERT INTO bookings (temple_id, booking_code, service_id, devotee_name, devotee_phone, service_name, booking_date, time_slot, amount, payment_mode, status, created_by_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, CURRENT_DATE, '07:00 AM', 251.00, 'UPI', 'confirmed', $7) RETURNING id`,
+      [temple1, `S8C4-1-${nonce.slice(-4)}`, s1.rows[0].id, dev1.full_name, dev1.phone, `S8c4 Own Seva ${nonce}`, dev1.id]
     );
     ownBookingId = b1.rows[0].id;
     createdBookingIds.push(ownBookingId);
@@ -200,6 +208,9 @@ describe('Wave 1 — Slice 8c-4: devoteePortal & staffHomes under NOBYPASSRLS', 
       if (createdBookingIds.length > 0) {
         await pool.query(`DELETE FROM bookings WHERE id = ANY($1::int[])`, [createdBookingIds]).catch(() => {});
       }
+      if (createdServiceIds.length > 0) {
+        await pool.query(`DELETE FROM poojas_services WHERE id = ANY($1::int[])`, [createdServiceIds]).catch(() => {});
+      }
       if (createdUserIds.length > 0) {
         const delRes = await pool.query(
           `DELETE FROM users u
@@ -280,12 +291,21 @@ describe('Wave 1 — Slice 8c-4: devoteePortal & staffHomes under NOBYPASSRLS', 
     assert.equal(crossRepeat.status, 404);
     assert.equal(crossRepeat.json.code, 'RESOURCE_NOT_FOUND');
 
-    // Document real 42501 gap: repeat-booking inserts premature ledger_entries on devotee roleScope
+    // Same-temple cross-devotee repeat-booking must return uniform 404 RESOURCE_NOT_FOUND
+    const otherRepeat = await reqJson('POST', `/api/devotee/repeat-booking/${otherDevBookingId}`, {
+      token: tokens.dev1,
+    });
+    assert.equal(otherRepeat.status, 404);
+    assert.equal(otherRepeat.json.code, 'RESOURCE_NOT_FOUND');
+
+    // Own repeat-booking now follows Task 5 pending-booking flow (server price, zero ledger_entries)
     const ownRepeat = await reqJson('POST', `/api/devotee/repeat-booking/${ownBookingId}`, {
       token: tokens.dev1,
     });
-    assert.equal(ownRepeat.status, 500);
-    assert.equal(ownRepeat.json.code, '42501', 'devotee repeat-booking ledger_entries insert must fail closed under NOBYPASSRLS');
+    assert.equal(ownRepeat.status, 201);
+    assert.equal(ownRepeat.json.booking.status, 'pending');
+    assert.equal(Number(ownRepeat.json.booking.amount), 351);
+    createdBookingIds.push(ownRepeat.json.booking.id);
   });
 
   it('staffHomes: counter & priest homes, Sankalpam PII masking, role 403s & cross-tenant 404 under NOBYPASSRLS', async () => {

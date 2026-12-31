@@ -288,9 +288,13 @@ export default function PublicWebsitePage() {
 
   async function submitDonation(e) {
     e.preventDefault();
-    const res = await api.post('/donations', { ...donationForm, temple_id: temple?.id || 1, amount: Number(donationForm.amount), payment_method: 'UPI', is_80g: true });
-    setDonationForm({ donor_name: '', donor_phone: '', cause: 'Daily Annadhanam', amount: 1100 });
-    setBannerMsg(`Thank you! 80G Receipt ${res.donation.receipt_no} generated.`);
+    try {
+      const res = await api.post('/donations', { ...donationForm, temple_id: temple?.id || 1, amount: Number(donationForm.amount), payment_method: 'UPI', is_80g: true });
+      setDonationForm({ donor_name: '', donor_phone: '', cause: 'Daily Annadhanam', amount: 1100 });
+      setBannerMsg(`Thank you! 80G Receipt ${res.donation.receipt_no} generated.`);
+    } catch (err) {
+      setBannerMsg(err?.message || 'Online donations are currently recorded at the temple counter.');
+    }
   }
 
   function handleBookSeva(service) {
