@@ -1,0 +1,36 @@
+-- ============================================================================
+-- Wave 2 Template: DEFERRABLE Double-Entry Journal Balance Trigger
+-- ============================================================================
+-- Do NOT run in Wave 0 — `journal_entries` and `journal_lines` belong to Wave 2
+-- ERP double-entry General Ledger (DATABASE.md §5.2).
+--
+-- Attach this constraint trigger once `journal_lines` is created:
+--
+-- CREATE OR REPLACE FUNCTION fn_check_journal_balance()
+-- RETURNS TRIGGER
+-- LANGUAGE plpgsql
+-- AS $$
+-- DECLARE
+--   v_entry_id BIGINT;
+--   v_debit_sum NUMERIC(14,2);
+--   v_credit_sum NUMERIC(14,2);
+-- BEGIN
+--   v_entry_id := COALESCE(NEW.journal_entry_id, OLD.journal_entry_id);
+--   SELECT COALESCE(SUM(debit_amount), 0), COALESCE(SUM(credit_amount), 0)
+--     INTO v_debit_sum, v_credit_sum
+--     FROM journal_lines
+--     WHERE journal_entry_id = v_entry_id;
+--
+--   IF v_debit_sum <> v_credit_sum THEN
+--     RAISE EXCEPTION 'Unbalanced journal entry %: debit=% credit=%',
+--       v_entry_id, v_debit_sum, v_credit_sum
+--       USING ERRCODE = '23514';
+--   END IF;
+--   RETURN NULL;
+-- END;
+-- $$;
+--
+-- CREATE CONSTRAINT TRIGGER trg_journal_balance_deferred
+--   AFTER INSERT OR UPDATE OR DELETE ON journal_lines
+--   DEFERRABLE INITIALLY DEFERRED
+--   FOR EACH ROW EXECUTE FUNCTION fn_check_journal_balance();
