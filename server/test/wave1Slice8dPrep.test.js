@@ -10,6 +10,7 @@ import { runMigrations } from '../src/db/migrate.js';
 import { withTenantContext } from '../src/db/tenantContext.js';
 import { createV1Router } from '../src/middleware/apiV1.js';
 import { signToken } from '../src/middleware/auth.js';
+import { maskFailedLoginIdentifier } from '../src/routes/auth.js';
 import { getBillingSettings } from '../src/utils/lifecycle.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -306,11 +307,12 @@ describe('Wave 1 — Slice 8d-1: app_runtime cutover readiness & roles.sql parit
       });
       assert.equal(badLogin.status, 401);
 
+      const expectedMasked = maskFailedLoginIdentifier(badEmail);
       const audCheck = await origQuery(
         `SELECT COUNT(*)::int AS cnt FROM audit_logs WHERE action = 'auth.login_failed' AND actor_email = $1`,
-        [badEmail]
+        [expectedMasked]
       );
-      assert.equal(audCheck.rows[0].cnt, 1, 'failed login audit must persist cleanly via auth_log_failed_login (immutable row retained)');
+      assert.equal(audCheck.rows[0].cnt, 1, 'failed login audit must persist masked+HMAC identifier via auth_log_failed_login');
 
       const adminToken = signToken(
         { id: null, email: `s8d_admin_${nonce}@example.test`, role: 'temple_admin', temple_id: 1, full_name: 'S8d Smoke Admin' },

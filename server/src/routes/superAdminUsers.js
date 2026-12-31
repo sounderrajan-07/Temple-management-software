@@ -85,11 +85,44 @@ router.post('/users', requirePlatformPermission('Users', 'can_create'), async (r
   }
 });
 
+const ALLOWED_USER_ROLES = new Set([
+  ...PLATFORM_ROLES,
+  'temple_admin',
+  'accountant',
+  'counter_staff',
+  'priest_coordinator',
+  'priest',
+  'storekeeper',
+  'event_lead',
+  'gate_staff',
+  'volunteer',
+  'comms_coordinator',
+  'devotee',
+]);
+
 // PATCH /api/super/users/:id
 router.patch('/users/:id', requirePlatformPermission('Users', 'can_edit'), async (req, res, next) => {
   try {
     const uid = Number(req.params.id);
-    const { role, is_active, temple_id } = req.body;
+    if (!Number.isInteger(uid) || uid <= 0) {
+      return res.status(404).json({ error: 'User not found', code: 'RESOURCE_NOT_FOUND' });
+    }
+    const { role, is_active, temple_id } = req.body || {};
+    if (role !== undefined && role !== null) {
+      if (typeof role !== 'string' || !ALLOWED_USER_ROLES.has(role.trim())) {
+        return res.status(422).json({ error: 'Invalid user role', code: 'INVALID_USER_ROLE' });
+      }
+    }
+    if (is_active !== undefined && typeof is_active !== 'boolean') {
+      return res.status(422).json({ error: 'is_active must be a boolean', code: 'INVALID_IS_ACTIVE' });
+    }
+    if (temple_id !== undefined && temple_id !== null) {
+      const tid = Number(temple_id);
+      if (!Number.isInteger(tid) || tid <= 0) {
+        return res.status(422).json({ error: 'temple_id must be a positive integer or null', code: 'INVALID_TEMPLE_ID' });
+      }
+    }
+    const cleanRole = typeof role === 'string' ? role.trim() : null;
     const pool = await getPgPool();
 
     const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
@@ -99,7 +132,7 @@ router.patch('/users/:id', requirePlatformPermission('Users', 'can_edit'), async
 
       const isSelf = req.user?.id !== undefined && req.user?.id !== null && Number(uid) === Number(req.user.id);
       if (isSelf) {
-        if (role && role !== oldUser.role) {
+        if (cleanRole && cleanRole !== oldUser.role) {
           return {
             status: 403,
             body: { error: 'You cannot change or demote your own platform role.', code: 'SELF_LOCKOUT_FORBIDDEN' },
@@ -120,7 +153,7 @@ router.patch('/users/:id', requirePlatformPermission('Users', 'can_edit'), async
              temple_id = COALESCE($3, temple_id)
          WHERE id = $4
          RETURNING id, temple_id, full_name, email, phone, role, is_active, two_fa_enabled, last_login_at`,
-        [role || null, is_active ?? null, temple_id !== undefined ? temple_id : null, uid]
+        [cleanRole, is_active ?? null, temple_id !== undefined && temple_id !== null ? Number(temple_id) : null, uid]
       );
 
       await writeAuditLog(

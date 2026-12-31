@@ -6,7 +6,7 @@ import express from 'express';
 import { getDb, getPgPool, closeDb } from '../src/db/pool.js';
 import { runMigrations } from '../src/db/migrate.js';
 import { withTenantContext } from '../src/db/tenantContext.js';
-import authRouter from '../src/routes/auth.js';
+import authRouter, { maskFailedLoginIdentifier } from '../src/routes/auth.js';
 
 describe('Wave 1 — Slice 8a: auth.js Wired to 0009 Lookups & withTenantContext() under NOBYPASSRLS', () => {
   let server;
@@ -347,14 +347,17 @@ describe('Wave 1 — Slice 8a: auth.js Wired to 0009 Lookups & withTenantContext
 
     const ownerClient = await origConnect();
     try {
+      const expectedMasked = maskFailedLoginIdentifier(unknownEmail);
       const failedAudit = await ownerClient.query(
         `SELECT action, actor_user_id, actor_email, temple_id, new_value
          FROM audit_logs
          WHERE actor_email = $1 AND action = 'auth.login_failed'
          ORDER BY id DESC LIMIT 1`,
-        [unknownEmail]
+        [expectedMasked]
       );
       assert.equal(failedAudit.rows.length, 1);
+      assert.ok(!failedAudit.rows[0].actor_email.includes(unknownEmail), 'plaintext email must not be logged');
+      assert.match(failedAudit.rows[0].actor_email, /\[hmac:[0-9a-f]{12}\]$/);
       assert.equal(failedAudit.rows[0].actor_user_id, null);
       assert.equal(failedAudit.rows[0].temple_id, null);
       assert.equal(JSON.stringify(failedAudit.rows[0].new_value).includes('SecretPassword'), false);

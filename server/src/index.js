@@ -30,6 +30,15 @@ app.use(
   cors({
     origin: process.env.CLIENT_URL || true,
     credentials: true,
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'Idempotency-Key',
+      'If-Match',
+      'X-Temple-Id',
+      'X-Organization-Id',
+      'X-Request-Id',
+    ],
     exposedHeaders: [
       'X-Request-Id',
       'ETag',

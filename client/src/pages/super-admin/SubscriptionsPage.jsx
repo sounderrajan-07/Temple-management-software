@@ -1,7 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, formatINR } from '../../api';
 import { Modal } from '../../components/ui';
+
+function genIdempotencyKey() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `idem-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
 
 export default function SubscriptionsPage() {
   const [searchParams] = useSearchParams();
@@ -27,6 +34,19 @@ export default function SubscriptionsPage() {
   const [refundModal, setRefundModal] = useState(null);
   const [refundForm, setRefundForm] = useState({ refund_amount: '', refund_reason: '' });
   const [toast, setToast] = useState('');
+  const renewIdemRef = useRef({ targetId: null, key: null });
+  const refundIdemRef = useRef({ targetId: null, key: null });
+
+  function getActionKey(ref, targetId) {
+    if (ref.current.targetId !== targetId || !ref.current.key) {
+      ref.current = { targetId, key: genIdempotencyKey() };
+    }
+    return ref.current.key;
+  }
+
+  function clearActionKey(ref) {
+    ref.current = { targetId: null, key: null };
+  }
 
   function showToast(msg) {
     setToast(msg);
@@ -56,13 +76,23 @@ export default function SubscriptionsPage() {
 
   async function submitRenew(e) {
     e.preventDefault();
-    await api.post(`/super/subscriptions/${renewModal.id}/renew`, {
-      ...renewForm,
-      amount: Number(renewForm.amount),
-    });
-    setRenewModal(null);
-    load();
-    showToast('Payment recorded, subscription extended & invoice generated!');
+    const idemKey = getActionKey(renewIdemRef, renewModal.id);
+    try {
+      await api.post(
+        `/super/subscriptions/${renewModal.id}/renew`,
+        {
+          ...renewForm,
+          amount: Number(renewForm.amount),
+        },
+        { headers: { 'Idempotency-Key': idemKey } }
+      );
+      clearActionKey(renewIdemRef);
+      setRenewModal(null);
+      load();
+      showToast('Payment recorded, subscription extended & invoice generated!');
+    } catch (err) {
+      showToast(err.message || 'Renewal failed. You can safely retry.');
+    }
   }
 
   async function quickAction(sub, action, body = {}) {
@@ -89,13 +119,23 @@ export default function SubscriptionsPage() {
 
   async function submitRefund(e) {
     e.preventDefault();
-    await api.post(`/super/invoices/${refundModal.id}/refund`, {
-      refund_amount: Number(refundForm.refund_amount),
-      refund_reason: refundForm.refund_reason,
-    });
-    setRefundModal(null);
-    load();
-    showToast('Refund recorded.');
+    const idemKey = getActionKey(refundIdemRef, refundModal.id);
+    try {
+      await api.post(
+        `/super/invoices/${refundModal.id}/refund`,
+        {
+          refund_amount: Number(refundForm.refund_amount),
+          refund_reason: refundForm.refund_reason,
+        },
+        { headers: { 'Idempotency-Key': idemKey } }
+      );
+      clearActionKey(refundIdemRef);
+      setRefundModal(null);
+      load();
+      showToast('Refund recorded.');
+    } catch (err) {
+      showToast(err.message || 'Refund failed. You can safely retry.');
+    }
   }
 
   function exportInvoicesCsv() {
@@ -355,7 +395,7 @@ export default function SubscriptionsPage() {
       {/* Renew / Record Payment Modal */}
       <Modal
         open={Boolean(renewModal)}
-        onClose={() => setRenewModal(null)}
+        onClose={() => { clearActionKey(renewIdemRef); setRenewModal(null); }}
         title={`Renew & Record Payment: ${renewModal?.temple_name || ''}`}
       >
         <form onSubmit={submitRenew} className="flex flex-col gap-3">
@@ -375,7 +415,7 @@ export default function SubscriptionsPage() {
           <input type="text" aria-label="Payment reference or UTR number" placeholder="Reference / UTR #" value={renewForm.payment_ref} onChange={(e) => setRenewForm({ ...renewForm, payment_ref: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline" />
           <input type="date" aria-label="Payment date" value={renewForm.payment_date} onChange={(e) => setRenewForm({ ...renewForm, payment_date: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline" />
           <div className="flex justify-end gap-2 mt-2">
-            <button type="button" onClick={() => setRenewModal(null)} className="px-4 py-2 min-h-[44px] rounded-DEFAULT border border-outline">Cancel</button>
+            <button type="button" onClick={() => { clearActionKey(renewIdemRef); setRenewModal(null); }} className="px-4 py-2 min-h-[44px] rounded-DEFAULT border border-outline">Cancel</button>
             <button type="submit" className="px-4 py-2 min-h-[44px] rounded-DEFAULT bg-primary text-on-primary font-label">Record &amp; Extend</button>
           </div>
         </form>
@@ -425,14 +465,14 @@ export default function SubscriptionsPage() {
       {/* Refund Modal */}
       <Modal
         open={Boolean(refundModal)}
-        onClose={() => setRefundModal(null)}
+        onClose={() => { clearActionKey(refundIdemRef); setRefundModal(null); }}
         title={`Record Refund: ${refundModal?.invoice_no || ''}`}
       >
         <form onSubmit={submitRefund} className="flex flex-col gap-3">
           <input type="number" aria-label="Refund amount in INR" value={refundForm.refund_amount} onChange={(e) => setRefundForm({ ...refundForm, refund_amount: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline" required />
           <input type="text" aria-label="Refund reason" placeholder="Refund reason *" value={refundForm.refund_reason} onChange={(e) => setRefundForm({ ...refundForm, refund_reason: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline" required />
           <div className="flex justify-end gap-2 mt-2">
-            <button type="button" onClick={() => setRefundModal(null)} className="px-4 py-2 min-h-[44px] rounded-DEFAULT border border-outline">Cancel</button>
+            <button type="button" onClick={() => { clearActionKey(refundIdemRef); setRefundModal(null); }} className="px-4 py-2 min-h-[44px] rounded-DEFAULT border border-outline">Cancel</button>
             <button type="submit" className="px-4 py-2 min-h-[44px] rounded-DEFAULT bg-error text-white font-label">Record Refund</button>
           </div>
         </form>

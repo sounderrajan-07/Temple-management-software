@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { getPgPool } from '../db/pool.js';
 import { withTenantContext } from '../db/tenantContext.js';
-import { signToken, requireAuth, PLATFORM_ROLES } from '../middleware/auth.js';
+import { signToken, requireAuth, PLATFORM_ROLES, resolveJwtSecret } from '../middleware/auth.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
 import { verifyTotp } from '../utils/totp.js';
 import { decryptSecret } from '../utils/secretBox.js';
@@ -41,6 +41,41 @@ function checkTempleAccessStatus(temple) {
   return null;
 }
 
+function getAuditHmacKey() {
+  const key = (process.env.AUDIT_HMAC_SECRET || '').trim();
+  return key || resolveJwtSecret();
+}
+
+/**
+ * Masks failed-login identifiers before writing to immutable `audit_logs.actor_email`.
+ * - Valid-looking emails become `a***@d***.tld [hmac:<12hex>]`.
+ * - Non-email input (e.g., an accidentally pasted password) becomes `[redacted] [hmac:<12hex>]`.
+ */
+export function maskFailedLoginIdentifier(rawInput) {
+  const trimmed = String(rawInput ?? '').trim();
+  if (!trimmed) return 'anonymous';
+  const normalized = trimmed.toLowerCase();
+  const mac = crypto
+    .createHmac('sha256', getAuditHmacKey())
+    .update(normalized, 'utf8')
+    .digest('hex')
+    .slice(0, 12);
+
+  const atIdx = normalized.indexOf('@');
+  if (atIdx > 0 && atIdx === normalized.lastIndexOf('@') && atIdx < normalized.length - 1) {
+    const local = normalized.slice(0, atIdx);
+    const domain = normalized.slice(atIdx + 1);
+    const dotIdx = domain.lastIndexOf('.');
+    if (dotIdx > 0 && dotIdx < domain.length - 1 && !/\s/.test(normalized)) {
+      const tld = domain.slice(dotIdx + 1).slice(0, 16);
+      const maskedLocal = `${local[0]}***`;
+      const maskedDomain = `${domain[0]}***.${tld}`;
+      return `${maskedLocal}@${maskedDomain} [hmac:${mac}]`.slice(0, 140);
+    }
+  }
+  return `[redacted] [hmac:${mac}]`;
+}
+
 function getClientIp(req) {
   return (
     (typeof req.headers['x-forwarded-for'] === 'string'
@@ -57,10 +92,11 @@ router.post('/login', authLimiter, async (req, res, next) => {
     const ip = getClientIp(req);
     const pool = await getPgPool();
 
+    const maskedIdentifier = maskFailedLoginIdentifier(email);
     const { rows } = await pool.query('SELECT * FROM public.auth_lookup_user_by_email($1)', [email]);
     const user = rows[0];
     if (!user) {
-      await pool.query('SELECT public.auth_log_failed_login($1, $2, $3)', [email, 'unknown_email', ip]);
+      await pool.query('SELECT public.auth_log_failed_login($1, $2, $3)', [maskedIdentifier, 'unknown_email', ip]);
       return res.status(401).json({ error: 'Invalid credentials' });
     }
     if (!user.is_active) {
@@ -69,7 +105,7 @@ router.post('/login', authLimiter, async (req, res, next) => {
 
     const valid = await bcrypt.compare(password, user.password_hash);
     if (!valid) {
-      await pool.query('SELECT public.auth_log_failed_login($1, $2, $3)', [email, 'invalid_password', ip]);
+      await pool.query('SELECT public.auth_log_failed_login($1, $2, $3)', [maskedIdentifier, 'invalid_password', ip]);
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 

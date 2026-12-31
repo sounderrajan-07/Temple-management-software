@@ -20,7 +20,19 @@ export async function allocateInvoiceNumber({ client = null } = {}) {
   const exec = client ? client.query.bind(client) : query;
   const cfg = await getBillingSettings({ client });
   const prefix = cfg.invoice_prefix || 'INV';
-  const num = Number(cfg.next_invoice_number || 1001);
+  const year = new Date().getFullYear();
+  const invPrefix = `${prefix}-${year}-`;
+
+  // Guard against counter drift behind existing invoices (e.g., seeded INV-YYYY-1001..1003).
+  const maxRes = await exec(
+    `SELECT COALESCE(MAX(CAST(SUBSTRING(invoice_no FROM '[0-9]+$') AS INTEGER)), 0) AS max_seq
+     FROM platform_invoices
+     WHERE invoice_no LIKE $1 AND invoice_no ~ ('^' || $2 || '[0-9]+$')`,
+    [`${invPrefix}%`, invPrefix]
+  );
+  const maxExisting = Number(maxRes.rows[0]?.max_seq || 0);
+  const cfgNum = Number(cfg.next_invoice_number || 1001);
+  const num = Math.max(cfgNum, maxExisting + 1);
   const nextCfg = { ...cfg, next_invoice_number: num + 1 };
   await exec(
     `INSERT INTO platform_settings (key, value, updated_by, updated_at)
@@ -28,7 +40,7 @@ export async function allocateInvoiceNumber({ client = null } = {}) {
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
     [JSON.stringify(nextCfg)]
   );
-  return `${prefix}-${new Date().getFullYear()}-${num}`;
+  return `${invPrefix}${num}`;
 }
 
 /**
