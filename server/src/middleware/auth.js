@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
-import { query } from '../db/pool.js';
+import { getPgPool, query } from '../db/pool.js';
+import { withTenantContext, tenantContextFromReq } from '../db/tenantContext.js';
 import { isModuleEnabled } from '../utils/templeConfig.js';
 import { isNonDevEnv } from '../utils/secretBox.js';
 
@@ -146,7 +147,15 @@ export function requireModule(moduleKey) {
     try {
       const tid = req.templeId || req.user?.temple_id;
       if (!tid) return next();
-      const enabled = await isModuleEnabled(tid, moduleKey);
+      let enabled;
+      if (req.user) {
+        const pool = await getPgPool();
+        enabled = await withTenantContext(pool, tenantContextFromReq(req), (client) =>
+          isModuleEnabled(tid, moduleKey, { client })
+        );
+      } else {
+        enabled = await isModuleEnabled(tid, moduleKey);
+      }
       if (!enabled) {
         return res.status(403).json({
           error: `Module "${moduleKey}" is disabled for this temple. Contact Super Admin.`,
@@ -194,26 +203,29 @@ export function requireAdminPermission(moduleName, action = 'view') {
       }
 
       const templeId = req.templeId || req.user?.temple_id || null;
-      // Resolve with precedence: temple override -> org default -> system default.
-      const { rows } = await query(
-        `SELECT rp.can_view, rp.can_create, rp.can_edit, rp.can_delete, rp.can_approve, rp.can_export
-         FROM role_permissions rp
-         LEFT JOIN temples t ON t.id = $3
-         WHERE rp.role_name = $1
-           AND (rp.module = $2 OR rp.module_key = $2)
-           AND (
-             (rp.temple_id = $3 AND $3 IS NOT NULL)
-             OR (rp.organization_id = t.organization_id AND rp.temple_id IS NULL AND t.organization_id IS NOT NULL)
-             OR (rp.organization_id IS NULL AND rp.temple_id IS NULL)
-           )
-         ORDER BY
-           CASE
-             WHEN rp.temple_id = $3 THEN 0
-             WHEN rp.organization_id = t.organization_id AND rp.temple_id IS NULL THEN 1
-             ELSE 2
-           END ASC
-         LIMIT 1`,
-        [req.user.role, moduleName, templeId ? Number(templeId) : null]
+      const pool = await getPgPool();
+      // Resolve with precedence inside RLS context: temple override -> org default -> system default.
+      const { rows } = await withTenantContext(pool, tenantContextFromReq(req), (client) =>
+        client.query(
+          `SELECT rp.can_view, rp.can_create, rp.can_edit, rp.can_delete, rp.can_approve, rp.can_export
+           FROM role_permissions rp
+           LEFT JOIN temples t ON t.id = $3
+           WHERE rp.role_name = $1
+             AND (rp.module = $2 OR rp.module_key = $2)
+             AND (
+               (rp.temple_id = $3 AND $3 IS NOT NULL)
+               OR (rp.organization_id = t.organization_id AND rp.temple_id IS NULL AND t.organization_id IS NOT NULL)
+               OR (rp.organization_id IS NULL AND rp.temple_id IS NULL)
+             )
+           ORDER BY
+             CASE
+               WHEN rp.temple_id = $3 THEN 0
+               WHEN rp.organization_id = t.organization_id AND rp.temple_id IS NULL THEN 1
+               ELSE 2
+             END ASC
+           LIMIT 1`,
+          [req.user.role, moduleName, templeId ? Number(templeId) : null]
+        )
       );
       const row = rows[0];
       if (!row) {
@@ -286,11 +298,22 @@ export async function requireAuth(req, res, next) {
           code: 'SUPPORT_GRANT_INVALID',
         });
       }
-      const grantRes = await query(
-        `SELECT id, temple_id, approved_by, assigned_exec_id, otp_verified_at, finance_locked, expires_at, revoked_at
-         FROM support_grants
-         WHERE id = $1`,
-        [grantId]
+      const pool = await getPgPool();
+      const grantRes = await withTenantContext(
+        pool,
+        {
+          roleScope: decoded.temple_id ? 'tenant' : 'platform',
+          templeId: decoded.temple_id ?? null,
+          userId: decoded.id ?? null,
+          supportGrantMode: true,
+        },
+        (client) =>
+          client.query(
+            `SELECT id, temple_id, approved_by, assigned_exec_id, otp_verified_at, finance_locked, expires_at, revoked_at
+             FROM support_grants
+             WHERE id = $1`,
+            [grantId]
+          )
       );
       const grant = grantRes.rows[0];
       if (!grant || grant.revoked_at || new Date(grant.expires_at) <= new Date()) {

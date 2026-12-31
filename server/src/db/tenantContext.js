@@ -1,8 +1,60 @@
 const ALLOWED_ROLE_SCOPES = new Set(['public', 'devotee', 'tenant', 'org', 'platform']);
+const PLATFORM_ROLES = new Set([
+  'super_admin',
+  'platform_admin',
+  'support_executive',
+  'platform_finance',
+  'read_only_auditor',
+]);
 
 function normalizeSetting(value) {
   if (value === null || value === undefined) return '';
   return String(value);
+}
+
+/**
+ * Derives a fail-closed RLS context object from an authenticated Express `req`.
+ * Throws if `req.user` is missing (never defaults to `'platform'`).
+ * Active support grants / impersonation sessions map to tenant scope with
+ * `supportGrantMode: true` so DB-layer FORCE RLS blocks financial writes.
+ */
+export function tenantContextFromReq(req, overrides = {}) {
+  const user = req?.user;
+  if (!user || !user.role) {
+    throw new Error('tenantContextFromReq requires an authenticated req.user');
+  }
+
+  const isSupportSession = Boolean(
+    req.supportGrantMode ||
+      req.supportGrant ||
+      user.impersonated_by ||
+      user.support_grant_id
+  );
+  const isDirectPlatform = PLATFORM_ROLES.has(user.role) && !isSupportSession;
+
+  const roleScope = isDirectPlatform
+    ? 'platform'
+    : user.role === 'devotee'
+    ? 'devotee'
+    : 'tenant';
+
+  const templeId =
+    req.templeId !== undefined && req.templeId !== null
+      ? req.templeId
+      : user.temple_id ?? null;
+  const orgId =
+    req.organizationId !== undefined && req.organizationId !== null
+      ? req.organizationId
+      : user.organization_id ?? null;
+
+  return {
+    roleScope,
+    orgId,
+    templeId,
+    userId: user.id ?? null,
+    supportGrantMode: isSupportSession,
+    ...overrides,
+  };
 }
 
 /**

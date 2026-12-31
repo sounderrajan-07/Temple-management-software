@@ -268,11 +268,14 @@ export async function getGlobalDisabledModules() {
   return Array.isArray(list) ? list : [];
 }
 
-export async function isModuleEnabled(templeId, moduleKey) {
-  const globalDisabled = await getGlobalDisabledModules();
+export async function isModuleEnabled(templeId, moduleKey, { client = null } = {}) {
+  const exec = client ? client.query.bind(client) : query;
+  const globalDisabledRes = await exec(`SELECT value FROM platform_settings WHERE key = 'feature_flags'`);
+  const list = globalDisabledRes.rows[0]?.value?.disabled_modules_global;
+  const globalDisabled = Array.isArray(list) ? list : [];
   if (globalDisabled.includes(moduleKey)) return false;
 
-  const { rows } = await query(`SELECT enabled_modules FROM temples WHERE id = $1`, [Number(templeId)]);
+  const { rows } = await exec(`SELECT enabled_modules FROM temples WHERE id = $1`, [Number(templeId)]);
   if (!rows[0]) return false;
   const mods = rows[0].enabled_modules;
   if (!Array.isArray(mods)) return true;
