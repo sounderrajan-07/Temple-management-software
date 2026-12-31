@@ -1,11 +1,42 @@
 import express from 'express';
 import { query } from '../db/pool.js';
-import { requireAuth, enforceTenantScope } from '../middleware/auth.js';
+import { requireAuth, enforceTenantScope, requireRoles } from '../middleware/auth.js';
 
 const router = express.Router();
 
+const PRIEST_ROLES = ['priest', 'priest_coordinator', 'temple_admin'];
+const COUNTER_ROLES = ['counter_staff', 'accountant', 'temple_admin'];
+
+const FORBIDDEN_PII_FIELDS = new Set([
+  'devotee_phone',
+  'phone',
+  'mobile',
+  'devotee_email',
+  'email',
+  'address',
+  'pan',
+  'pan_number',
+  'amount',
+  'total_amount',
+  'paid_amount',
+  'discount_amount',
+  'refund_amount',
+  'payment_mode',
+  'payment_split',
+]);
+
+function stripSankalpamPii(record) {
+  if (!record || typeof record !== 'object') return record;
+  const clean = {};
+  for (const [key, val] of Object.entries(record)) {
+    if (FORBIDDEN_PII_FIELDS.has(key)) continue;
+    clean[key] = val;
+  }
+  return clean;
+}
+
 // Counter Staff Shift Home
-router.get('/counter/home', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.get('/counter/home', requireAuth, enforceTenantScope, requireRoles(...COUNTER_ROLES), async (req, res, next) => {
   try {
     const templeId = req.templeId;
     const [todayBookingsRes, modesRes, dayCloseRes, servicesRes, darshanRes, pendingExceptionsRes] = await Promise.all([
@@ -44,8 +75,8 @@ router.get('/counter/home', requireAuth, enforceTenantScope, async (req, res, ne
   }
 });
 
-// Priest Today & Week Sanctum Home (least-privilege: NO finance/ledger data)
-router.get('/priest/home', requireAuth, enforceTenantScope, async (req, res, next) => {
+// Priest Today & Week Sanctum Home (least-privilege: NO PII phone/email/address/PAN or finance totals)
+router.get('/priest/home', requireAuth, enforceTenantScope, requireRoles(...PRIEST_ROLES), async (req, res, next) => {
   try {
     const templeId = req.templeId;
     const range = req.query.range === 'week' ? 'week' : 'today';
@@ -56,7 +87,7 @@ router.get('/priest/home', requireAuth, enforceTenantScope, async (req, res, nex
 
     const [poojasRes, queriesRes, rosterRes, priestsRes] = await Promise.all([
       query(
-        `SELECT id, booking_code, service_name, devotee_name, gotra, nakshatra, booking_date, time_slot,
+        `SELECT id, booking_code, service_name, devotee_name, gotra, nakshatra, family_members, booking_date, time_slot,
                 quantity, priest_name, status, sanctum_status, prep_checklist, sankalpa_notes
          FROM bookings
          WHERE temple_id = $1 AND ${dateCond} AND status != 'cancelled'
@@ -71,7 +102,9 @@ router.get('/priest/home', requireAuth, enforceTenantScope, async (req, res, nex
         [templeId]
       ),
       query(
-        `SELECT * FROM staff_schedules_leaves
+        `SELECT id, temple_id, staff_name, role_type, department, specialization, shift_date, shift_slot,
+                duty_note, leave_status, attendance
+         FROM staff_schedules_leaves
          WHERE temple_id = $1 AND shift_date >= CURRENT_DATE - INTERVAL '1 day'
          ORDER BY shift_date ASC LIMIT 15`,
         [templeId]
@@ -84,9 +117,9 @@ router.get('/priest/home', requireAuth, enforceTenantScope, async (req, res, nex
 
     res.json({
       range,
-      poojas: poojasRes.rows,
-      openQueries: queriesRes.rows,
-      roster: rosterRes.rows,
+      poojas: poojasRes.rows.map(stripSankalpamPii),
+      openQueries: queriesRes.rows.map(stripSankalpamPii),
+      roster: rosterRes.rows.map(stripSankalpamPii),
       substitutePriests: priestsRes.rows,
     });
   } catch (err) {
@@ -95,8 +128,12 @@ router.get('/priest/home', requireAuth, enforceTenantScope, async (req, res, nex
 });
 
 // Priest Start / Complete / Prep Checklist Update
-router.patch('/priest/bookings/:id/sanctum-status', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.patch('/priest/bookings/:id/sanctum-status', requireAuth, enforceTenantScope, requireRoles(...PRIEST_ROLES), async (req, res, next) => {
   try {
+    const bookingId = Number(req.params.id);
+    if (!Number.isInteger(bookingId) || bookingId <= 0) {
+      return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
+    }
     const { sanctum_status, prep_checklist } = req.body || {};
     const valid = ['queued', 'in_progress', 'completed'];
     if (sanctum_status && !valid.includes(sanctum_status)) {
@@ -109,9 +146,9 @@ router.patch('/priest/bookings/:id/sanctum-status', requireAuth, enforceTenantSc
            status = CASE WHEN $1 = 'completed' THEN 'completed' ELSE status END
        WHERE id = $3 AND temple_id = $4
        RETURNING id, booking_code, service_name, status, sanctum_status, prep_checklist`,
-      [sanctum_status || null, prep_checklist ? JSON.stringify(prep_checklist) : null, Number(req.params.id), req.templeId]
+      [sanctum_status || null, prep_checklist ? JSON.stringify(prep_checklist) : null, bookingId, req.templeId]
     );
-    if (!rows[0]) return res.status(404).json({ error: 'Booking not found' });
+    if (!rows[0]) return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
     res.json(rows[0]);
   } catch (err) {
     next(err);
@@ -119,7 +156,7 @@ router.patch('/priest/bookings/:id/sanctum-status', requireAuth, enforceTenantSc
 });
 
 // Priest Leave / Substitution Request
-router.post('/priest/leave', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.post('/priest/leave', requireAuth, enforceTenantScope, requireRoles(...PRIEST_ROLES), async (req, res, next) => {
   try {
     const { shift_date, shift_slot = 'Morning (06:00 - 12:30)', substitute_name = '', reason = '' } = req.body || {};
     const { rows } = await query(

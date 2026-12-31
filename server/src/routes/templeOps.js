@@ -1,6 +1,13 @@
 import express from 'express';
-import { query } from '../db/pool.js';
-import { requireAuth, enforceTenantScope, requireModule, requireAdminPermission } from '../middleware/auth.js';
+import { getPgPool, query } from '../db/pool.js';
+import {
+  PLATFORM_ROLES,
+  requireAuth,
+  enforceTenantScope,
+  requireModule,
+  requireAdminPermission,
+  blockFinanceDuringImpersonation,
+} from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -32,8 +39,12 @@ router.get('/ops/festivals', requireAuth, enforceTenantScope, requireModule('fes
   }
 });
 
-router.patch('/ops/festivals/:id', requireAuth, enforceTenantScope, requireModule('festivals'), async (req, res, next) => {
+router.patch('/ops/festivals/:id', requireAuth, enforceTenantScope, requireModule('festivals'), requireAdminPermission('Festivals', 'edit'), async (req, res, next) => {
   try {
+    const festivalId = Number(req.params.id);
+    if (!Number.isInteger(festivalId) || festivalId <= 0) {
+      return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
+    }
     const { title, budget, capacity, poster_url, published, status, schedule, sponsorships, volunteer_duties } = req.body || {};
     const { rows } = await query(
       `UPDATE festivals SET
@@ -57,45 +68,139 @@ router.patch('/ops/festivals/:id', requireAuth, enforceTenantScope, requireModul
         schedule ? JSON.stringify(schedule) : null,
         sponsorships ? JSON.stringify(sponsorships) : null,
         volunteer_duties ? JSON.stringify(volunteer_duties) : null,
-        req.params.id,
+        festivalId,
         req.templeId,
       ]
     );
-    if (!rows[0]) return res.status(404).json({ error: 'Festival not found' });
+    if (!rows[0]) return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
     res.json(rows[0]);
   } catch (err) {
     next(err);
   }
 });
 
-router.post('/ops/festivals/:id/register', async (req, res, next) => {
+const FEST_SERVER_DERIVED_FIELDS = [
+  'amount',
+  'total_amount',
+  'totalAmount',
+  'unit_price',
+  'unitPrice',
+  'price',
+  'tax_amount',
+  'taxAmount',
+  'discount_amount',
+  'discountAmount',
+  'paid_amount',
+  'paidAmount',
+];
+
+const FEST_ALLOWED_STAFF_ROLES = new Set([
+  'temple_admin',
+  'accountant',
+  'counter_staff',
+  'event_lead',
+  'priest_coordinator',
+  'volunteer',
+]);
+
+router.post('/ops/festivals/:id/register', requireAuth, blockFinanceDuringImpersonation, async (req, res, next) => {
+  const forbiddenFields = FEST_SERVER_DERIVED_FIELDS.filter(
+    (field) =>
+      req.body &&
+      Object.prototype.hasOwnProperty.call(req.body, field) &&
+      req.body[field] !== undefined &&
+      req.body[field] !== null
+  );
+  if (forbiddenFields.length > 0) {
+    return res.status(422).json({
+      error: `Pricing and financial totals are computed server-side: ${forbiddenFields.join(', ')}`,
+      code: 'SERVER_DERIVED_FIELD',
+    });
+  }
+
+  const role = req.user.role;
+  if (PLATFORM_ROLES.includes(role) && !req.user.impersonated_by) {
+    return res.status(403).json({
+      error: 'Direct platform writes to tenant routes are forbidden. Use an approved support grant.',
+      code: 'PLATFORM_DIRECT_WRITE_FORBIDDEN',
+    });
+  }
+  const isDevotee = role === 'devotee';
+  if (!isDevotee && !FEST_ALLOWED_STAFF_ROLES.has(role)) {
+    return res.status(403).json({ error: 'Insufficient permissions to register for festival' });
+  }
+
+  const { devotee_name, devotee_phone, members_count = 1 } = req.body || {};
+  if (!devotee_name || !devotee_phone) {
+    return res.status(400).json({ error: 'Devotee name and phone required' });
+  }
+
+  const bodyTempleId = req.body?.temple_id !== undefined ? Number(req.body.temple_id) : null;
+  const temple_id = isDevotee
+    ? Number(bodyTempleId || req.user.temple_id || 1)
+    : Number(req.user.temple_id);
+
+  if (!isDevotee && bodyTempleId !== null && bodyTempleId !== temple_id) {
+    return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
+  }
+
+  const festivalId = Number(req.params.id);
+  if (!Number.isInteger(festivalId) || festivalId <= 0 || !Number.isInteger(temple_id) || temple_id <= 0) {
+    return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
+  }
+
+  const count = Number(members_count);
+  if (!Number.isInteger(count) || count < 1 || count > 100) {
+    return res.status(422).json({ error: 'members_count must be an integer between 1 and 100' });
+  }
+
+  const pool = await getPgPool();
+  const client = await pool.connect();
   try {
-    const { temple_id = 1, devotee_name, devotee_phone, members_count = 1 } = req.body || {};
-    if (!devotee_name || !devotee_phone) return res.status(400).json({ error: 'Devotee name and phone required' });
+    await client.query('BEGIN');
 
-    const fRes = await query(`SELECT * FROM festivals WHERE id = $1 AND temple_id = $2`, [req.params.id, temple_id]);
+    // Lock festival row so concurrent registrations cannot exceed capacity.
+    const fRes = await client.query(
+      `SELECT * FROM festivals WHERE id = $1 AND temple_id = $2 FOR UPDATE`,
+      [festivalId, temple_id]
+    );
     const fest = fRes.rows[0];
-    if (!fest) return res.status(404).json({ error: 'Festival not found' });
+    if (!fest) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
+    }
 
-    const count = Math.max(1, Number(members_count || 1));
     if (Number(fest.registered_count || 0) + count > Number(fest.capacity || 500)) {
+      await client.query('ROLLBACK');
       return res.status(409).json({ error: 'Festival registration capacity reached.' });
     }
 
-    const { rows } = await query(
+    const { rows } = await client.query(
       `INSERT INTO festival_registrations (temple_id, festival_id, devotee_name, devotee_phone, members_count)
        VALUES ($1,$2,$3,$4,$5) RETURNING *`,
       [temple_id, fest.id, devotee_name, devotee_phone, count]
     );
-    await query(`UPDATE festivals SET registered_count = COALESCE(registered_count,0) + $1 WHERE id = $2`, [count, fest.id]);
+    await client.query(
+      `UPDATE festivals SET registered_count = COALESCE(registered_count,0) + $1 WHERE id = $2`,
+      [count, fest.id]
+    );
+
+    await client.query('COMMIT');
     res.status(201).json(rows[0]);
   } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      // Preserve original error
+    }
     next(err);
+  } finally {
+    client.release();
   }
 });
 
-// Priests & Staff Roster / Attendance / Leave
-router.get('/ops/staff-roster', requireAuth, enforceTenantScope, requireModule('priest_staff'), requireAdminPermission('Settings & RBAC', 'view'), async (req, res, next) => {
+// Priests & Staff Roster / Attendance / Leave (domain permission: 'Priest Roster', off 'Settings & RBAC')
+router.get('/ops/staff-roster', requireAuth, enforceTenantScope, requireModule('priest_staff'), requireAdminPermission('Priest Roster', 'view'), async (req, res, next) => {
   try {
     const templeId = req.templeId;
     const [usersRes, rosterRes, assignedBookings] = await Promise.all([
@@ -113,7 +218,7 @@ router.get('/ops/staff-roster', requireAuth, enforceTenantScope, requireModule('
   }
 });
 
-router.post('/ops/staff-roster', requireAuth, enforceTenantScope, requireModule('priest_staff'), requireAdminPermission('Settings & RBAC', 'edit'), async (req, res, next) => {
+router.post('/ops/staff-roster', requireAuth, enforceTenantScope, requireModule('priest_staff'), requireAdminPermission('Priest Roster', 'edit'), async (req, res, next) => {
   try {
     const { staff_name, role_type = 'priest', department = 'Sanctum', specialization = '', shift_date, shift_slot, duty_note = '', leave_status = 'on_duty', attendance = 'present' } = req.body || {};
     if (!staff_name) return res.status(400).json({ error: 'Staff name is required' });
@@ -128,14 +233,18 @@ router.post('/ops/staff-roster', requireAuth, enforceTenantScope, requireModule(
   }
 });
 
-router.patch('/ops/staff-roster/:id/leave', requireAuth, enforceTenantScope, requireAdminPermission('Bookings', 'approve'), async (req, res, next) => {
+router.patch('/ops/staff-roster/:id/leave', requireAuth, enforceTenantScope, requireModule('priest_staff'), requireAdminPermission('Priest Roster', 'approve'), async (req, res, next) => {
   try {
+    const rosterId = Number(req.params.id);
+    if (!Number.isInteger(rosterId) || rosterId <= 0) {
+      return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
+    }
     const { leave_status } = req.body || {};
     const { rows } = await query(
       `UPDATE staff_schedules_leaves SET leave_status = $1 WHERE id = $2 AND temple_id = $3 RETURNING *`,
-      [leave_status, req.params.id, req.templeId]
+      [leave_status, rosterId, req.templeId]
     );
-    if (!rows[0]) return res.status(404).json({ error: 'Roster entry not found' });
+    if (!rows[0]) return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
     res.json(rows[0]);
   } catch (err) {
     next(err);
@@ -176,7 +285,7 @@ router.post('/ops/annadhanam', requireAuth, enforceTenantScope, requireModule('a
 });
 
 // Inventory & Assets
-router.get('/ops/inventory', requireAuth, enforceTenantScope, requireModule('inventory'), requireAdminPermission('Overview', 'view'), async (req, res, next) => {
+router.get('/ops/inventory', requireAuth, enforceTenantScope, requireModule('inventory'), requireAdminPermission('Inventory', 'view'), async (req, res, next) => {
   try {
     const templeId = req.templeId;
     const [itemsRes, movRes] = await Promise.all([
@@ -196,7 +305,7 @@ router.get('/ops/inventory', requireAuth, enforceTenantScope, requireModule('inv
   }
 });
 
-router.post('/ops/inventory', requireAuth, enforceTenantScope, requireModule('inventory'), requireAdminPermission('Settings & RBAC', 'edit'), async (req, res, next) => {
+router.post('/ops/inventory', requireAuth, enforceTenantScope, requireModule('inventory'), requireAdminPermission('Inventory', 'edit'), async (req, res, next) => {
   try {
     const { name, category = 'Pooja Samagri', unit = 'kg', quantity = 0, min_threshold = 10, vendor_name = '', item_type = 'consumable', next_maintenance_date = null } = req.body || {};
     if (!name) return res.status(400).json({ error: 'Item name is required' });
@@ -211,7 +320,7 @@ router.post('/ops/inventory', requireAuth, enforceTenantScope, requireModule('in
   }
 });
 
-router.post('/ops/inventory/:id/move', requireAuth, enforceTenantScope, requireModule('inventory'), requireAdminPermission('Settings & RBAC', 'edit'), async (req, res, next) => {
+router.post('/ops/inventory/:id/move', requireAuth, enforceTenantScope, requireModule('inventory'), requireAdminPermission('Inventory', 'edit'), async (req, res, next) => {
   try {
     const { movement_type = 'out', quantity, reason = '' } = req.body || {};
     const qty = Number(quantity || 0);

@@ -77,12 +77,17 @@ CREATE TABLE IF NOT EXISTS users (
   email VARCHAR(140) NOT NULL UNIQUE,
   phone VARCHAR(30),
   password_hash VARCHAR(255) NOT NULL,
-  role VARCHAR(40) NOT NULL DEFAULT 'devotee' CHECK (role IN ('super_admin', 'platform_admin', 'support_executive', 'platform_finance', 'read_only_auditor', 'temple_admin', 'priest', 'accountant', 'counter_staff', 'devotee')),
+  role VARCHAR(40) NOT NULL DEFAULT 'devotee' CHECK (role IN (
+    'super_admin', 'platform_admin', 'support_executive', 'platform_finance', 'read_only_auditor',
+    'temple_admin', 'accountant', 'counter_staff', 'priest_coordinator', 'priest',
+    'storekeeper', 'event_lead', 'gate_staff', 'volunteer', 'comms_coordinator',
+    'devotee'
+  )),
   preferred_language VARCHAR(10) NOT NULL DEFAULT 'en',
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   must_change_password BOOLEAN NOT NULL DEFAULT FALSE,
   two_fa_enabled BOOLEAN NOT NULL DEFAULT FALSE,
-  two_fa_secret VARCHAR(120),
+  two_fa_secret TEXT,
   last_login_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -209,14 +214,17 @@ CREATE TABLE IF NOT EXISTS temple_drafts (
 
 CREATE TABLE IF NOT EXISTS role_permissions (
   id SERIAL PRIMARY KEY,
+  organization_id INTEGER REFERENCES organizations(id) ON DELETE CASCADE,
+  temple_id INTEGER REFERENCES temples(id) ON DELETE CASCADE,
   role_name VARCHAR(40) NOT NULL,
   module VARCHAR(60) NOT NULL,
+  module_key VARCHAR(64),
   can_view BOOLEAN NOT NULL DEFAULT TRUE,
   can_create BOOLEAN NOT NULL DEFAULT FALSE,
   can_edit BOOLEAN NOT NULL DEFAULT FALSE,
   can_delete BOOLEAN NOT NULL DEFAULT FALSE,
   can_approve BOOLEAN NOT NULL DEFAULT FALSE,
-  UNIQUE(role_name, module)
+  can_export BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 CREATE TABLE IF NOT EXISTS poojas_services (
@@ -687,6 +695,38 @@ CREATE TABLE IF NOT EXISTS virtual_queue_tokens (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS support_grants (
+  id SERIAL PRIMARY KEY,
+  temple_id INTEGER NOT NULL REFERENCES temples(id) ON DELETE CASCADE,
+  approved_by INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  assigned_exec_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  reason TEXT NOT NULL,
+  otp_verified_at TIMESTAMPTZ NULL,
+  finance_locked BOOLEAN NOT NULL DEFAULT TRUE CHECK (finance_locked = TRUE),
+  expires_at TIMESTAMPTZ NOT NULL,
+  revoked_at TIMESTAMPTZ NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT chk_support_grants_distinct_actors CHECK (approved_by <> assigned_exec_id)
+);
+
+CREATE TABLE IF NOT EXISTS idempotency_keys (
+  id BIGSERIAL PRIMARY KEY,
+  scope_key TEXT NOT NULL,
+  method VARCHAR(10) NOT NULL,
+  route_key TEXT NOT NULL,
+  idempotency_key VARCHAR(128) NOT NULL,
+  request_hash VARCHAR(64) NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'in_progress'
+    CHECK (status IN ('in_progress', 'completed')),
+  response_status INTEGER,
+  response_body JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '24 hours'),
+  CONSTRAINT uq_idempotency_scope_route_key
+    UNIQUE (scope_key, method, route_key, idempotency_key)
+);
+
 CREATE INDEX IF NOT EXISTS idx_bookings_temple_date ON bookings(temple_id, booking_date);
 CREATE INDEX IF NOT EXISTS idx_ledger_temple_date ON ledger_entries(temple_id, entry_date);
 CREATE INDEX IF NOT EXISTS idx_seva_messages_temple ON seva_messages(temple_id, status);
@@ -694,3 +734,5 @@ CREATE INDEX IF NOT EXISTS idx_announcements_temple ON announcements(temple_id, 
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_temple ON audit_logs(temple_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_temple_media_temple ON temple_media(temple_id, category);
+CREATE INDEX IF NOT EXISTS idx_support_grants_active_lookup ON support_grants(temple_id, assigned_exec_id, expires_at);
+CREATE INDEX IF NOT EXISTS idx_idempotency_keys_expires_at ON idempotency_keys(expires_at);

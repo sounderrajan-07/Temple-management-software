@@ -5,6 +5,14 @@ import { query } from '../db/pool.js';
 import { PLATFORM_ROLES, requirePlatformPermission, signToken } from '../middleware/auth.js';
 import { writeAuditLog } from '../utils/audit.js';
 import { generateTotpSecret, verifyTotp } from '../utils/totp.js';
+import { encryptSecret, decryptSecret } from '../utils/secretBox.js';
+import { createRateLimiter } from '../middleware/rateLimit.js';
+
+const twoFaLimiter = createRateLimiter({
+  windowMs: Number(process.env.AUTH_RATE_LIMIT_WINDOW_MS || 60_000),
+  max: Number(process.env.AUTH_RATE_LIMIT_MAX || 20),
+  message: 'Too many 2FA attempts. Please try again in a minute.',
+});
 
 const router = express.Router();
 
@@ -143,10 +151,11 @@ router.post('/users/:id/force-logout', requirePlatformPermission('Users', 'can_e
 });
 
 // Self 2FA TOTP Setup & Verify
-router.post('/users/me/2fa/setup', async (req, res, next) => {
+router.post('/users/me/2fa/setup', twoFaLimiter, async (req, res, next) => {
   try {
     const secret = generateTotpSecret();
-    await query(`UPDATE users SET two_fa_secret = $1 WHERE id = $2`, [secret, req.user.id]);
+    const encryptedSecret = encryptSecret(secret);
+    await query(`UPDATE users SET two_fa_secret = $1 WHERE id = $2`, [encryptedSecret, req.user.id]);
     const otpauthUrl = `otpauth://totp/TempleOS:${encodeURIComponent(req.user.email)}?secret=${secret}&issuer=TempleOS`;
     res.json({ secret, otpauthUrl });
   } catch (err) {
@@ -154,11 +163,11 @@ router.post('/users/me/2fa/setup', async (req, res, next) => {
   }
 });
 
-router.post('/users/me/2fa/verify', async (req, res, next) => {
+router.post('/users/me/2fa/verify', twoFaLimiter, async (req, res, next) => {
   try {
     const { code } = req.body;
     const { rows } = await query(`SELECT two_fa_secret FROM users WHERE id = $1`, [req.user.id]);
-    const secret = rows[0]?.two_fa_secret;
+    const { plaintext: secret } = decryptSecret(rows[0]?.two_fa_secret, { allowLegacyPlaintext: true });
     if (!secret || !verifyTotp(secret, code)) {
       return res.status(400).json({ error: 'Invalid 6-digit TOTP code' });
     }

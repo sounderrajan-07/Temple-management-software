@@ -1,6 +1,11 @@
 import express from 'express';
 import { query } from '../db/pool.js';
-import { requireAuth, enforceTenantScope, requireAdminPermission } from '../middleware/auth.js';
+import {
+  requireAuth,
+  enforceTenantScope,
+  requireAdminPermission,
+  blockFinanceDuringImpersonation,
+} from '../middleware/auth.js';
 import { writeAuditLog } from '../utils/audit.js';
 import { buildMergedTempleSettings } from './adminSettings.js';
 
@@ -288,7 +293,7 @@ router.get('/donations/summary', requireAuth, enforceTenantScope, requireAdminPe
   }
 });
 
-router.post('/donations/recurring', requireAuth, enforceTenantScope, requireAdminPermission('Donations', 'create'), async (req, res, next) => {
+router.post('/donations/recurring', requireAuth, enforceTenantScope, blockFinanceDuringImpersonation, requireAdminPermission('Donations', 'create'), async (req, res, next) => {
   try {
     const { devotee_id = null, donor_name, donor_phone, cause = 'Daily Annadhanam', amount, frequency = 'monthly', next_due_date } = req.body || {};
     if (!donor_name || !amount || !next_due_date) {

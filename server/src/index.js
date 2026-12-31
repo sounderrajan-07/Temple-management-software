@@ -4,6 +4,8 @@ import morgan from 'morgan';
 import dotenv from 'dotenv';
 import { initDatabase } from './db/init.js';
 import { optionalAuth } from './middleware/auth.js';
+import { requestIdMiddleware } from './middleware/requestId.js';
+import { createV1Router } from './middleware/apiV1.js';
 import { runSubscriptionLifecycle } from './utils/lifecycle.js';
 import authRoutes from './routes/auth.js';
 import templeRoutes from './routes/temples.js';
@@ -23,7 +25,22 @@ dotenv.config();
 const app = express();
 const PORT = Number(process.env.PORT || 5000);
 
-app.use(cors({ origin: process.env.CLIENT_URL || true, credentials: true }));
+app.use(
+  cors({
+    origin: process.env.CLIENT_URL || true,
+    credentials: true,
+    exposedHeaders: [
+      'X-Request-Id',
+      'ETag',
+      'RateLimit-Limit',
+      'RateLimit-Remaining',
+      'RateLimit-Reset',
+      'Retry-After',
+      'X-Idempotency-Replayed',
+    ],
+  })
+);
+app.use(requestIdMiddleware);
 app.use(express.json({ limit: '2mb' }));
 app.use(morgan('dev'));
 app.use(optionalAuth);
@@ -51,6 +68,10 @@ export function ensureReady() {
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'TempleOS API', timestamp: new Date().toISOString() });
 });
+
+// Scoped /api/v1 foundation (enveloped responses, request_id, uniform 404 masking)
+// Legacy /api/* routes below keep their unwrapped shapes for client/src/api.js compatibility.
+app.use('/api/v1', createV1Router());
 
 app.use('/api', async (req, _res, next) => {
   if (req.path === '/health') return next();

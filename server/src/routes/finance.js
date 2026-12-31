@@ -88,7 +88,7 @@ router.post('/ledger/:id/reverse', blockFinanceDuringImpersonation, requireAdmin
 });
 
 // Block hard delete of settled ledger entries
-router.delete('/ledger/:id', requireAdminPermission('Finance Ledger', 'delete'), async (_req, res) => {
+router.delete('/ledger/:id', blockFinanceDuringImpersonation, requireAdminPermission('Finance Ledger', 'delete'), async (_req, res) => {
   res.status(403).json({
     error: 'Ledger entries cannot be deleted after posting. Create a reversal entry instead.',
   });

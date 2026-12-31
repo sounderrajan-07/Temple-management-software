@@ -474,9 +474,11 @@ export async function initDatabase({ forceReseed = false } = {}) {
   return { seeded: true };
 }
 
-async function seedDemoOperationalData() {
+export async function seedDemoOperationalData() {
   // Never populate demo operational data in production.
-  if (process.env.NODE_ENV === 'production') return;
+  if (process.env.NODE_ENV === 'production') {
+    return { skipped: true, reason: 'production' };
+  }
   try {
     const templeRes = await query('SELECT id FROM temples ORDER BY id ASC LIMIT 1');
     const templeId = templeRes.rows[0]?.id;
