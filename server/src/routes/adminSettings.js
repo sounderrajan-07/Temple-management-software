@@ -1,6 +1,6 @@
 import express from 'express';
-import { getPgPool, query } from '../db/pool.js';
-import { withTenantContext } from '../db/tenantContext.js';
+import { getPgPool } from '../db/pool.js';
+import { withTenantContext, tenantContextFromReq } from '../db/tenantContext.js';
 import { requireAuth, enforceTenantScope, requireAdminPermission } from '../middleware/auth.js';
 import { writeAuditLog } from '../utils/audit.js';
 import { getTempleUsageAndLimits } from '../utils/templeConfig.js';
@@ -281,22 +281,25 @@ router.get(
   async (req, res, next) => {
     try {
       const templeId = req.templeId;
-      const [templeRes, auditRes, usageInfo] = await Promise.all([
-        query(`SELECT * FROM temples WHERE id = $1`, [templeId]),
-        query(
+      const pool = await getPgPool();
+      const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+        const templeRes = await client.query(`SELECT * FROM temples WHERE id = $1`, [templeId]);
+        const temple = templeRes.rows[0];
+        if (!temple) return null;
+        const auditRes = await client.query(
           `SELECT id, actor_email, actor_role, action, entity_type, old_value, new_value, created_at
            FROM audit_logs WHERE temple_id = $1 ORDER BY id DESC LIMIT 20`,
           [templeId]
-        ),
-        getTempleUsageAndLimits(templeId),
-      ]);
-      const temple = templeRes.rows[0];
-      if (!temple) return res.status(404).json({ error: 'Temple not found' });
+        );
+        const usageInfo = await getTempleUsageAndLimits(templeId, { client });
+        return { temple, auditLogs: auditRes.rows, usageInfo };
+      });
+      if (!result) return res.status(404).json({ error: 'Temple not found', code: 'RESOURCE_NOT_FOUND' });
 
       res.json({
-        settings: buildMergedTempleSettings(temple),
-        auditLogs: auditRes.rows,
-        subscription: usageInfo,
+        settings: buildMergedTempleSettings(result.temple),
+        auditLogs: result.auditLogs,
+        subscription: result.usageInfo,
       });
     } catch (err) {
       next(err);
@@ -328,137 +331,147 @@ router.put(
         return res.status(400).json({ error: `Invalid settings section: ${section}` });
       }
 
-      const existingRes = await query(`SELECT * FROM temples WHERE id = $1`, [templeId]);
-      const temple = existingRes.rows[0];
-      if (!temple) return res.status(404).json({ error: 'Temple not found' });
+      const pool = await getPgPool();
+      const updatedTemple = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+        const existingRes = await client.query(`SELECT * FROM temples WHERE id = $1`, [templeId]);
+        const temple = existingRes.rows[0];
+        if (!temple) return null;
 
-      const currentMerged = buildMergedTempleSettings(temple);
-      const oldSectionValue = currentMerged[section];
-      const payload = req.body || {};
+        const currentMerged = buildMergedTempleSettings(temple);
+        const oldSectionValue = currentMerged[section];
+        const payload = req.body || {};
 
-      const stored = { ...(temple.temple_settings || {}) };
-      stored[section] = { ...(stored[section] || {}), ...payload };
-      stored.last_changed = {
-        ...(stored.last_changed || {}),
-        [section]: {
-          by: req.user.email,
-          name: req.user.full_name,
-          at: new Date().toISOString(),
-        },
-      };
+        const stored = { ...(temple.temple_settings || {}) };
+        stored[section] = { ...(stored[section] || {}), ...payload };
+        stored.last_changed = {
+          ...(stored.last_changed || {}),
+          [section]: {
+            by: req.user.email,
+            name: req.user.full_name,
+            at: new Date().toISOString(),
+          },
+        };
 
-      // Sync top-level temple columns / JSONB columns for real cross-portal effect
-      let branding = { ...(temple.branding || {}) };
-      let rt = { ...(temple.receipt_tax_settings || {}) };
-      let pay = { ...(temple.payment_settings || {}) };
-      let comm = { ...(temple.communication_settings || {}) };
+        // Sync top-level temple columns / JSONB columns for real cross-portal effect
+        let branding = { ...(temple.branding || {}) };
+        let rt = { ...(temple.receipt_tax_settings || {}) };
+        let pay = { ...(temple.payment_settings || {}) };
+        let comm = { ...(temple.communication_settings || {}) };
 
-      if (section === 'profile') {
-        await query(
-          `UPDATE temples SET
-            name = COALESCE($1, name),
-            name_local = COALESCE($2, name_local),
-            deity = COALESCE($3, deity),
-            category = COALESCE($4, category),
-            address = COALESCE($5, address),
-            city = COALESCE($6, city),
-            state = COALESCE($7, state),
-            pincode = COALESCE($8, pincode),
-            phone = COALESCE($9, phone),
-            email = COALESCE($10, email),
-            trust_name = COALESCE($11, trust_name),
-            reg_number = COALESCE($12, reg_number),
-            trustee_name = COALESCE($13, trustee_name),
-            trustee_phone = COALESCE($14, trustee_phone),
-            trustee_email = COALESCE($15, trustee_email)
-           WHERE id = $16`,
+        if (section === 'profile') {
+          await client.query(
+            `UPDATE temples SET
+              name = COALESCE($1, name),
+              name_local = COALESCE($2, name_local),
+              deity = COALESCE($3, deity),
+              category = COALESCE($4, category),
+              address = COALESCE($5, address),
+              city = COALESCE($6, city),
+              state = COALESCE($7, state),
+              pincode = COALESCE($8, pincode),
+              phone = COALESCE($9, phone),
+              email = COALESCE($10, email),
+              trust_name = COALESCE($11, trust_name),
+              reg_number = COALESCE($12, reg_number),
+              trustee_name = COALESCE($13, trustee_name),
+              trustee_phone = COALESCE($14, trustee_phone),
+              trustee_email = COALESCE($15, trustee_email)
+             WHERE id = $16`,
+            [
+              payload.name ?? null,
+              payload.name_local ?? null,
+              payload.deity ?? null,
+              payload.category ?? null,
+              payload.address ?? null,
+              payload.city ?? null,
+              payload.state ?? null,
+              payload.pincode ?? null,
+              payload.phone ?? null,
+              payload.email ?? null,
+              payload.trust_name ?? null,
+              payload.reg_number ?? null,
+              payload.trustee_name ?? null,
+              payload.trustee_phone ?? null,
+              payload.trustee_email ?? null,
+              templeId,
+            ]
+          );
+          if (payload.logo_url) branding.logo_url = payload.logo_url;
+        } else if (section === 'timings' && payload.darshan_sessions) {
+          await client.query(`UPDATE temples SET timings = $1 WHERE id = $2`, [payload.darshan_sessions, templeId]);
+        } else if (section === 'payments') {
+          pay = {
+            ...pay,
+            provider: payload.provider ?? pay.provider,
+            mode: payload.mode ?? pay.mode,
+            key_id: payload.key_id ?? pay.key_id,
+            upi_id: payload.upi_id ?? pay.upi_id,
+            display_upi: payload.display_upi_qr ?? pay.display_upi,
+          };
+          if (payload.new_secret && String(payload.new_secret).trim()) {
+            pay.secret_encrypted = `enc:${Buffer.from(String(payload.new_secret).trim()).toString('base64')}`;
+          }
+          delete stored.payments.new_secret;
+        } else if (section === 'receipts_tax') {
+          rt = { ...rt, ...payload };
+        } else if (section === 'notifications') {
+          comm = {
+            ...comm,
+            sender_name: payload.sender_name ?? comm.sender_name,
+            whatsapp_number: payload.sender_number ?? comm.whatsapp_number,
+          };
+        } else if (section === 'website_mobile' && payload.theme_color) {
+          branding.primary_color = payload.theme_color;
+        } else if (section === 'localization') {
+          branding = {
+            ...branding,
+            language: payload.default_language ?? branding.language,
+            supported_languages: payload.enabled_languages ?? branding.supported_languages,
+            currency: payload.currency ?? branding.currency,
+            timezone: payload.timezone ?? branding.timezone,
+            date_format: payload.date_format ?? branding.date_format,
+            fy_start_month: payload.fy_start_month ?? branding.fy_start_month,
+          };
+        }
+
+        const updatedRes = await client.query(
+          `UPDATE temples
+           SET temple_settings = $1::jsonb,
+               branding = $2::jsonb,
+               receipt_tax_settings = $3::jsonb,
+               payment_settings = $4::jsonb,
+               communication_settings = $5::jsonb
+           WHERE id = $6
+           RETURNING *`,
           [
-            payload.name ?? null,
-            payload.name_local ?? null,
-            payload.deity ?? null,
-            payload.category ?? null,
-            payload.address ?? null,
-            payload.city ?? null,
-            payload.state ?? null,
-            payload.pincode ?? null,
-            payload.phone ?? null,
-            payload.email ?? null,
-            payload.trust_name ?? null,
-            payload.reg_number ?? null,
-            payload.trustee_name ?? null,
-            payload.trustee_phone ?? null,
-            payload.trustee_email ?? null,
+            JSON.stringify(stored),
+            JSON.stringify(branding),
+            JSON.stringify(rt),
+            JSON.stringify(pay),
+            JSON.stringify(comm),
             templeId,
           ]
         );
-        if (payload.logo_url) branding.logo_url = payload.logo_url;
-      } else if (section === 'timings' && payload.darshan_sessions) {
-        await query(`UPDATE temples SET timings = $1 WHERE id = $2`, [payload.darshan_sessions, templeId]);
-      } else if (section === 'payments') {
-        pay = {
-          ...pay,
-          provider: payload.provider ?? pay.provider,
-          mode: payload.mode ?? pay.mode,
-          key_id: payload.key_id ?? pay.key_id,
-          upi_id: payload.upi_id ?? pay.upi_id,
-          display_upi: payload.display_upi_qr ?? pay.display_upi,
-        };
-        if (payload.new_secret && String(payload.new_secret).trim()) {
-          pay.secret_encrypted = `enc:${Buffer.from(String(payload.new_secret).trim()).toString('base64')}`;
-        }
-        delete stored.payments.new_secret;
-      } else if (section === 'receipts_tax') {
-        rt = { ...rt, ...payload };
-      } else if (section === 'notifications') {
-        comm = {
-          ...comm,
-          sender_name: payload.sender_name ?? comm.sender_name,
-          whatsapp_number: payload.sender_number ?? comm.whatsapp_number,
-        };
-      } else if (section === 'website_mobile' && payload.theme_color) {
-        branding.primary_color = payload.theme_color;
-      } else if (section === 'localization') {
-        branding = {
-          ...branding,
-          language: payload.default_language ?? branding.language,
-          supported_languages: payload.enabled_languages ?? branding.supported_languages,
-          currency: payload.currency ?? branding.currency,
-          timezone: payload.timezone ?? branding.timezone,
-          date_format: payload.date_format ?? branding.date_format,
-          fy_start_month: payload.fy_start_month ?? branding.fy_start_month,
-        };
-      }
 
-      const updatedRes = await query(
-        `UPDATE temples
-         SET temple_settings = $1::jsonb,
-             branding = $2::jsonb,
-             receipt_tax_settings = $3::jsonb,
-             payment_settings = $4::jsonb,
-             communication_settings = $5::jsonb
-         WHERE id = $6
-         RETURNING *`,
-        [
-          JSON.stringify(stored),
-          JSON.stringify(branding),
-          JSON.stringify(rt),
-          JSON.stringify(pay),
-          JSON.stringify(comm),
-          templeId,
-        ]
-      );
+        await writeAuditLog(
+          req,
+          {
+            action: `settings.${section}_updated`,
+            entityType: 'temple_settings',
+            entityId: String(templeId),
+            templeId,
+            oldValue: oldSectionValue,
+            newValue: buildMergedTempleSettings(updatedRes.rows[0])[section],
+          },
+          { client, rethrow: true }
+        );
 
-      await writeAuditLog(req, {
-        action: `settings.${section}_updated`,
-        entityType: 'temple_settings',
-        entityId: String(templeId),
-        templeId,
-        oldValue: oldSectionValue,
-        newValue: buildMergedTempleSettings(updatedRes.rows[0])[section],
+        return updatedRes.rows[0];
       });
+      if (!updatedTemple) return res.status(404).json({ error: 'Temple not found', code: 'RESOURCE_NOT_FOUND' });
 
       res.json({
-        settings: buildMergedTempleSettings(updatedRes.rows[0]),
+        settings: buildMergedTempleSettings(updatedTemple),
       });
     } catch (err) {
       next(err);
@@ -484,14 +497,18 @@ router.post(
         .replace(/\{\{date\}\}/g, new Date().toISOString().slice(0, 10))
         .replace(/\{\{time_slot\}\}/g, '06:30 AM');
 
-      const { rows } = await query(
-        `INSERT INTO notification_logs (temple_id, recipient_name, recipient_phone, channel, template_name, message_preview, status)
-         VALUES ($1, 'Test Recipient', $2, $3, $4, $5, 'delivered')
-         RETURNING *`,
-        [req.templeId, String(phone).slice(0, 30), channel, `${event}_${lang}_test`, rendered]
-      );
+      const pool = await getPgPool();
+      const log = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+        const { rows } = await client.query(
+          `INSERT INTO notification_logs (temple_id, recipient_name, recipient_phone, channel, template_name, message_preview, status)
+           VALUES ($1, 'Test Recipient', $2, $3, $4, $5, 'delivered')
+           RETURNING *`,
+          [req.templeId, String(phone).slice(0, 30), channel, `${event}_${lang}_test`, rendered]
+        );
+        return rows[0];
+      });
 
-      res.json({ sent: true, log: rows[0], rendered });
+      res.json({ sent: true, log, rendered });
     } catch (err) {
       next(err);
     }
@@ -507,25 +524,33 @@ router.post(
   async (req, res, next) => {
     try {
       const templeId = req.templeId;
-      const existing = await query(`SELECT temple_settings FROM temples WHERE id = $1`, [templeId]);
-      const stored = { ...(existing.rows[0]?.temple_settings || {}) };
-      stored.data_backup = {
-        last_backup_at: new Date().toISOString(),
-        last_backup_by: req.user.email,
-      };
-      stored.last_changed = {
-        ...(stored.last_changed || {}),
-        data_backup: { by: req.user.email, name: req.user.full_name, at: new Date().toISOString() },
-      };
-      await query(`UPDATE temples SET temple_settings = $1::jsonb WHERE id = $2`, [JSON.stringify(stored), templeId]);
-      await writeAuditLog(req, {
-        action: 'settings.manual_backup_requested',
-        entityType: 'temple_backup',
-        entityId: String(templeId),
-        templeId,
-        newValue: stored.data_backup,
+      const pool = await getPgPool();
+      const backup = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+        const existing = await client.query(`SELECT temple_settings FROM temples WHERE id = $1`, [templeId]);
+        const stored = { ...(existing.rows[0]?.temple_settings || {}) };
+        stored.data_backup = {
+          last_backup_at: new Date().toISOString(),
+          last_backup_by: req.user.email,
+        };
+        stored.last_changed = {
+          ...(stored.last_changed || {}),
+          data_backup: { by: req.user.email, name: req.user.full_name, at: new Date().toISOString() },
+        };
+        await client.query(`UPDATE temples SET temple_settings = $1::jsonb WHERE id = $2`, [JSON.stringify(stored), templeId]);
+        await writeAuditLog(
+          req,
+          {
+            action: 'settings.manual_backup_requested',
+            entityType: 'temple_backup',
+            entityId: String(templeId),
+            templeId,
+            newValue: stored.data_backup,
+          },
+          { client, rethrow: true }
+        );
+        return stored.data_backup;
       });
-      res.json({ success: true, backup: stored.data_backup });
+      res.json({ success: true, backup });
     } catch (err) {
       next(err);
     }
@@ -581,23 +606,31 @@ router.get(
     try {
       const templeId = req.templeId;
       const entity = req.params.entity;
-      let rows = [];
-      if (entity === 'devotees') {
-        rows = (await query(`SELECT id, full_name, phone, email, gotra, nakshatra, preferred_language FROM devotees WHERE temple_id = $1 ORDER BY id ASC`, [templeId])).rows;
-      } else if (entity === 'bookings') {
-        rows = (await query(`SELECT booking_code, devotee_name, devotee_phone, service_name, booking_date, time_slot, amount, payment_mode, status FROM bookings WHERE temple_id = $1 ORDER BY id DESC`, [templeId])).rows;
-      } else if (entity === 'ledger') {
-        rows = (await query(`SELECT entry_date, entry_type, category, description, reference_code, amount, payment_mode, status FROM ledger_entries WHERE temple_id = $1 ORDER BY id DESC`, [templeId])).rows;
-      } else if (entity === 'donations') {
-        rows = (await query(`SELECT receipt_no, donor_name, donor_phone, cause, amount, payment_method, is_80g, created_at FROM donations WHERE temple_id = $1 ORDER BY id DESC`, [templeId])).rows;
-      }
+      const pool = await getPgPool();
+      const rows = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+        let exportRows = [];
+        if (entity === 'devotees') {
+          exportRows = (await client.query(`SELECT id, full_name, phone, email, gotra, nakshatra, preferred_language FROM devotees WHERE temple_id = $1 ORDER BY id ASC`, [templeId])).rows;
+        } else if (entity === 'bookings') {
+          exportRows = (await client.query(`SELECT booking_code, devotee_name, devotee_phone, service_name, booking_date, time_slot, amount, payment_mode, status FROM bookings WHERE temple_id = $1 ORDER BY id DESC`, [templeId])).rows;
+        } else if (entity === 'ledger') {
+          exportRows = (await client.query(`SELECT entry_date, entry_type, category, description, reference_code, amount, payment_mode, status FROM ledger_entries WHERE temple_id = $1 ORDER BY id DESC`, [templeId])).rows;
+        } else if (entity === 'donations') {
+          exportRows = (await client.query(`SELECT receipt_no, donor_name, donor_phone, cause, amount, payment_method, is_80g, created_at FROM donations WHERE temple_id = $1 ORDER BY id DESC`, [templeId])).rows;
+        }
 
-      await writeAuditLog(req, {
-        action: 'data.exported',
-        entityType: entity,
-        entityId: String(templeId),
-        templeId,
-        newValue: { entity, row_count: rows.length, format: 'csv' },
+        await writeAuditLog(
+          req,
+          {
+            action: 'data.exported',
+            entityType: entity,
+            entityId: String(templeId),
+            templeId,
+            newValue: { entity, row_count: exportRows.length, format: 'csv' },
+          },
+          { client, rethrow: true }
+        );
+        return exportRows;
       });
 
       const headers = rows.length ? Object.keys(rows[0]) : ['empty'];

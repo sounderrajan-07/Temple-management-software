@@ -168,13 +168,12 @@ export async function getPublicLiveTruth(templeId = 1) {
 /**
  * Canonical platform-wide metrics for Super Admin & Support.
  */
-export async function getPlatformLiveTruth() {
-  const [subsRes, paidInvRes, bookingsRes, donationsRes] = await Promise.all([
-    query(`SELECT status, billing_cycle, amount, is_free_pilot FROM temple_subscriptions`),
-    query(`SELECT amount, refund_amount, paid_at FROM platform_invoices WHERE status IN ('paid', 'refunded')`),
-    query(`SELECT COUNT(*)::int AS count, COALESCE(SUM(amount), 0)::numeric AS total FROM bookings WHERE status != 'cancelled'`),
-    query(`SELECT COUNT(*)::int AS count, COALESCE(SUM(amount), 0)::numeric AS total FROM donations`),
-  ]);
+export async function getPlatformLiveTruth({ client = null } = {}) {
+  const exec = client ? client.query.bind(client) : query;
+  const subsRes = await exec(`SELECT status, billing_cycle, amount, is_free_pilot FROM temple_subscriptions`);
+  const paidInvRes = await exec(`SELECT amount, refund_amount, paid_at FROM platform_invoices WHERE status IN ('paid', 'refunded')`);
+  const bookingsRes = await exec(`SELECT COUNT(*)::int AS count, COALESCE(SUM(amount), 0)::numeric AS total FROM bookings WHERE status != 'cancelled'`);
+  const donationsRes = await exec(`SELECT COUNT(*)::int AS count, COALESCE(SUM(amount), 0)::numeric AS total FROM donations`);
 
   const mrr =
     Math.round(

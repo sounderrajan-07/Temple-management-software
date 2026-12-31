@@ -203,8 +203,9 @@ export async function validateAndApplyCoupon({ code, planId, baseAmount, increme
   return { coupon, discountAmount };
 }
 
-export async function getTempleUsageAndLimits(templeId) {
-  const tRes = await query(
+export async function getTempleUsageAndLimits(templeId, { client = null } = {}) {
+  const exec = client ? client.query.bind(client) : query;
+  const tRes = await exec(
     `SELECT t.*, sp.name AS plan_name, sp.max_staff, sp.max_monthly_bookings, sp.default_limits, sp.default_modules
      FROM temples t
      LEFT JOIN subscription_plans sp ON sp.id = t.plan_id
@@ -217,14 +218,12 @@ export async function getTempleUsageAndLimits(templeId) {
   const planDefaults = getPlanDefaultLimits(temple);
   const overrides = temple.limit_overrides || {};
 
-  const [devRes, staffRes, svcRes, bookRes, smsRes, waRes] = await Promise.all([
-    query(`SELECT COUNT(*)::int AS cnt FROM devotees WHERE temple_id = $1`, [Number(templeId)]),
-    query(`SELECT COUNT(*)::int AS cnt FROM users WHERE temple_id = $1 AND role != 'devotee'`, [Number(templeId)]),
-    query(`SELECT COUNT(*)::int AS cnt FROM poojas_services WHERE temple_id = $1`, [Number(templeId)]),
-    query(`SELECT COUNT(*)::int AS cnt FROM bookings WHERE temple_id = $1 AND date_trunc('month', created_at) = date_trunc('month', NOW())`, [Number(templeId)]),
-    query(`SELECT COUNT(*)::int AS cnt FROM notification_logs WHERE temple_id = $1 AND channel ILIKE '%sms%'`, [Number(templeId)]),
-    query(`SELECT COUNT(*)::int AS cnt FROM notification_logs WHERE temple_id = $1 AND channel ILIKE '%whatsapp%'`, [Number(templeId)]),
-  ]);
+  const devRes = await exec(`SELECT COUNT(*)::int AS cnt FROM devotees WHERE temple_id = $1`, [Number(templeId)]);
+  const staffRes = await exec(`SELECT COUNT(*)::int AS cnt FROM users WHERE temple_id = $1 AND role != 'devotee'`, [Number(templeId)]);
+  const svcRes = await exec(`SELECT COUNT(*)::int AS cnt FROM poojas_services WHERE temple_id = $1`, [Number(templeId)]);
+  const bookRes = await exec(`SELECT COUNT(*)::int AS cnt FROM bookings WHERE temple_id = $1 AND date_trunc('month', created_at) = date_trunc('month', NOW())`, [Number(templeId)]);
+  const smsRes = await exec(`SELECT COUNT(*)::int AS cnt FROM notification_logs WHERE temple_id = $1 AND channel ILIKE '%sms%'`, [Number(templeId)]);
+  const waRes = await exec(`SELECT COUNT(*)::int AS cnt FROM notification_logs WHERE temple_id = $1 AND channel ILIKE '%whatsapp%'`, [Number(templeId)]);
 
   const usage = {
     max_devotees: devRes.rows[0].cnt,

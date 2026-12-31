@@ -1,6 +1,6 @@
 import express from 'express';
 import { getPgPool, query } from '../db/pool.js';
-import { withTenantContext } from '../db/tenantContext.js';
+import { withTenantContext, tenantContextFromReq } from '../db/tenantContext.js';
 import { requireAuth, requireSuperAdmin, requirePlatformRole, PLATFORM_ROLES } from '../middleware/auth.js';
 import { writeAuditLog } from '../utils/audit.js';
 import { sanitizePaymentSettings } from '../utils/templeConfig.js';
@@ -11,17 +11,30 @@ import { getPlatformLiveTruth } from '../utils/liveTruth.js';
 const router = express.Router();
 
 // Super Admin Platform Overview (protected)
-router.get('/super-admin/overview', requireAuth, requirePlatformRole, async (_req, res, next) => {
+router.get('/super-admin/overview', requireAuth, requirePlatformRole, async (req, res, next) => {
   try {
-    const [templesRes, plansRes, pendingRes, platformTruth] = await Promise.all([
-      query(`SELECT status, COUNT(*)::int AS count FROM temples GROUP BY status`),
-      query(`SELECT COUNT(*)::int AS count FROM subscription_plans`),
-      query(`SELECT t.*, sp.name AS plan_name FROM temples t LEFT JOIN subscription_plans sp ON sp.id = t.plan_id WHERE t.status = 'pending' ORDER BY t.created_at DESC`),
-      getPlatformLiveTruth(),
-    ]);
+    const pool = await getPgPool();
+    const { templesRows, plansCount, pendingRows, platformTruth } = await withTenantContext(
+      pool,
+      tenantContextFromReq(req),
+      async (client) => {
+        const templesRes = await client.query(`SELECT status, COUNT(*)::int AS count FROM temples GROUP BY status`);
+        const plansRes = await client.query(`SELECT COUNT(*)::int AS count FROM subscription_plans`);
+        const pendingRes = await client.query(
+          `SELECT t.*, sp.name AS plan_name FROM temples t LEFT JOIN subscription_plans sp ON sp.id = t.plan_id WHERE t.status = 'pending' ORDER BY t.created_at DESC`
+        );
+        const truth = await getPlatformLiveTruth({ client });
+        return {
+          templesRows: templesRes.rows,
+          plansCount: plansRes.rows[0].count,
+          pendingRows: pendingRes.rows,
+          platformTruth: truth,
+        };
+      }
+    );
 
     const statusMap = {};
-    for (const r of templesRes.rows) statusMap[r.status] = r.count;
+    for (const r of templesRows) statusMap[r.status] = r.count;
 
     res.json({
       kpis: {
@@ -33,11 +46,11 @@ router.get('/super-admin/overview', requireAuth, requirePlatformRole, async (_re
         donationVolume: platformTruth.donationVolume,
         mrr: platformTruth.mrr,
         collectionsThisMonth: platformTruth.collectionsThisMonth,
-        activePlans: plansRes.rows[0].count,
+        activePlans: plansCount,
       },
       definitions: platformTruth.definitions,
       computed_at: platformTruth.computed_at,
-      pendingTemples: pendingRes.rows,
+      pendingTemples: pendingRows,
     });
   } catch (err) {
     next(err);
@@ -105,29 +118,38 @@ router.patch('/temples/:id/verify', requireAuth, requireSuperAdmin, async (req, 
     if (!['verified', 'rejected', 'pending'].includes(status)) {
       return res.status(400).json({ error: 'Invalid status' });
     }
-    const existingRes = await query('SELECT * FROM temples WHERE id = $1', [req.params.id]);
-    const oldTemple = existingRes.rows[0];
-    if (!oldTemple) return res.status(404).json({ error: 'Temple not found' });
+    const pool = await getPgPool();
+    const updated = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const existingRes = await client.query('SELECT * FROM temples WHERE id = $1', [req.params.id]);
+      const oldTemple = existingRes.rows[0];
+      if (!oldTemple) return null;
 
-    const { rows } = await query(
-      `UPDATE temples
-       SET status = $1,
-           verification_notes = COALESCE($2, verification_notes),
-           verified_at = CASE WHEN $4::boolean THEN NOW() ELSE verified_at END
-       WHERE id = $3 RETURNING *`,
-      [status, verification_notes || null, Number(req.params.id), status === 'verified']
-    );
+      const { rows } = await client.query(
+        `UPDATE temples
+         SET status = $1,
+             verification_notes = COALESCE($2, verification_notes),
+             verified_at = CASE WHEN $4::boolean THEN NOW() ELSE verified_at END
+         WHERE id = $3 RETURNING *`,
+        [status, verification_notes || null, Number(req.params.id), status === 'verified']
+      );
 
-    await writeAuditLog(req, {
-      action: `temple.${status}`,
-      entityType: 'temple',
-      entityId: rows[0].id,
-      templeId: rows[0].id,
-      oldValue: { status: oldTemple.status, verification_notes: oldTemple.verification_notes },
-      newValue: { status: rows[0].status, verification_notes: rows[0].verification_notes },
+      await writeAuditLog(
+        req,
+        {
+          action: `temple.${status}`,
+          entityType: 'temple',
+          entityId: rows[0].id,
+          templeId: rows[0].id,
+          oldValue: { status: oldTemple.status, verification_notes: oldTemple.verification_notes },
+          newValue: { status: rows[0].status, verification_notes: rows[0].verification_notes },
+        },
+        { client, rethrow: true }
+      );
+      return rows[0];
     });
+    if (!updated) return res.status(404).json({ error: 'Temple not found', code: 'RESOURCE_NOT_FOUND' });
 
-    res.json(rows[0]);
+    res.json(updated);
   } catch (err) {
     next(err);
   }
@@ -137,25 +159,34 @@ router.patch('/temples/:id/verify', requireAuth, requireSuperAdmin, async (req, 
 router.patch('/temples/:id/plan', requireAuth, requireSuperAdmin, async (req, res, next) => {
   try {
     const { plan_id } = req.body;
-    const existingRes = await query('SELECT * FROM temples WHERE id = $1', [req.params.id]);
-    const oldTemple = existingRes.rows[0];
-    if (!oldTemple) return res.status(404).json({ error: 'Temple not found' });
+    const pool = await getPgPool();
+    const updated = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const existingRes = await client.query('SELECT * FROM temples WHERE id = $1', [req.params.id]);
+      const oldTemple = existingRes.rows[0];
+      if (!oldTemple) return null;
 
-    const { rows } = await query(
-      `UPDATE temples SET plan_id = $1 WHERE id = $2 RETURNING *`,
-      [plan_id, req.params.id]
-    );
+      const { rows } = await client.query(
+        `UPDATE temples SET plan_id = $1 WHERE id = $2 RETURNING *`,
+        [plan_id, req.params.id]
+      );
 
-    await writeAuditLog(req, {
-      action: 'temple.plan_changed',
-      entityType: 'temple',
-      entityId: rows[0].id,
-      templeId: rows[0].id,
-      oldValue: { plan_id: oldTemple.plan_id },
-      newValue: { plan_id: rows[0].plan_id },
+      await writeAuditLog(
+        req,
+        {
+          action: 'temple.plan_changed',
+          entityType: 'temple',
+          entityId: rows[0].id,
+          templeId: rows[0].id,
+          oldValue: { plan_id: oldTemple.plan_id },
+          newValue: { plan_id: rows[0].plan_id },
+        },
+        { client, rethrow: true }
+      );
+      return rows[0];
     });
+    if (!updated) return res.status(404).json({ error: 'Temple not found', code: 'RESOURCE_NOT_FOUND' });
 
-    res.json(rows[0]);
+    res.json(updated);
   } catch (err) {
     next(err);
   }
@@ -226,29 +257,38 @@ router.get('/plans', async (req, res, next) => {
 router.patch('/plans/:id', requireAuth, requireSuperAdmin, async (req, res, next) => {
   try {
     const { price_monthly, price_yearly, tagline, is_popular } = req.body;
-    const existingRes = await query('SELECT * FROM subscription_plans WHERE id = $1', [req.params.id]);
-    const oldPlan = existingRes.rows[0];
-    if (!oldPlan) return res.status(404).json({ error: 'Plan not found' });
+    const pool = await getPgPool();
+    const updated = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const existingRes = await client.query('SELECT * FROM subscription_plans WHERE id = $1', [req.params.id]);
+      const oldPlan = existingRes.rows[0];
+      if (!oldPlan) return null;
 
-    const { rows } = await query(
-      `UPDATE subscription_plans
-       SET price_monthly = COALESCE($1, price_monthly),
-           price_yearly = COALESCE($2, price_yearly),
-           tagline = COALESCE($3, tagline),
-           is_popular = COALESCE($4, is_popular)
-       WHERE id = $5 RETURNING *`,
-      [price_monthly, price_yearly, tagline, is_popular, req.params.id]
-    );
+      const { rows } = await client.query(
+        `UPDATE subscription_plans
+         SET price_monthly = COALESCE($1, price_monthly),
+             price_yearly = COALESCE($2, price_yearly),
+             tagline = COALESCE($3, tagline),
+             is_popular = COALESCE($4, is_popular)
+         WHERE id = $5 RETURNING *`,
+        [price_monthly, price_yearly, tagline, is_popular, req.params.id]
+      );
 
-    await writeAuditLog(req, {
-      action: 'plan.updated',
-      entityType: 'subscription_plan',
-      entityId: rows[0].id,
-      oldValue: { price_monthly: oldPlan.price_monthly, price_yearly: oldPlan.price_yearly, tagline: oldPlan.tagline },
-      newValue: { price_monthly: rows[0].price_monthly, price_yearly: rows[0].price_yearly, tagline: rows[0].tagline },
+      await writeAuditLog(
+        req,
+        {
+          action: 'plan.updated',
+          entityType: 'subscription_plan',
+          entityId: rows[0].id,
+          oldValue: { price_monthly: oldPlan.price_monthly, price_yearly: oldPlan.price_yearly, tagline: oldPlan.tagline },
+          newValue: { price_monthly: rows[0].price_monthly, price_yearly: rows[0].price_yearly, tagline: rows[0].tagline },
+        },
+        { client, rethrow: true }
+      );
+      return rows[0];
     });
+    if (!updated) return res.status(404).json({ error: 'Plan not found', code: 'RESOURCE_NOT_FOUND' });
 
-    res.json(rows[0]);
+    res.json(updated);
   } catch (err) {
     next(err);
   }
