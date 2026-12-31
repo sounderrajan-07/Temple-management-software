@@ -160,10 +160,11 @@ export function generatePlanFeatureBullets(plan) {
   return bullets;
 }
 
-export async function validateAndApplyCoupon({ code, planId, baseAmount, incrementUse = false }) {
+export async function validateAndApplyCoupon({ code, planId, baseAmount, incrementUse = false, client = null }) {
   if (!code || !code.trim()) return { coupon: null, discountAmount: 0 };
+  const exec = client ? client.query.bind(client) : query;
   const cleanCode = code.trim().toUpperCase();
-  const { rows } = await query(`SELECT * FROM coupons WHERE UPPER(code) = $1`, [cleanCode]);
+  const { rows } = await exec(`SELECT * FROM coupons WHERE UPPER(code) = $1`, [cleanCode]);
   const coupon = rows[0];
   if (!coupon) throw Object.assign(new Error(`Coupon "${cleanCode}" not found.`), { status: 404 });
   if (!coupon.is_active) throw Object.assign(new Error(`Coupon "${cleanCode}" is inactive.`), { status: 400 });
@@ -191,7 +192,7 @@ export async function validateAndApplyCoupon({ code, planId, baseAmount, increme
   const discountAmount = Math.min(Math.max(rawDiscount, 0), base);
 
   if (incrementUse) {
-    const upd = await query(
+    const upd = await exec(
       `UPDATE coupons SET used_count = used_count + 1 WHERE id = $1 AND used_count < max_uses RETURNING *`,
       [coupon.id]
     );

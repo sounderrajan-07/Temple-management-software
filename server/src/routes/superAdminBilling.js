@@ -1,5 +1,6 @@
 import express from 'express';
-import { query } from '../db/pool.js';
+import { getPgPool } from '../db/pool.js';
+import { withTenantContext, tenantContextFromReq } from '../db/tenantContext.js';
 import { requirePlatformPermission } from '../middleware/auth.js';
 import { writeAuditLog } from '../utils/audit.js';
 import { allocateInvoiceNumber, getBillingSettings, runSubscriptionLifecycle } from '../utils/lifecycle.js';
@@ -43,36 +44,37 @@ router.get('/subscriptions', async (req, res, next) => {
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-    const { rows } = await query(
-      `SELECT ts.*, t.name AS temple_name, t.city, t.state, t.country, t.status AS temple_status,
-              t.receipt_tax_settings, sp.name AS plan_name, sp.price_monthly, sp.price_yearly
-       FROM temple_subscriptions ts
-       JOIN temples t ON t.id = ts.temple_id
-       LEFT JOIN subscription_plans sp ON sp.id = ts.plan_id
-       ${whereClause}
-       ORDER BY ts.id DESC`,
-      params
-    );
-
-    const queueRes = await query(`
-      SELECT
-        COUNT(*) FILTER (WHERE status = 'active' AND end_date IS NOT NULL AND end_date <= CURRENT_DATE + INTERVAL '7 days' AND end_date >= CURRENT_DATE)::int AS expiring_soon,
-        COUNT(*) FILTER (WHERE status = 'grace')::int AS grace_ending,
-        COUNT(*) FILTER (WHERE payment_failed = TRUE)::int AS failed_payments,
-        COUNT(*) FILTER (WHERE status = 'trial')::int AS trials_ending
-      FROM temple_subscriptions
-    `);
-
-    res.json({
-      items: rows,
-      actionQueue: queueRes.rows[0],
+    const pool = await getPgPool();
+    const data = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const listRes = await client.query(
+        `SELECT ts.*, t.name AS temple_name, t.city, t.state, t.country, t.status AS temple_status,
+                t.receipt_tax_settings, sp.name AS plan_name, sp.price_monthly, sp.price_yearly
+         FROM temple_subscriptions ts
+         JOIN temples t ON t.id = ts.temple_id
+         LEFT JOIN subscription_plans sp ON sp.id = ts.plan_id
+         ${whereClause}
+         ORDER BY ts.id DESC`,
+        params
+      );
+      const queueRes = await client.query(`
+        SELECT
+          COUNT(*) FILTER (WHERE status = 'active' AND end_date IS NOT NULL AND end_date <= CURRENT_DATE + INTERVAL '7 days' AND end_date >= CURRENT_DATE)::int AS expiring_soon,
+          COUNT(*) FILTER (WHERE status = 'grace')::int AS grace_ending,
+          COUNT(*) FILTER (WHERE payment_failed = TRUE)::int AS failed_payments,
+          COUNT(*) FILTER (WHERE status = 'trial')::int AS trials_ending
+        FROM temple_subscriptions
+      `);
+      return { items: listRes.rows, actionQueue: queueRes.rows[0] };
     });
+
+    res.json(data);
   } catch (err) {
     next(err);
   }
 });
 
 // POST /api/super/subscriptions/run-lifecycle
+// runSubscriptionLifecycle() manages its own withTenantContext({ roleScope: 'platform' }) transaction.
 router.post('/subscriptions/run-lifecycle', async (req, res, next) => {
   try {
     const summary = await runSubscriptionLifecycle({ req });
@@ -87,17 +89,21 @@ router.patch('/subscriptions/:id', async (req, res, next) => {
   try {
     const subId = Number(req.params.id);
     const { end_date, grace_days, status, payment_failed } = req.body;
-    const { rows } = await query(
-      `UPDATE temple_subscriptions
-       SET end_date = COALESCE($1::date, end_date),
-           grace_days = COALESCE($2, grace_days),
-           status = COALESCE($3, status),
-           payment_failed = COALESCE($4, payment_failed)
-       WHERE id = $5 RETURNING *`,
-      [end_date || null, grace_days !== undefined ? Number(grace_days) : null, status || null, payment_failed ?? null, subId]
-    );
-    if (!rows[0]) return res.status(404).json({ error: 'Subscription not found' });
-    res.json(rows[0]);
+    const pool = await getPgPool();
+    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const { rows } = await client.query(
+        `UPDATE temple_subscriptions
+         SET end_date = COALESCE($1::date, end_date),
+             grace_days = COALESCE($2, grace_days),
+             status = COALESCE($3, status),
+             payment_failed = COALESCE($4, payment_failed)
+         WHERE id = $5 RETURNING *`,
+        [end_date || null, grace_days !== undefined ? Number(grace_days) : null, status || null, payment_failed ?? null, subId]
+      );
+      return rows[0] || null;
+    });
+    if (!row) return res.status(404).json({ error: 'Subscription not found', code: 'RESOURCE_NOT_FOUND' });
+    res.json(row);
   } catch (err) {
     next(err);
   }
@@ -108,90 +114,99 @@ router.post('/subscriptions/:id/renew', async (req, res, next) => {
   try {
     const subId = Number(req.params.id);
     const { amount, payment_mode = 'UPI', payment_ref = '', payment_date, billing_cycle } = req.body;
+    const pool = await getPgPool();
 
-    const subRes = await query(
-      `SELECT ts.*, t.receipt_tax_settings, t.status AS temple_status
-       FROM temple_subscriptions ts JOIN temples t ON t.id = ts.temple_id
-       WHERE ts.id = $1`,
-      [subId]
-    );
-    const sub = subRes.rows[0];
-    if (!sub) return res.status(404).json({ error: 'Subscription not found' });
-
-    const payAmt = Number(amount ?? sub.amount ?? 0);
-    if (payAmt < 0) return res.status(400).json({ error: 'Invalid payment amount' });
-
-    const cycle = billing_cycle || sub.billing_cycle || 'monthly';
-    const monthsToAdd = cycle === 'yearly' ? 12 : 1;
-
-    const baseDateRes = await query(
-      `SELECT GREATEST(COALESCE($1::date, CURRENT_DATE), CURRENT_DATE) AS base_dt`,
-      [sub.end_date]
-    );
-    const nextEndRes = await query(
-      `SELECT ($1::date + ($2 || ' months')::interval)::date AS next_end`,
-      [baseDateRes.rows[0].base_dt, String(monthsToAdd)]
-    );
-    const nextEndDate = nextEndRes.rows[0].next_end;
-
-    const { rows: updatedSub } = await query(
-      `UPDATE temple_subscriptions
-       SET status = 'active',
-           billing_cycle = $1,
-           amount = $2,
-           payment_failed = FALSE,
-           end_date = $3,
-           last_payment_at = COALESCE($4::timestamptz, NOW()),
-           last_payment_mode = $5,
-           last_payment_ref = $6
-       WHERE id = $7 RETURNING *`,
-      [cycle, payAmt, nextEndDate, payment_date || null, payment_mode, payment_ref, subId]
-    );
-
-    if (sub.temple_status === 'suspended' || sub.temple_status === 'inactive') {
-      await query(
-        `UPDATE temples SET status = 'verified', suspended_reason = NULL, suspended_at = NULL, suspension_type = NULL WHERE id = $1`,
-        [sub.temple_id]
+    const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const subRes = await client.query(
+        `SELECT ts.*, t.receipt_tax_settings, t.status AS temple_status
+         FROM temple_subscriptions ts JOIN temples t ON t.id = ts.temple_id
+         WHERE ts.id = $1`,
+        [subId]
       );
-    }
+      const sub = subRes.rows[0];
+      if (!sub) return { status: 404, body: { error: 'Subscription not found', code: 'RESOURCE_NOT_FOUND' } };
 
-    const taxCfg = sub.receipt_tax_settings || {};
-    const gstPct = taxCfg.enable_gst ? Number(taxCfg.default_tax_pct || 0) : 0;
-    const gstAmount = gstPct > 0 ? Math.round((payAmt * gstPct) / (100 + gstPct)) : 0;
-    const subtotal = payAmt - gstAmount;
-    const invNo = await allocateInvoiceNumber();
+      const payAmt = Number(amount ?? sub.amount ?? 0);
+      if (payAmt < 0) return { status: 400, body: { error: 'Invalid payment amount' } };
 
-    const { rows: invRows } = await query(
-      `INSERT INTO platform_invoices (
-         invoice_no, temple_id, subscription_id, subtotal, gst_pct, gst_amount, amount,
-         status, payment_mode, payment_ref, paid_at, notes
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'paid', $8, $9, COALESCE($10::timestamptz, NOW()), $11)
-       RETURNING *`,
-      [
-        invNo,
-        sub.temple_id,
-        subId,
-        subtotal,
-        gstPct,
-        gstAmount,
-        payAmt,
-        payment_mode,
-        payment_ref || null,
-        payment_date || null,
-        `Renewal (${cycle}) via ${payment_mode}`,
-      ]
-    );
+      const cycle = billing_cycle || sub.billing_cycle || 'monthly';
+      const monthsToAdd = cycle === 'yearly' ? 12 : 1;
 
-    await writeAuditLog(req, {
-      action: 'subscription.renewed_manual_payment',
-      entityType: 'subscription',
-      entityId: subId,
-      templeId: sub.temple_id,
-      oldValue: { status: sub.status, end_date: sub.end_date },
-      newValue: { status: 'active', end_date: nextEndDate, amount: payAmt, payment_mode, invoice_no: invNo },
+      const baseDateRes = await client.query(
+        `SELECT GREATEST(COALESCE($1::date, CURRENT_DATE), CURRENT_DATE) AS base_dt`,
+        [sub.end_date]
+      );
+      const nextEndRes = await client.query(
+        `SELECT ($1::date + ($2 || ' months')::interval)::date AS next_end`,
+        [baseDateRes.rows[0].base_dt, String(monthsToAdd)]
+      );
+      const nextEndDate = nextEndRes.rows[0].next_end;
+
+      const { rows: updatedSub } = await client.query(
+        `UPDATE temple_subscriptions
+         SET status = 'active',
+             billing_cycle = $1,
+             amount = $2,
+             payment_failed = FALSE,
+             end_date = $3,
+             last_payment_at = COALESCE($4::timestamptz, NOW()),
+             last_payment_mode = $5,
+             last_payment_ref = $6
+         WHERE id = $7 RETURNING *`,
+        [cycle, payAmt, nextEndDate, payment_date || null, payment_mode, payment_ref, subId]
+      );
+
+      if (sub.temple_status === 'suspended' || sub.temple_status === 'inactive') {
+        await client.query(
+          `UPDATE temples SET status = 'verified', suspended_reason = NULL, suspended_at = NULL, suspension_type = NULL WHERE id = $1`,
+          [sub.temple_id]
+        );
+      }
+
+      const taxCfg = sub.receipt_tax_settings || {};
+      const gstPct = taxCfg.enable_gst ? Number(taxCfg.default_tax_pct || 0) : 0;
+      const gstAmount = gstPct > 0 ? Math.round((payAmt * gstPct) / (100 + gstPct)) : 0;
+      const subtotal = payAmt - gstAmount;
+      const invNo = await allocateInvoiceNumber({ client });
+
+      const { rows: invRows } = await client.query(
+        `INSERT INTO platform_invoices (
+           invoice_no, temple_id, subscription_id, subtotal, gst_pct, gst_amount, amount,
+           status, payment_mode, payment_ref, paid_at, notes
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'paid', $8, $9, COALESCE($10::timestamptz, NOW()), $11)
+         RETURNING *`,
+        [
+          invNo,
+          sub.temple_id,
+          subId,
+          subtotal,
+          gstPct,
+          gstAmount,
+          payAmt,
+          payment_mode,
+          payment_ref || null,
+          payment_date || null,
+          `Renewal (${cycle}) via ${payment_mode}`,
+        ]
+      );
+
+      await writeAuditLog(
+        req,
+        {
+          action: 'subscription.renewed_manual_payment',
+          entityType: 'subscription',
+          entityId: subId,
+          templeId: sub.temple_id,
+          oldValue: { status: sub.status, end_date: sub.end_date },
+          newValue: { status: 'active', end_date: nextEndDate, amount: payAmt, payment_mode, invoice_no: invNo },
+        },
+        { client, rethrow: true }
+      );
+
+      return { status: 200, body: { subscription: updatedSub[0], invoice: invRows[0] } };
     });
 
-    res.json({ subscription: updatedSub[0], invoice: invRows[0] });
+    res.status(result.status).json(result.body);
   } catch (err) {
     next(err);
   }
@@ -202,29 +217,38 @@ router.post('/subscriptions/:id/extend-trial', async (req, res, next) => {
   try {
     const subId = Number(req.params.id);
     const days = Number(req.body.days || 7);
-    const oldRes = await query(`SELECT * FROM temple_subscriptions WHERE id = $1`, [subId]);
-    const oldSub = oldRes.rows[0];
-    if (!oldSub) return res.status(404).json({ error: 'Subscription not found' });
+    const pool = await getPgPool();
+    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const oldRes = await client.query(`SELECT * FROM temple_subscriptions WHERE id = $1`, [subId]);
+      const oldSub = oldRes.rows[0];
+      if (!oldSub) return null;
 
-    const { rows } = await query(
-      `UPDATE temple_subscriptions
-       SET status = 'trial',
-           trial_days = trial_days + $1,
-           end_date = (COALESCE(end_date, CURRENT_DATE) + ($2 || ' days')::interval)::date
-       WHERE id = $3 RETURNING *`,
-      [days, String(days), subId]
-    );
+      const { rows } = await client.query(
+        `UPDATE temple_subscriptions
+         SET status = 'trial',
+             trial_days = trial_days + $1,
+             end_date = (COALESCE(end_date, CURRENT_DATE) + ($2 || ' days')::interval)::date
+         WHERE id = $3 RETURNING *`,
+        [days, String(days), subId]
+      );
 
-    await writeAuditLog(req, {
-      action: 'subscription.trial_extended',
-      entityType: 'subscription',
-      entityId: subId,
-      templeId: oldSub.temple_id,
-      oldValue: { end_date: oldSub.end_date, trial_days: oldSub.trial_days },
-      newValue: { end_date: rows[0].end_date, trial_days: rows[0].trial_days },
+      await writeAuditLog(
+        req,
+        {
+          action: 'subscription.trial_extended',
+          entityType: 'subscription',
+          entityId: subId,
+          templeId: oldSub.temple_id,
+          oldValue: { end_date: oldSub.end_date, trial_days: oldSub.trial_days },
+          newValue: { end_date: rows[0].end_date, trial_days: rows[0].trial_days },
+        },
+        { client, rethrow: true }
+      );
+      return rows[0];
     });
+    if (!row) return res.status(404).json({ error: 'Subscription not found', code: 'RESOURCE_NOT_FOUND' });
 
-    res.json(rows[0]);
+    res.json(row);
   } catch (err) {
     next(err);
   }
@@ -235,25 +259,34 @@ router.post('/subscriptions/:id/add-grace', async (req, res, next) => {
   try {
     const subId = Number(req.params.id);
     const days = Number(req.body.days || 7);
-    const oldRes = await query(`SELECT * FROM temple_subscriptions WHERE id = $1`, [subId]);
-    const oldSub = oldRes.rows[0];
-    if (!oldSub) return res.status(404).json({ error: 'Subscription not found' });
+    const pool = await getPgPool();
+    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const oldRes = await client.query(`SELECT * FROM temple_subscriptions WHERE id = $1`, [subId]);
+      const oldSub = oldRes.rows[0];
+      if (!oldSub) return null;
 
-    const { rows } = await query(
-      `UPDATE temple_subscriptions SET grace_days = grace_days + $1 WHERE id = $2 RETURNING *`,
-      [days, subId]
-    );
+      const { rows } = await client.query(
+        `UPDATE temple_subscriptions SET grace_days = grace_days + $1 WHERE id = $2 RETURNING *`,
+        [days, subId]
+      );
 
-    await writeAuditLog(req, {
-      action: 'subscription.grace_added',
-      entityType: 'subscription',
-      entityId: subId,
-      templeId: oldSub.temple_id,
-      oldValue: { grace_days: oldSub.grace_days },
-      newValue: { grace_days: rows[0].grace_days },
+      await writeAuditLog(
+        req,
+        {
+          action: 'subscription.grace_added',
+          entityType: 'subscription',
+          entityId: subId,
+          templeId: oldSub.temple_id,
+          oldValue: { grace_days: oldSub.grace_days },
+          newValue: { grace_days: rows[0].grace_days },
+        },
+        { client, rethrow: true }
+      );
+      return rows[0];
     });
+    if (!row) return res.status(404).json({ error: 'Subscription not found', code: 'RESOURCE_NOT_FOUND' });
 
-    res.json(rows[0]);
+    res.json(row);
   } catch (err) {
     next(err);
   }
@@ -264,37 +297,45 @@ router.post('/subscriptions/:id/change-plan', async (req, res, next) => {
   try {
     const subId = Number(req.params.id);
     const { plan_id, billing_cycle = 'monthly', effective_mode = 'immediate', proration_note = '' } = req.body;
-    const oldRes = await query(`SELECT * FROM temple_subscriptions WHERE id = $1`, [subId]);
-    const oldSub = oldRes.rows[0];
-    if (!oldSub) return res.status(404).json({ error: 'Subscription not found' });
+    const pool = await getPgPool();
+    const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const oldRes = await client.query(`SELECT * FROM temple_subscriptions WHERE id = $1`, [subId]);
+      const oldSub = oldRes.rows[0];
+      if (!oldSub) return { status: 404, body: { error: 'Subscription not found', code: 'RESOURCE_NOT_FOUND' } };
 
-    const planRes = await query(`SELECT * FROM subscription_plans WHERE id = $1`, [Number(plan_id)]);
-    const plan = planRes.rows[0];
-    if (!plan) return res.status(404).json({ error: 'Plan not found' });
+      const planRes = await client.query(`SELECT * FROM subscription_plans WHERE id = $1`, [Number(plan_id)]);
+      const plan = planRes.rows[0];
+      if (!plan) return { status: 404, body: { error: 'Plan not found', code: 'RESOURCE_NOT_FOUND' } };
 
-    const newAmt = billing_cycle === 'yearly' ? Number(plan.price_yearly) : Number(plan.price_monthly);
-    const { rows } = await query(
-      `UPDATE temple_subscriptions
-       SET plan_id = $1, billing_cycle = $2, amount = $3,
-           notes = COALESCE($4, notes)
-       WHERE id = $5 RETURNING *`,
-      [Number(plan_id), billing_cycle, newAmt, proration_note || `Changed (${effective_mode})`, subId]
-    );
+      const newAmt = billing_cycle === 'yearly' ? Number(plan.price_yearly) : Number(plan.price_monthly);
+      const { rows } = await client.query(
+        `UPDATE temple_subscriptions
+         SET plan_id = $1, billing_cycle = $2, amount = $3,
+             notes = COALESCE($4, notes)
+         WHERE id = $5 RETURNING *`,
+        [Number(plan_id), billing_cycle, newAmt, proration_note || `Changed (${effective_mode})`, subId]
+      );
 
-    if (effective_mode === 'immediate') {
-      await query(`UPDATE temples SET plan_id = $1 WHERE id = $2`, [Number(plan_id), oldSub.temple_id]);
-    }
+      if (effective_mode === 'immediate') {
+        await client.query(`UPDATE temples SET plan_id = $1 WHERE id = $2`, [Number(plan_id), oldSub.temple_id]);
+      }
 
-    await writeAuditLog(req, {
-      action: 'subscription.plan_changed',
-      entityType: 'subscription',
-      entityId: subId,
-      templeId: oldSub.temple_id,
-      oldValue: { plan_id: oldSub.plan_id, amount: oldSub.amount },
-      newValue: { plan_id: Number(plan_id), amount: newAmt, effective_mode, proration_note },
+      await writeAuditLog(
+        req,
+        {
+          action: 'subscription.plan_changed',
+          entityType: 'subscription',
+          entityId: subId,
+          templeId: oldSub.temple_id,
+          oldValue: { plan_id: oldSub.plan_id, amount: oldSub.amount },
+          newValue: { plan_id: Number(plan_id), amount: newAmt, effective_mode, proration_note },
+        },
+        { client, rethrow: true }
+      );
+      return { status: 200, body: rows[0] };
     });
 
-    res.json(rows[0]);
+    res.status(result.status).json(result.body);
   } catch (err) {
     next(err);
   }
@@ -304,10 +345,19 @@ router.post('/subscriptions/:id/change-plan', async (req, res, next) => {
 router.post('/subscriptions/:id/pause', async (req, res, next) => {
   try {
     const subId = Number(req.params.id);
-    const { rows } = await query(`UPDATE temple_subscriptions SET status = 'paused' WHERE id = $1 RETURNING *`, [subId]);
-    if (!rows[0]) return res.status(404).json({ error: 'Subscription not found' });
-    await writeAuditLog(req, { action: 'subscription.paused', entityType: 'subscription', entityId: subId, templeId: rows[0].temple_id });
-    res.json(rows[0]);
+    const pool = await getPgPool();
+    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const { rows } = await client.query(`UPDATE temple_subscriptions SET status = 'paused' WHERE id = $1 RETURNING *`, [subId]);
+      if (!rows[0]) return null;
+      await writeAuditLog(
+        req,
+        { action: 'subscription.paused', entityType: 'subscription', entityId: subId, templeId: rows[0].temple_id },
+        { client, rethrow: true }
+      );
+      return rows[0];
+    });
+    if (!row) return res.status(404).json({ error: 'Subscription not found', code: 'RESOURCE_NOT_FOUND' });
+    res.json(row);
   } catch (err) {
     next(err);
   }
@@ -317,23 +367,32 @@ router.post('/subscriptions/:id/cancel', async (req, res, next) => {
   try {
     const subId = Number(req.params.id);
     const { reason = '', end_of_period = true } = req.body;
-    const { rows } = await query(
-      `UPDATE temple_subscriptions
-       SET status = CASE WHEN $1::boolean THEN status ELSE 'cancelled' END,
-           cancel_at_period_end = $1::boolean,
-           cancel_reason = $2
-       WHERE id = $3 RETURNING *`,
-      [Boolean(end_of_period), reason, subId]
-    );
-    if (!rows[0]) return res.status(404).json({ error: 'Subscription not found' });
-    await writeAuditLog(req, {
-      action: 'subscription.cancelled',
-      entityType: 'subscription',
-      entityId: subId,
-      templeId: rows[0].temple_id,
-      newValue: { reason, end_of_period },
+    const pool = await getPgPool();
+    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const { rows } = await client.query(
+        `UPDATE temple_subscriptions
+         SET status = CASE WHEN $1::boolean THEN status ELSE 'cancelled' END,
+             cancel_at_period_end = $1::boolean,
+             cancel_reason = $2
+         WHERE id = $3 RETURNING *`,
+        [Boolean(end_of_period), reason, subId]
+      );
+      if (!rows[0]) return null;
+      await writeAuditLog(
+        req,
+        {
+          action: 'subscription.cancelled',
+          entityType: 'subscription',
+          entityId: subId,
+          templeId: rows[0].temple_id,
+          newValue: { reason, end_of_period },
+        },
+        { client, rethrow: true }
+      );
+      return rows[0];
     });
-    res.json(rows[0]);
+    if (!row) return res.status(404).json({ error: 'Subscription not found', code: 'RESOURCE_NOT_FOUND' });
+    res.json(row);
   } catch (err) {
     next(err);
   }
@@ -342,17 +401,26 @@ router.post('/subscriptions/:id/cancel', async (req, res, next) => {
 router.post('/subscriptions/:id/reactivate', async (req, res, next) => {
   try {
     const subId = Number(req.params.id);
-    const { rows } = await query(
-      `UPDATE temple_subscriptions SET status = 'active', cancel_at_period_end = FALSE, payment_failed = FALSE WHERE id = $1 RETURNING *`,
-      [subId]
-    );
-    if (!rows[0]) return res.status(404).json({ error: 'Subscription not found' });
-    await query(
-      `UPDATE temples SET status = 'verified', suspended_reason = NULL, suspended_at = NULL, suspension_type = NULL WHERE id = $1`,
-      [rows[0].temple_id]
-    );
-    await writeAuditLog(req, { action: 'subscription.reactivated', entityType: 'subscription', entityId: subId, templeId: rows[0].temple_id });
-    res.json(rows[0]);
+    const pool = await getPgPool();
+    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const { rows } = await client.query(
+        `UPDATE temple_subscriptions SET status = 'active', cancel_at_period_end = FALSE, payment_failed = FALSE WHERE id = $1 RETURNING *`,
+        [subId]
+      );
+      if (!rows[0]) return null;
+      await client.query(
+        `UPDATE temples SET status = 'verified', suspended_reason = NULL, suspended_at = NULL, suspension_type = NULL WHERE id = $1`,
+        [rows[0].temple_id]
+      );
+      await writeAuditLog(
+        req,
+        { action: 'subscription.reactivated', entityType: 'subscription', entityId: subId, templeId: rows[0].temple_id },
+        { client, rethrow: true }
+      );
+      return rows[0];
+    });
+    if (!row) return res.status(404).json({ error: 'Subscription not found', code: 'RESOURCE_NOT_FOUND' });
+    res.json(row);
   } catch (err) {
     next(err);
   }
@@ -362,35 +430,44 @@ router.post('/subscriptions/:id/reactivate', async (req, res, next) => {
 router.post('/subscriptions/:id/generate-invoice', async (req, res, next) => {
   try {
     const subId = Number(req.params.id);
-    const subRes = await query(
-      `SELECT ts.*, t.receipt_tax_settings FROM temple_subscriptions ts JOIN temples t ON t.id = ts.temple_id WHERE ts.id = $1`,
-      [subId]
-    );
-    const sub = subRes.rows[0];
-    if (!sub) return res.status(404).json({ error: 'Subscription not found' });
+    const pool = await getPgPool();
+    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const subRes = await client.query(
+        `SELECT ts.*, t.receipt_tax_settings FROM temple_subscriptions ts JOIN temples t ON t.id = ts.temple_id WHERE ts.id = $1`,
+        [subId]
+      );
+      const sub = subRes.rows[0];
+      if (!sub) return null;
 
-    const base = Number(sub.amount || 0);
-    const taxCfg = sub.receipt_tax_settings || {};
-    const gstPct = taxCfg.enable_gst ? Number(taxCfg.default_tax_pct || 0) : 0;
-    const gstAmount = gstPct > 0 ? Math.round((base * gstPct) / 100) : 0;
-    const total = base + gstAmount;
-    const invNo = await allocateInvoiceNumber();
+      const base = Number(sub.amount || 0);
+      const taxCfg = sub.receipt_tax_settings || {};
+      const gstPct = taxCfg.enable_gst ? Number(taxCfg.default_tax_pct || 0) : 0;
+      const gstAmount = gstPct > 0 ? Math.round((base * gstPct) / 100) : 0;
+      const total = base + gstAmount;
+      const invNo = await allocateInvoiceNumber({ client });
 
-    const { rows } = await query(
-      `INSERT INTO platform_invoices (invoice_no, temple_id, subscription_id, subtotal, gst_pct, gst_amount, amount, status, notes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', 'Generated subscription invoice') RETURNING *`,
-      [invNo, sub.temple_id, subId, base, gstPct, gstAmount, total]
-    );
+      const { rows } = await client.query(
+        `INSERT INTO platform_invoices (invoice_no, temple_id, subscription_id, subtotal, gst_pct, gst_amount, amount, status, notes)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', 'Generated subscription invoice') RETURNING *`,
+        [invNo, sub.temple_id, subId, base, gstPct, gstAmount, total]
+      );
 
-    await writeAuditLog(req, {
-      action: 'invoice.generated',
-      entityType: 'invoice',
-      entityId: rows[0].id,
-      templeId: sub.temple_id,
-      newValue: { invoice_no: invNo, amount: total, gstAmount },
+      await writeAuditLog(
+        req,
+        {
+          action: 'invoice.generated',
+          entityType: 'invoice',
+          entityId: rows[0].id,
+          templeId: sub.temple_id,
+          newValue: { invoice_no: invNo, amount: total, gstAmount },
+        },
+        { client, rethrow: true }
+      );
+      return rows[0];
     });
+    if (!row) return res.status(404).json({ error: 'Subscription not found', code: 'RESOURCE_NOT_FOUND' });
 
-    res.status(201).json(rows[0]);
+    res.status(201).json(row);
   } catch (err) {
     next(err);
   }
@@ -400,20 +477,29 @@ router.post('/subscriptions/:id/generate-invoice', async (req, res, next) => {
 router.post('/subscriptions/:id/send-reminder', async (req, res, next) => {
   try {
     const subId = Number(req.params.id);
-    const subRes = await query(
-      `SELECT ts.*, t.name AS temple_name, t.phone, t.email FROM temple_subscriptions ts JOIN temples t ON t.id = ts.temple_id WHERE ts.id = $1`,
-      [subId]
-    );
-    const sub = subRes.rows[0];
-    if (!sub) return res.status(404).json({ error: 'Subscription not found' });
+    const pool = await getPgPool();
+    const found = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const subRes = await client.query(
+        `SELECT ts.*, t.name AS temple_name, t.phone, t.email FROM temple_subscriptions ts JOIN temples t ON t.id = ts.temple_id WHERE ts.id = $1`,
+        [subId]
+      );
+      const sub = subRes.rows[0];
+      if (!sub) return false;
 
-    await query(
-      `INSERT INTO notification_logs (temple_id, recipient_name, recipient_phone, channel, template_name, message_preview, status)
-       VALUES ($1, $2, $3, 'Email', 'payment_link_reminder', $4, 'delivered')`,
-      [sub.temple_id, sub.temple_name, sub.phone || sub.email || 'Admin', `Payment reminder for ₹${sub.amount} (${sub.billing_cycle}) subscription.`]
-    );
+      await client.query(
+        `INSERT INTO notification_logs (temple_id, recipient_name, recipient_phone, channel, template_name, message_preview, status)
+         VALUES ($1, $2, $3, 'Email', 'payment_link_reminder', $4, 'delivered')`,
+        [sub.temple_id, sub.temple_name, sub.phone || sub.email || 'Admin', `Payment reminder for ₹${sub.amount} (${sub.billing_cycle}) subscription.`]
+      );
 
-    await writeAuditLog(req, { action: 'subscription.reminder_sent', entityType: 'subscription', entityId: subId, templeId: sub.temple_id });
+      await writeAuditLog(
+        req,
+        { action: 'subscription.reminder_sent', entityType: 'subscription', entityId: subId, templeId: sub.temple_id },
+        { client, rethrow: true }
+      );
+      return true;
+    });
+    if (!found) return res.status(404).json({ error: 'Subscription not found', code: 'RESOURCE_NOT_FOUND' });
     res.json({ ok: true });
   } catch (err) {
     next(err);
@@ -421,14 +507,18 @@ router.post('/subscriptions/:id/send-reminder', async (req, res, next) => {
 });
 
 // Invoices List & Actions
-router.get('/invoices', async (_req, res, next) => {
+router.get('/invoices', async (req, res, next) => {
   try {
-    const { rows } = await query(`
-      SELECT pi.*, t.name AS temple_name, t.city, t.state, t.country, t.receipt_tax_settings
-      FROM platform_invoices pi
-      JOIN temples t ON t.id = pi.temple_id
-      ORDER BY pi.created_at DESC, pi.id DESC
-    `);
+    const pool = await getPgPool();
+    const rows = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const r = await client.query(`
+        SELECT pi.*, t.name AS temple_name, t.city, t.state, t.country, t.receipt_tax_settings
+        FROM platform_invoices pi
+        JOIN temples t ON t.id = pi.temple_id
+        ORDER BY pi.created_at DESC, pi.id DESC
+      `);
+      return r.rows;
+    });
     res.json(rows);
   } catch (err) {
     next(err);
@@ -439,13 +529,22 @@ router.post('/invoices/:id/mark-paid', async (req, res, next) => {
   try {
     const invId = Number(req.params.id);
     const { payment_mode = 'UPI', payment_ref = '' } = req.body;
-    const { rows } = await query(
-      `UPDATE platform_invoices SET status = 'paid', payment_mode = $1, payment_ref = $2, paid_at = NOW() WHERE id = $3 RETURNING *`,
-      [payment_mode, payment_ref, invId]
-    );
-    if (!rows[0]) return res.status(404).json({ error: 'Invoice not found' });
-    await writeAuditLog(req, { action: 'invoice.marked_paid', entityType: 'invoice', entityId: invId, templeId: rows[0].temple_id, newValue: { payment_mode, payment_ref } });
-    res.json(rows[0]);
+    const pool = await getPgPool();
+    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const { rows } = await client.query(
+        `UPDATE platform_invoices SET status = 'paid', payment_mode = $1, payment_ref = $2, paid_at = NOW() WHERE id = $3 RETURNING *`,
+        [payment_mode, payment_ref, invId]
+      );
+      if (!rows[0]) return null;
+      await writeAuditLog(
+        req,
+        { action: 'invoice.marked_paid', entityType: 'invoice', entityId: invId, templeId: rows[0].temple_id, newValue: { payment_mode, payment_ref } },
+        { client, rethrow: true }
+      );
+      return rows[0];
+    });
+    if (!row) return res.status(404).json({ error: 'Invoice not found', code: 'RESOURCE_NOT_FOUND' });
+    res.json(row);
   } catch (err) {
     next(err);
   }
@@ -454,13 +553,22 @@ router.post('/invoices/:id/mark-paid', async (req, res, next) => {
 router.post('/invoices/:id/mark-unpaid', async (req, res, next) => {
   try {
     const invId = Number(req.params.id);
-    const { rows } = await query(
-      `UPDATE platform_invoices SET status = 'unpaid', paid_at = NULL WHERE id = $1 RETURNING *`,
-      [invId]
-    );
-    if (!rows[0]) return res.status(404).json({ error: 'Invoice not found' });
-    await writeAuditLog(req, { action: 'invoice.marked_unpaid', entityType: 'invoice', entityId: invId, templeId: rows[0].temple_id });
-    res.json(rows[0]);
+    const pool = await getPgPool();
+    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const { rows } = await client.query(
+        `UPDATE platform_invoices SET status = 'unpaid', paid_at = NULL WHERE id = $1 RETURNING *`,
+        [invId]
+      );
+      if (!rows[0]) return null;
+      await writeAuditLog(
+        req,
+        { action: 'invoice.marked_unpaid', entityType: 'invoice', entityId: invId, templeId: rows[0].temple_id },
+        { client, rethrow: true }
+      );
+      return rows[0];
+    });
+    if (!row) return res.status(404).json({ error: 'Invoice not found', code: 'RESOURCE_NOT_FOUND' });
+    res.json(row);
   } catch (err) {
     next(err);
   }
@@ -470,65 +578,80 @@ router.post('/invoices/:id/refund', async (req, res, next) => {
   try {
     const invId = Number(req.params.id);
     const { refund_amount, refund_reason = '' } = req.body;
-    const oldRes = await query(`SELECT * FROM platform_invoices WHERE id = $1`, [invId]);
-    const inv = oldRes.rows[0];
-    if (!inv) return res.status(404).json({ error: 'Invoice not found' });
+    const pool = await getPgPool();
+    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const oldRes = await client.query(`SELECT * FROM platform_invoices WHERE id = $1`, [invId]);
+      const inv = oldRes.rows[0];
+      if (!inv) return null;
 
-    const refAmt = Number(refund_amount ?? inv.amount);
-    const { rows } = await query(
-      `UPDATE platform_invoices SET status = 'refunded', refund_amount = $1, refund_reason = $2, refunded_at = NOW() WHERE id = $3 RETURNING *`,
-      [refAmt, refund_reason, invId]
-    );
-    await writeAuditLog(req, {
-      action: 'invoice.refunded',
-      entityType: 'invoice',
-      entityId: invId,
-      templeId: inv.temple_id,
-      newValue: { refund_amount: refAmt, refund_reason },
+      const refAmt = Number(refund_amount ?? inv.amount);
+      const { rows } = await client.query(
+        `UPDATE platform_invoices SET status = 'refunded', refund_amount = $1, refund_reason = $2, refunded_at = NOW() WHERE id = $3 RETURNING *`,
+        [refAmt, refund_reason, invId]
+      );
+      await writeAuditLog(
+        req,
+        {
+          action: 'invoice.refunded',
+          entityType: 'invoice',
+          entityId: invId,
+          templeId: inv.temple_id,
+          newValue: { refund_amount: refAmt, refund_reason },
+        },
+        { client, rethrow: true }
+      );
+      return rows[0];
     });
-    res.json(rows[0]);
+    if (!row) return res.status(404).json({ error: 'Invoice not found', code: 'RESOURCE_NOT_FOUND' });
+    res.json(row);
   } catch (err) {
     next(err);
   }
 });
 
 // GET /api/super/revenue — Real DB-computed MRR, ARR, Collections, Breakups
-router.get('/revenue', async (_req, res, next) => {
+router.get('/revenue', async (req, res, next) => {
   try {
-    const [activeSubsRes, paidInvRes, dueRes, churnRes, billingCfg] = await Promise.all([
-      query(`
-        SELECT ts.id, ts.temple_id, t.name AS temple_name, t.country, sp.name AS plan_name,
-               ts.billing_cycle, ts.amount, ts.is_free_pilot
-        FROM temple_subscriptions ts
-        JOIN temples t ON t.id = ts.temple_id
-        LEFT JOIN subscription_plans sp ON sp.id = ts.plan_id
-        WHERE ts.status = 'active' AND ts.is_free_pilot = FALSE
-      `),
-      query(`
-        SELECT pi.*, t.name AS temple_name, t.country, sp.name AS plan_name
-        FROM platform_invoices pi
-        JOIN temples t ON t.id = pi.temple_id
-        LEFT JOIN temple_subscriptions ts ON ts.id = pi.subscription_id
-        LEFT JOIN subscription_plans sp ON sp.id = COALESCE(ts.plan_id, t.plan_id)
-        WHERE pi.status IN ('paid', 'refunded')
-        ORDER BY pi.paid_at DESC NULLS LAST, pi.created_at DESC
-      `),
-      query(`
-        SELECT ts.id, ts.temple_id, t.name AS temple_name, ts.end_date, ts.amount, sp.name AS plan_name
-        FROM temple_subscriptions ts
-        JOIN temples t ON t.id = ts.temple_id
-        LEFT JOIN subscription_plans sp ON sp.id = ts.plan_id
-        WHERE ts.status IN ('active', 'grace') AND ts.end_date IS NOT NULL
-          AND ts.end_date <= CURRENT_DATE + INTERVAL '30 days'
-      `),
-      query(`
-        SELECT ts.id, ts.temple_id, t.name AS temple_name, ts.status, ts.cancel_reason
-        FROM temple_subscriptions ts
-        JOIN temples t ON t.id = ts.temple_id
-        WHERE ts.status IN ('cancelled', 'expired', 'suspended')
-      `),
-      getBillingSettings(),
-    ]);
+    const pool = await getPgPool();
+    const { activeSubsRes, paidInvRes, dueRes, churnRes, billingCfg } = await withTenantContext(
+      pool,
+      tenantContextFromReq(req),
+      async (client) => {
+        const aRes = await client.query(`
+          SELECT ts.id, ts.temple_id, t.name AS temple_name, t.country, sp.name AS plan_name,
+                 ts.billing_cycle, ts.amount, ts.is_free_pilot
+          FROM temple_subscriptions ts
+          JOIN temples t ON t.id = ts.temple_id
+          LEFT JOIN subscription_plans sp ON sp.id = ts.plan_id
+          WHERE ts.status = 'active' AND ts.is_free_pilot = FALSE
+        `);
+        const pRes = await client.query(`
+          SELECT pi.*, t.name AS temple_name, t.country, sp.name AS plan_name
+          FROM platform_invoices pi
+          JOIN temples t ON t.id = pi.temple_id
+          LEFT JOIN temple_subscriptions ts ON ts.id = pi.subscription_id
+          LEFT JOIN subscription_plans sp ON sp.id = COALESCE(ts.plan_id, t.plan_id)
+          WHERE pi.status IN ('paid', 'refunded')
+          ORDER BY pi.paid_at DESC NULLS LAST, pi.created_at DESC
+        `);
+        const dRes = await client.query(`
+          SELECT ts.id, ts.temple_id, t.name AS temple_name, ts.end_date, ts.amount, sp.name AS plan_name
+          FROM temple_subscriptions ts
+          JOIN temples t ON t.id = ts.temple_id
+          LEFT JOIN subscription_plans sp ON sp.id = ts.plan_id
+          WHERE ts.status IN ('active', 'grace') AND ts.end_date IS NOT NULL
+            AND ts.end_date <= CURRENT_DATE + INTERVAL '30 days'
+        `);
+        const cRes = await client.query(`
+          SELECT ts.id, ts.temple_id, t.name AS temple_name, ts.status, ts.cancel_reason
+          FROM temple_subscriptions ts
+          JOIN temples t ON t.id = ts.temple_id
+          WHERE ts.status IN ('cancelled', 'expired', 'suspended')
+        `);
+        const bCfg = await getBillingSettings({ client });
+        return { activeSubsRes: aRes, paidInvRes: pRes, dueRes: dRes, churnRes: cRes, billingCfg: bCfg };
+      }
+    );
 
     const mrrCalculation = activeSubsRes.rows.map((s) => {
       const raw = Number(s.amount || 0);

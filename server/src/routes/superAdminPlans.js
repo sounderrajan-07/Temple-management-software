@@ -1,5 +1,6 @@
 import express from 'express';
-import { query } from '../db/pool.js';
+import { getPgPool } from '../db/pool.js';
+import { withTenantContext, tenantContextFromReq } from '../db/tenantContext.js';
 import { requirePlatformPermission } from '../middleware/auth.js';
 import { writeAuditLog } from '../utils/audit.js';
 import {
@@ -17,15 +18,19 @@ router.use(['/plans', '/plans/*', '/coupons', '/coupons/*'], (req, res, next) =>
 });
 
 // GET /api/super/plans
-router.get('/plans', async (_req, res, next) => {
+router.get('/plans', async (req, res, next) => {
   try {
-    const { rows } = await query(
-      `SELECT sp.*,
-              (SELECT COUNT(*)::int FROM temples t WHERE t.plan_id = sp.id) AS temples_count,
-              (SELECT name FROM temples t WHERE t.id = sp.custom_temple_id) AS custom_temple_name
-       FROM subscription_plans sp
-       ORDER BY sp.sort_order ASC, sp.price_monthly ASC, sp.id ASC`
-    );
+    const pool = await getPgPool();
+    const rows = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const r = await client.query(
+        `SELECT sp.*,
+                (SELECT COUNT(*)::int FROM temples t WHERE t.plan_id = sp.id) AS temples_count,
+                (SELECT name FROM temples t WHERE t.id = sp.custom_temple_id) AS custom_temple_name
+         FROM subscription_plans sp
+         ORDER BY sp.sort_order ASC, sp.price_monthly ASC, sp.id ASC`
+      );
+      return r.rows;
+    });
 
     const enriched = rows.map((p) => ({
       ...p,
@@ -89,48 +94,55 @@ router.post('/plans', async (req, res, next) => {
       feature_bullets_override,
     });
 
-    const { rows } = await query(
-      `INSERT INTO subscription_plans (
-         name, tagline, description, price_monthly, price_yearly, prices_by_currency,
-         trial_days, grace_days, setup_fee, status, sort_order, is_popular, is_public,
-         custom_temple_id, features, default_modules, default_limits, feature_bullets_override,
-         max_staff, max_monthly_bookings
-       ) VALUES (
-         $1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,$16::jsonb,$17::jsonb,$18::jsonb,$19,$20
-       ) RETURNING *`,
-      [
-        name.trim(),
-        tagline,
-        description,
-        Number(price_monthly),
-        Number(price_yearly),
-        JSON.stringify(currencies),
-        Number(trial_days),
-        Number(grace_days),
-        Number(setup_fee),
-        status,
-        Number(sort_order),
-        Boolean(is_popular),
-        Boolean(is_public),
-        custom_temple_id ? Number(custom_temple_id) : null,
-        JSON.stringify(generated),
-        JSON.stringify(default_modules),
-        JSON.stringify(lim),
-        feature_bullets_override ? JSON.stringify(feature_bullets_override) : null,
-        lim.max_staff,
-        lim.max_monthly_bookings,
-      ]
-    );
+    const pool = await getPgPool();
+    const created = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const { rows } = await client.query(
+        `INSERT INTO subscription_plans (
+           name, tagline, description, price_monthly, price_yearly, prices_by_currency,
+           trial_days, grace_days, setup_fee, status, sort_order, is_popular, is_public,
+           custom_temple_id, features, default_modules, default_limits, feature_bullets_override,
+           max_staff, max_monthly_bookings
+         ) VALUES (
+           $1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,$16::jsonb,$17::jsonb,$18::jsonb,$19,$20
+         ) RETURNING *`,
+        [
+          name.trim(),
+          tagline,
+          description,
+          Number(price_monthly),
+          Number(price_yearly),
+          JSON.stringify(currencies),
+          Number(trial_days),
+          Number(grace_days),
+          Number(setup_fee),
+          status,
+          Number(sort_order),
+          Boolean(is_popular),
+          Boolean(is_public),
+          custom_temple_id ? Number(custom_temple_id) : null,
+          JSON.stringify(generated),
+          JSON.stringify(default_modules),
+          JSON.stringify(lim),
+          feature_bullets_override ? JSON.stringify(feature_bullets_override) : null,
+          lim.max_staff,
+          lim.max_monthly_bookings,
+        ]
+      );
 
-    const created = rows[0];
-
-    await writeAuditLog(req, {
-      action: custom_temple_id ? 'plan.custom_created' : 'plan.created',
-      entityType: 'subscription_plan',
-      entityId: created.id,
-      templeId: custom_temple_id ? Number(custom_temple_id) : null,
-      oldValue: null,
-      newValue: { name: created.name, price_monthly: created.price_monthly, is_public: created.is_public },
+      const row = rows[0];
+      await writeAuditLog(
+        req,
+        {
+          action: custom_temple_id ? 'plan.custom_created' : 'plan.created',
+          entityType: 'subscription_plan',
+          entityId: row.id,
+          templeId: custom_temple_id ? Number(custom_temple_id) : null,
+          oldValue: null,
+          newValue: { name: row.name, price_monthly: row.price_monthly, is_public: row.is_public },
+        },
+        { client, rethrow: true }
+      );
+      return row;
     });
 
     res.status(201).json({ ...created, computed_features: generated });
@@ -143,79 +155,88 @@ router.post('/plans', async (req, res, next) => {
 router.patch('/plans/:id', async (req, res, next) => {
   try {
     const planId = Number(req.params.id);
-    const oldRes = await query(`SELECT * FROM subscription_plans WHERE id = $1`, [planId]);
-    const oldPlan = oldRes.rows[0];
-    if (!oldPlan) return res.status(404).json({ error: 'Plan not found' });
+    const pool = await getPgPool();
+    const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const oldRes = await client.query(`SELECT * FROM subscription_plans WHERE id = $1`, [planId]);
+      const oldPlan = oldRes.rows[0];
+      if (!oldPlan) return null;
 
-    const {
-      name = oldPlan.name,
-      tagline = oldPlan.tagline,
-      description = oldPlan.description,
-      price_monthly = oldPlan.price_monthly,
-      price_yearly = oldPlan.price_yearly,
-      prices_by_currency = oldPlan.prices_by_currency,
-      trial_days = oldPlan.trial_days,
-      grace_days = oldPlan.grace_days,
-      setup_fee = oldPlan.setup_fee,
-      status = oldPlan.status,
-      sort_order = oldPlan.sort_order,
-      is_popular = oldPlan.is_popular,
-      is_public = oldPlan.is_public,
-      default_modules = oldPlan.default_modules,
-      default_limits = oldPlan.default_limits,
-      feature_bullets_override = oldPlan.feature_bullets_override,
-    } = req.body;
+      const {
+        name = oldPlan.name,
+        tagline = oldPlan.tagline,
+        description = oldPlan.description,
+        price_monthly = oldPlan.price_monthly,
+        price_yearly = oldPlan.price_yearly,
+        prices_by_currency = oldPlan.prices_by_currency,
+        trial_days = oldPlan.trial_days,
+        grace_days = oldPlan.grace_days,
+        setup_fee = oldPlan.setup_fee,
+        status = oldPlan.status,
+        sort_order = oldPlan.sort_order,
+        is_popular = oldPlan.is_popular,
+        is_public = oldPlan.is_public,
+        default_modules = oldPlan.default_modules,
+        default_limits = oldPlan.default_limits,
+        feature_bullets_override = oldPlan.feature_bullets_override,
+      } = req.body;
 
-    const mergedLimits = { ...getPlanDefaultLimits(oldPlan), ...(default_limits || {}) };
-    const generated = generatePlanFeatureBullets({
-      default_limits: mergedLimits,
-      default_modules,
-      trial_days,
-      grace_days,
-      feature_bullets_override,
+      const mergedLimits = { ...getPlanDefaultLimits(oldPlan), ...(default_limits || {}) };
+      const generated = generatePlanFeatureBullets({
+        default_limits: mergedLimits,
+        default_modules,
+        trial_days,
+        grace_days,
+        feature_bullets_override,
+      });
+
+      const { rows } = await client.query(
+        `UPDATE subscription_plans
+         SET name = $1, tagline = $2, description = $3, price_monthly = $4, price_yearly = $5,
+             prices_by_currency = $6::jsonb, trial_days = $7, grace_days = $8, setup_fee = $9,
+             status = $10, sort_order = $11, is_popular = $12, is_public = $13,
+             features = $14::jsonb, default_modules = $15::jsonb, default_limits = $16::jsonb,
+             feature_bullets_override = $17::jsonb, max_staff = $18, max_monthly_bookings = $19
+         WHERE id = $20 RETURNING *`,
+        [
+          name,
+          tagline,
+          description,
+          Number(price_monthly),
+          Number(price_yearly),
+          JSON.stringify(prices_by_currency),
+          Number(trial_days),
+          Number(grace_days),
+          Number(setup_fee),
+          status,
+          Number(sort_order),
+          Boolean(is_popular),
+          Boolean(is_public),
+          JSON.stringify(generated),
+          JSON.stringify(default_modules),
+          JSON.stringify(mergedLimits),
+          feature_bullets_override ? JSON.stringify(feature_bullets_override) : null,
+          Number(mergedLimits.max_staff || 5),
+          Number(mergedLimits.max_monthly_bookings || 500),
+          planId,
+        ]
+      );
+
+      await writeAuditLog(
+        req,
+        {
+          action: 'plan.updated',
+          entityType: 'subscription_plan',
+          entityId: planId,
+          oldValue: { price_monthly: oldPlan.price_monthly, price_yearly: oldPlan.price_yearly, default_limits: oldPlan.default_limits },
+          newValue: { price_monthly: rows[0].price_monthly, price_yearly: rows[0].price_yearly, default_limits: rows[0].default_limits },
+        },
+        { client, rethrow: true }
+      );
+      return { ...rows[0], computed_features: generated };
     });
+    if (!result) return res.status(404).json({ error: 'Plan not found', code: 'RESOURCE_NOT_FOUND' });
 
-    const { rows } = await query(
-      `UPDATE subscription_plans
-       SET name = $1, tagline = $2, description = $3, price_monthly = $4, price_yearly = $5,
-           prices_by_currency = $6::jsonb, trial_days = $7, grace_days = $8, setup_fee = $9,
-           status = $10, sort_order = $11, is_popular = $12, is_public = $13,
-           features = $14::jsonb, default_modules = $15::jsonb, default_limits = $16::jsonb,
-           feature_bullets_override = $17::jsonb, max_staff = $18, max_monthly_bookings = $19
-       WHERE id = $20 RETURNING *`,
-      [
-        name,
-        tagline,
-        description,
-        Number(price_monthly),
-        Number(price_yearly),
-        JSON.stringify(prices_by_currency),
-        Number(trial_days),
-        Number(grace_days),
-        Number(setup_fee),
-        status,
-        Number(sort_order),
-        Boolean(is_popular),
-        Boolean(is_public),
-        JSON.stringify(generated),
-        JSON.stringify(default_modules),
-        JSON.stringify(mergedLimits),
-        feature_bullets_override ? JSON.stringify(feature_bullets_override) : null,
-        Number(mergedLimits.max_staff || 5),
-        Number(mergedLimits.max_monthly_bookings || 500),
-        planId,
-      ]
-    );
-
-    await writeAuditLog(req, {
-      action: 'plan.updated',
-      entityType: 'subscription_plan',
-      entityId: planId,
-      oldValue: { price_monthly: oldPlan.price_monthly, price_yearly: oldPlan.price_yearly, default_limits: oldPlan.default_limits },
-      newValue: { price_monthly: rows[0].price_monthly, price_yearly: rows[0].price_yearly, default_limits: rows[0].default_limits },
-    });
-
-    res.json({ ...rows[0], computed_features: generated });
+    res.json(result);
   } catch (err) {
     next(err);
   }
@@ -225,10 +246,14 @@ router.patch('/plans/:id', async (req, res, next) => {
 router.get('/plans/:id/preview-apply', async (req, res, next) => {
   try {
     const planId = Number(req.params.id);
-    const { rows } = await query(
-      `SELECT id, name, modules_overridden, limit_overrides FROM temples WHERE plan_id = $1 ORDER BY id ASC`,
-      [planId]
-    );
+    const pool = await getPgPool();
+    const rows = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const r = await client.query(
+        `SELECT id, name, modules_overridden, limit_overrides FROM temples WHERE plan_id = $1 ORDER BY id ASC`,
+        [planId]
+      );
+      return r.rows;
+    });
     const preview = rows.map((t) => ({
       id: t.id,
       name: t.name,
@@ -246,50 +271,63 @@ router.post('/plans/:id/apply-to-temples', async (req, res, next) => {
   try {
     const planId = Number(req.params.id);
     const { respect_overrides = true } = req.body;
-    const planRes = await query(`SELECT * FROM subscription_plans WHERE id = $1`, [planId]);
-    const plan = planRes.rows[0];
-    if (!plan) return res.status(404).json({ error: 'Plan not found' });
+    const pool = await getPgPool();
+    const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const planRes = await client.query(`SELECT * FROM subscription_plans WHERE id = $1`, [planId]);
+      const plan = planRes.rows[0];
+      if (!plan) return null;
 
-    const templesRes = await query(`SELECT id, name, modules_overridden, limit_overrides FROM temples WHERE plan_id = $1`, [planId]);
-    const modsJson = JSON.stringify(Array.isArray(plan.default_modules) ? plan.default_modules : DEFAULT_MODULES);
+      const templesRes = await client.query(`SELECT id, name, modules_overridden, limit_overrides FROM temples WHERE plan_id = $1`, [planId]);
+      const modsJson = JSON.stringify(Array.isArray(plan.default_modules) ? plan.default_modules : DEFAULT_MODULES);
 
-    let updatedCount = 0;
-    let skippedCount = 0;
+      let updatedCount = 0;
+      let skippedCount = 0;
 
-    for (const t of templesRes.rows) {
-      const hasLimOv = t.limit_overrides && Object.keys(t.limit_overrides).length > 0;
-      const hasModOv = Boolean(t.modules_overridden);
+      for (const t of templesRes.rows) {
+        const hasLimOv = t.limit_overrides && Object.keys(t.limit_overrides).length > 0;
+        const hasModOv = Boolean(t.modules_overridden);
 
-      if (respect_overrides && (hasLimOv || hasModOv)) {
-        skippedCount++;
-        continue;
+        if (respect_overrides && (hasLimOv || hasModOv)) {
+          skippedCount++;
+          continue;
+        }
+
+        await client.query(
+          `UPDATE temples SET enabled_modules = $1::jsonb, modules_overridden = FALSE, limit_overrides = '{}'::jsonb WHERE id = $2`,
+          [modsJson, t.id]
+        );
+        updatedCount++;
       }
 
-      await query(
-        `UPDATE temples SET enabled_modules = $1::jsonb, modules_overridden = FALSE, limit_overrides = '{}'::jsonb WHERE id = $2`,
-        [modsJson, t.id]
+      await writeAuditLog(
+        req,
+        {
+          action: 'plan.applied_to_temples',
+          entityType: 'subscription_plan',
+          entityId: planId,
+          oldValue: { respect_overrides },
+          newValue: { updatedCount, skippedCount },
+        },
+        { client, rethrow: true }
       );
-      updatedCount++;
-    }
-
-    await writeAuditLog(req, {
-      action: 'plan.applied_to_temples',
-      entityType: 'subscription_plan',
-      entityId: planId,
-      oldValue: { respect_overrides },
-      newValue: { updatedCount, skippedCount },
+      return { updatedCount, skippedCount };
     });
+    if (!result) return res.status(404).json({ error: 'Plan not found', code: 'RESOURCE_NOT_FOUND' });
 
-    res.json({ updatedCount, skippedCount });
+    res.json(result);
   } catch (err) {
     next(err);
   }
 });
 
 // Coupons & Discounts
-router.get('/coupons', async (_req, res, next) => {
+router.get('/coupons', async (req, res, next) => {
   try {
-    const { rows } = await query(`SELECT * FROM coupons ORDER BY id DESC`);
+    const pool = await getPgPool();
+    const rows = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const r = await client.query(`SELECT * FROM coupons ORDER BY id DESC`);
+      return r.rows;
+    });
     res.json(rows);
   } catch (err) {
     next(err);
@@ -314,29 +352,37 @@ router.post('/coupons', async (req, res, next) => {
     }
 
     const cleanCode = code.trim().toUpperCase();
-    const { rows } = await query(
-      `INSERT INTO coupons (code, discount_type, discount_value, valid_from, valid_until, max_uses, applicable_plan_ids, apply_scope)
-       VALUES ($1, $2, $3, $4::date, $5::date, $6, $7::jsonb, $8) RETURNING *`,
-      [
-        cleanCode,
-        discount_type,
-        Number(discount_value),
-        valid_from || null,
-        valid_until || null,
-        Number(max_uses),
-        JSON.stringify(applicable_plan_ids.map(Number)),
-        apply_scope,
-      ]
-    );
+    const pool = await getPgPool();
+    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const { rows } = await client.query(
+        `INSERT INTO coupons (code, discount_type, discount_value, valid_from, valid_until, max_uses, applicable_plan_ids, apply_scope)
+         VALUES ($1, $2, $3, $4::date, $5::date, $6, $7::jsonb, $8) RETURNING *`,
+        [
+          cleanCode,
+          discount_type,
+          Number(discount_value),
+          valid_from || null,
+          valid_until || null,
+          Number(max_uses),
+          JSON.stringify(applicable_plan_ids.map(Number)),
+          apply_scope,
+        ]
+      );
 
-    await writeAuditLog(req, {
-      action: 'coupon.created',
-      entityType: 'coupon',
-      entityId: rows[0].id,
-      newValue: { code: cleanCode, discount_type, discount_value, max_uses },
+      await writeAuditLog(
+        req,
+        {
+          action: 'coupon.created',
+          entityType: 'coupon',
+          entityId: rows[0].id,
+          newValue: { code: cleanCode, discount_type, discount_value, max_uses },
+        },
+        { client, rethrow: true }
+      );
+      return rows[0];
     });
 
-    res.status(201).json(rows[0]);
+    res.status(201).json(row);
   } catch (err) {
     next(err);
   }
@@ -345,20 +391,29 @@ router.post('/coupons', async (req, res, next) => {
 router.patch('/coupons/:id', async (req, res, next) => {
   try {
     const { is_active, max_uses } = req.body;
-    const { rows } = await query(
-      `UPDATE coupons SET is_active = COALESCE($1, is_active), max_uses = COALESCE($2, max_uses) WHERE id = $3 RETURNING *`,
-      [is_active, max_uses !== undefined ? Number(max_uses) : null, Number(req.params.id)]
-    );
-    if (!rows[0]) return res.status(404).json({ error: 'Coupon not found' });
+    const pool = await getPgPool();
+    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const { rows } = await client.query(
+        `UPDATE coupons SET is_active = COALESCE($1, is_active), max_uses = COALESCE($2, max_uses) WHERE id = $3 RETURNING *`,
+        [is_active, max_uses !== undefined ? Number(max_uses) : null, Number(req.params.id)]
+      );
+      if (!rows[0]) return null;
 
-    await writeAuditLog(req, {
-      action: 'coupon.updated',
-      entityType: 'coupon',
-      entityId: rows[0].id,
-      newValue: { is_active: rows[0].is_active, max_uses: rows[0].max_uses },
+      await writeAuditLog(
+        req,
+        {
+          action: 'coupon.updated',
+          entityType: 'coupon',
+          entityId: rows[0].id,
+          newValue: { is_active: rows[0].is_active, max_uses: rows[0].max_uses },
+        },
+        { client, rethrow: true }
+      );
+      return rows[0];
     });
+    if (!row) return res.status(404).json({ error: 'Coupon not found', code: 'RESOURCE_NOT_FOUND' });
 
-    res.json(rows[0]);
+    res.json(row);
   } catch (err) {
     next(err);
   }
@@ -367,25 +422,32 @@ router.patch('/coupons/:id', async (req, res, next) => {
 router.post('/coupons/validate', async (req, res, next) => {
   try {
     const { code, plan_id, billing_cycle = 'monthly' } = req.body;
-    const planRes = await query(`SELECT * FROM subscription_plans WHERE id = $1`, [Number(plan_id)]);
-    const plan = planRes.rows[0];
-    if (!plan) return res.status(404).json({ error: 'Plan not found' });
+    const pool = await getPgPool();
+    const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const planRes = await client.query(`SELECT * FROM subscription_plans WHERE id = $1`, [Number(plan_id)]);
+      const plan = planRes.rows[0];
+      if (!plan) return null;
 
-    const baseAmount = billing_cycle === 'yearly' ? Number(plan.price_yearly) : Number(plan.price_monthly);
-    const { coupon, discountAmount } = await validateAndApplyCoupon({
-      code,
-      planId: Number(plan_id),
-      baseAmount,
-      incrementUse: false,
-    });
+      const baseAmount = billing_cycle === 'yearly' ? Number(plan.price_yearly) : Number(plan.price_monthly);
+      const { coupon, discountAmount } = await validateAndApplyCoupon({
+        code,
+        planId: Number(plan_id),
+        baseAmount,
+        incrementUse: false,
+        client,
+      });
 
-    res.json({
-      valid: true,
-      coupon,
-      subtotal: baseAmount,
-      discountAmount,
-      finalAmount: Math.max(baseAmount - discountAmount, 0),
+      return {
+        valid: true,
+        coupon,
+        subtotal: baseAmount,
+        discountAmount,
+        finalAmount: Math.max(baseAmount - discountAmount, 0),
+      };
     });
+    if (!result) return res.status(404).json({ error: 'Plan not found', code: 'RESOURCE_NOT_FOUND' });
+
+    res.json(result);
   } catch (err) {
     next(err);
   }

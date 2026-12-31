@@ -2,8 +2,9 @@ import { getPgPool, query } from '../db/pool.js';
 import { withTenantContext } from '../db/tenantContext.js';
 import { writeAuditLog } from './audit.js';
 
-export async function getBillingSettings() {
-  const { rows } = await query(`SELECT value FROM platform_settings WHERE key = 'billing_settings'`);
+export async function getBillingSettings({ client = null } = {}) {
+  const exec = client ? client.query.bind(client) : query;
+  const { rows } = await exec(`SELECT value FROM platform_settings WHERE key = 'billing_settings'`);
   return (
     rows[0]?.value || {
       invoice_prefix: 'INV',
@@ -15,12 +16,13 @@ export async function getBillingSettings() {
   );
 }
 
-export async function allocateInvoiceNumber() {
-  const cfg = await getBillingSettings();
+export async function allocateInvoiceNumber({ client = null } = {}) {
+  const exec = client ? client.query.bind(client) : query;
+  const cfg = await getBillingSettings({ client });
   const prefix = cfg.invoice_prefix || 'INV';
   const num = Number(cfg.next_invoice_number || 1001);
   const nextCfg = { ...cfg, next_invoice_number: num + 1 };
-  await query(
+  await exec(
     `INSERT INTO platform_settings (key, value, updated_by, updated_at)
      VALUES ('billing_settings', $1::jsonb, 'system', NOW())
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
