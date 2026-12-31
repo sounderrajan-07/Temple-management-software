@@ -169,6 +169,8 @@ describe('Wave 1 — Slice 8c-3: operations, templeOps & communications under NO
     await pool.query(`GRANT EXECUTE ON FUNCTION public.touch_temple_activity(INT) TO ${rlsRole}`);
     await pool.query(`GRANT EXECUTE ON FUNCTION public.public_register_temple(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) TO ${rlsRole}`);
     await pool.query(`GRANT EXECUTE ON FUNCTION public.increment_festival_registered_count(INT, INT, INT) TO ${rlsRole}`);
+    await pool.query(`GRANT EXECUTE ON FUNCTION public.reserve_seva_slot(INT, INT, DATE, TEXT, INT) TO ${rlsRole}`);
+    await pool.query(`GRANT EXECUTE ON FUNCTION public.release_seva_slot(INT, INT, DATE, TEXT, INT) TO ${rlsRole}`);
 
     origConnect = pool.connect.bind(pool);
     origQuery = pool.query.bind(pool);

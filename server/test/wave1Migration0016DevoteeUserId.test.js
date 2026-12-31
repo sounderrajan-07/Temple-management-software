@@ -188,6 +188,8 @@ describe('Wave 1 — Migration 0016: devotee_user_id ownership & anti-spoofing R
       'touch_temple_activity(INT)',
       'public_register_temple(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT)',
       'increment_festival_registered_count(INT, INT, INT)',
+      'reserve_seva_slot(INT, INT, DATE, TEXT, INT)',
+      'release_seva_slot(INT, INT, DATE, TEXT, INT)',
     ]) {
       await pool.query(`GRANT EXECUTE ON FUNCTION public.${sig} TO ${rlsRole}`);
     }
@@ -377,7 +379,7 @@ describe('Wave 1 — Migration 0016: devotee_user_id ownership & anti-spoofing R
     const homeABookingIds = homeA.json.bookings.map((b) => b.id);
     const homeADonationIds = homeA.json.donations.map((d) => d.id);
     assert.ok(homeABookingIds.includes(devABookingId), 'devA must see own booking');
-    assert.ok(homeABookingIds.includes(legacyNullBookingId), 'devA sees legacy NULL booking via phone fallback');
+    assert.ok(!homeABookingIds.includes(legacyNullBookingId), '0018 p_bookings_select_rls blocks unowned NULL-creator bookings from devotees');
     assert.ok(homeADonationIds.includes(devADonationId), 'devA must see own donation');
     assert.ok(homeADonationIds.includes(legacyNullDonationId), 'devA sees legacy NULL donation via email/phone fallback');
 
@@ -387,7 +389,7 @@ describe('Wave 1 — Migration 0016: devotee_user_id ownership & anti-spoofing R
     const homeBDonationIds = homeB.json.donations.map((d) => d.id);
     assert.ok(!homeBBookingIds.includes(devABookingId), 'devB MUST NOT see devA owned booking despite shared phone');
     assert.ok(!homeBDonationIds.includes(devADonationId), 'devB MUST NOT see devA owned private donation despite shared phone');
-    assert.ok(homeBBookingIds.includes(legacyNullBookingId), 'legacy NULL booking remains accessible via documented phone fallback');
+    assert.ok(!homeBBookingIds.includes(legacyNullBookingId), '0018 p_bookings_select_rls blocks unowned NULL-creator bookings from devB too');
 
     // Public donor wall still displays opt-in owned donation.
     const wall = await reqJson('GET', `/api/devotee/donor-wall?templeId=${templeA}`);

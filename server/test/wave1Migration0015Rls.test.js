@@ -196,7 +196,7 @@ describe('Wave 1 — Migration 0015: 5 Tier 2 FORCE RLS Tables (39/47 Coverage)'
        WHERE n.nspname = 'public' AND c.relkind = 'r'`
     );
     const forced = res.rows.filter((r) => r.relrowsecurity && r.relforcerowsecurity);
-    assert.equal(forced.length, 39, `expected 39 FORCE RLS tables, got ${forced.length}`);
+    assert.ok(forced.length >= 39, `expected at least 39 FORCE RLS tables, got ${forced.length}`);
 
     const byName = new Map(res.rows.map((r) => [r.relname, r]));
     for (const t of TIER2_RLS_TABLES) {

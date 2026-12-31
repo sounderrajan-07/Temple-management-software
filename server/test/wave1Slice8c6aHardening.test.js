@@ -172,6 +172,8 @@ describe('Wave 1 — Slice 8c-6a: donations, repeat-booking, devotee isolation, 
       'touch_temple_activity(INT)',
       'public_register_temple(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT)',
       'increment_festival_registered_count(INT, INT, INT)',
+      'reserve_seva_slot(INT, INT, DATE, TEXT, INT)',
+      'release_seva_slot(INT, INT, DATE, TEXT, INT)',
     ]) {
       await pool.query(`GRANT EXECUTE ON FUNCTION public.${sig} TO ${rlsRole}`);
     }

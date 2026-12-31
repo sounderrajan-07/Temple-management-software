@@ -1216,30 +1216,21 @@ router.post('/bookings', requireAuth, blockFinanceDuringImpersonation, async (re
         }
 
         // Pre-payment safety: always start in 'pending' until payment verification completes.
-        // (Wave 1 will introduce dedicated seva_slots table with held_qty / hold_expires_at.)
         let finalStatus = 'pending';
 
-        // Serialize slot capacity checks per (temple, date, slot, service) using a txn-scoped advisory lock.
-        const lockKey = `${booking_date}|${time_slot}|${serviceRow.name}`;
-        await client.query(`SELECT pg_advisory_xact_lock($1, hashtext($2))`, [temple_id, lockKey]);
-
+        const cap = Number(rules.default_slot_capacity || 10);
         if (rules.capacity_enforcement) {
-          const cap = Number(rules.default_slot_capacity || 10);
-          const capRes = await client.query(
-            `SELECT COALESCE(SUM(quantity), 0)::int AS booked
-             FROM bookings
-             WHERE temple_id = $1 AND booking_date = $2 AND time_slot = $3 AND service_name = $4
-               AND status NOT IN ('cancelled', 'waitlist', 'no_show')`,
-            [temple_id, booking_date, time_slot, serviceRow.name]
+          const slotRes = await client.query(
+            `SELECT public.reserve_seva_slot($1, $2, $3::date, $4, $5) AS new_booked`,
+            [temple_id, serviceRow.id, booking_date, time_slot, qty]
           );
-          const booked = capRes.rows[0]?.booked || 0;
-          if (booked + qty > cap) {
+          if (slotRes.rows[0]?.new_booked === null || slotRes.rows[0]?.new_booked === undefined) {
             if (rules.waitlist_enabled && allow_waitlist) {
               finalStatus = 'waitlist';
             } else {
               return {
                 status: 409,
-                body: { error: `Slot capacity reached (${booked}/${cap} booked) for ${serviceRow.name} at ${time_slot}.` },
+                body: { error: `Slot capacity reached (max ${cap}) for ${serviceRow.name} at ${time_slot}.` },
               };
             }
           }
@@ -1350,6 +1341,9 @@ router.post('/bookings', requireAuth, blockFinanceDuringImpersonation, async (re
   }
 });
 
+const SLOT_RELEASING_STATUSES = new Set(['cancelled', 'no_show', 'waitlist']);
+const isSlotHoldingStatus = (st) => Boolean(st) && !SLOT_RELEASING_STATUSES.has(st);
+
 router.patch('/bookings/:id/status', requireAuth, enforceTenantScope, blockFinanceDuringImpersonation, requireModule('bookings'), requireAdminPermission('Bookings', 'edit'), async (req, res, next) => {
   try {
     const { status, refund_amount = 0, refund_reason = '' } = req.body || {};
@@ -1359,10 +1353,14 @@ router.patch('/bookings/:id/status', requireAuth, enforceTenantScope, blockFinan
     }
     const pool = await getPgPool();
     const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
-      const oldRes = await client.query(`SELECT * FROM bookings WHERE id = $1 AND temple_id = $2`, [req.params.id, req.templeId]);
-      if (!oldRes.rows[0]) return { status: 404, body: { error: 'Booking not found' } };
+      const oldRes = await client.query(
+        `SELECT * FROM bookings WHERE id = $1 AND temple_id = $2 FOR UPDATE`,
+        [req.params.id, req.templeId]
+      );
+      const oldBooking = oldRes.rows[0];
+      if (!oldBooking) return { status: 404, body: { error: 'Booking not found' } };
 
-      const maxRefundPaise = amountToPaise(oldRes.rows[0].amount || 0);
+      const maxRefundPaise = amountToPaise(oldBooking.amount || 0);
       if (refundCheck.paise > maxRefundPaise) {
         return {
           status: 422,
@@ -1371,6 +1369,28 @@ router.patch('/bookings/:id/status', requireAuth, enforceTenantScope, blockFinan
             code: 'REFUND_EXCEEDS_AMOUNT',
           },
         };
+      }
+
+      const wasHolding = isSlotHoldingStatus(oldBooking.status);
+      const willHold = isSlotHoldingStatus(status);
+      const qty = Math.max(1, Math.min(100, Number(oldBooking.quantity || 1)));
+
+      if (wasHolding && !willHold && oldBooking.service_id && oldBooking.booking_date) {
+        await client.query(
+          `SELECT public.release_seva_slot($1, $2, $3::date, $4, $5)`,
+          [req.templeId, oldBooking.service_id, oldBooking.booking_date, oldBooking.time_slot, qty]
+        );
+      } else if (!wasHolding && willHold && oldBooking.service_id && oldBooking.booking_date) {
+        const slotRes = await client.query(
+          `SELECT public.reserve_seva_slot($1, $2, $3::date, $4, $5) AS new_booked`,
+          [req.templeId, oldBooking.service_id, oldBooking.booking_date, oldBooking.time_slot, qty]
+        );
+        if (slotRes.rows[0]?.new_booked === null || slotRes.rows[0]?.new_booked === undefined) {
+          return {
+            status: 409,
+            body: { error: `Slot capacity reached for ${oldBooking.service_name} at ${oldBooking.time_slot}.` },
+          };
+        }
       }
 
       const refundDec = paiseToDecimal(refundCheck.paise);
@@ -1391,7 +1411,7 @@ router.patch('/bookings/:id/status', requireAuth, enforceTenantScope, blockFinan
           entityType: 'booking',
           entityId: String(updated.id),
           templeId: req.templeId,
-          oldValue: { status: oldRes.rows[0].status },
+          oldValue: { status: oldBooking.status },
           newValue: { status: updated.status, refund_amount: updated.refund_amount, refund_reason: updated.refund_reason },
         },
         { client, rethrow: true }
@@ -1499,13 +1519,46 @@ router.post('/bookings/bulk', requireAuth, enforceTenantScope, blockFinanceDurin
     if (!Array.isArray(ids) || !ids.length) return res.status(400).json({ error: 'No booking IDs selected' });
     if (['confirmed', 'completed', 'cancelled', 'no_show'].includes(action)) {
       const pool = await getPgPool();
-      await withTenantContext(pool, tenantContextFromReq(req), (client) =>
-        client.query(
-          `UPDATE bookings SET status = $1 WHERE temple_id = $2 AND id = ANY($3::int[])`,
-          [action, req.templeId, ids]
-        )
-      );
-      return res.json({ updated: ids.length, status: action });
+      const willHold = isSlotHoldingStatus(action);
+      const outcome = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+        const lockedRes = await client.query(
+          `SELECT id, service_id, booking_date, time_slot, quantity, status, service_name
+           FROM bookings
+           WHERE temple_id = $1 AND id = ANY($2::int[])
+           ORDER BY id ASC
+           FOR UPDATE`,
+          [req.templeId, ids]
+        );
+        for (const row of lockedRes.rows) {
+          const wasHolding = isSlotHoldingStatus(row.status);
+          const qty = Math.max(1, Math.min(100, Number(row.quantity || 1)));
+          if (wasHolding && !willHold && row.service_id && row.booking_date) {
+            await client.query(
+              `SELECT public.release_seva_slot($1, $2, $3::date, $4, $5)`,
+              [req.templeId, row.service_id, row.booking_date, row.time_slot, qty]
+            );
+          } else if (!wasHolding && willHold && row.service_id && row.booking_date) {
+            const slotRes = await client.query(
+              `SELECT public.reserve_seva_slot($1, $2, $3::date, $4, $5) AS new_booked`,
+              [req.templeId, row.service_id, row.booking_date, row.time_slot, qty]
+            );
+            if (slotRes.rows[0]?.new_booked === null || slotRes.rows[0]?.new_booked === undefined) {
+              const conflictErr = new Error(`Slot capacity reached for ${row.service_name} at ${row.time_slot}.`);
+              conflictErr.status = 409;
+              throw conflictErr;
+            }
+          }
+        }
+        const updIds = lockedRes.rows.map((r) => r.id);
+        if (updIds.length > 0) {
+          await client.query(
+            `UPDATE bookings SET status = $1 WHERE temple_id = $2 AND id = ANY($3::int[])`,
+            [action, req.templeId, updIds]
+          );
+        }
+        return { status: 200, body: { updated: updIds.length, status: action } };
+      });
+      return res.status(outcome.status).json(outcome.body);
     }
     res.status(400).json({ error: 'Unsupported bulk action' });
   } catch (err) {

@@ -333,6 +333,15 @@ router.post('/repeat-booking/:bookingId', requireAuth, blockFinanceDuringImperso
           : 1;
         const unitPaise = Math.round(Number(serviceRow.price) * 100);
         const netAmount = ((unitPaise * qty) / 100).toFixed(2);
+        const slotLabel = orig.time_slot || '07:00 AM';
+
+        const slotRes = await client.query(
+          `SELECT public.reserve_seva_slot($1, $2, $3::date, $4, $5) AS new_booked`,
+          [orig.temple_id, serviceRow.id, bookingDate, slotLabel, qty]
+        );
+        if (slotRes.rows[0]?.new_booked === null || slotRes.rows[0]?.new_booked === undefined) {
+          return { conflict: true, serviceName: serviceRow.name, timeSlot: slotLabel };
+        }
 
         const { rows } = await client.query(
           `INSERT INTO bookings (
@@ -353,7 +362,7 @@ router.post('/repeat-booking/:bookingId', requireAuth, blockFinanceDuringImperso
             orig.gotra,
             orig.nakshatra,
             bookingDate,
-            orig.time_slot || '07:00 AM',
+            slotLabel,
             qty,
             netAmount,
           ]
@@ -363,6 +372,12 @@ router.post('/repeat-booking/:bookingId', requireAuth, blockFinanceDuringImperso
       }
     );
     if (!booking) return res.status(404).json(NOT_FOUND_BODY);
+    if (booking.conflict) {
+      return res.status(409).json({
+        error: `Slot capacity reached for ${booking.serviceName} at ${booking.timeSlot}.`,
+        code: 'SLOT_CAPACITY_REACHED',
+      });
+    }
 
     res.status(201).json({ booking });
   } catch (err) {
