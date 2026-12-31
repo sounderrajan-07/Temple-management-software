@@ -20,6 +20,7 @@ describe('Wave 1 — Slice 8c-2: adminSettings, temples & devoteesDonations unde
   const nonce = `${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
   const rlsRole = `s8c2_rls_${nonce}`;
   const createdUserIds = [];
+  const createdTempleIds = [];
   const createdDevoteeIds = [];
   const createdRecurringIds = [];
   const createdNotifIds = [];
@@ -129,6 +130,8 @@ describe('Wave 1 — Slice 8c-2: adminSettings, temples & devoteesDonations unde
     await pool.query(`GRANT EXECUTE ON FUNCTION public.public_list_verified_temples() TO ${rlsRole}`);
     await pool.query(`GRANT EXECUTE ON FUNCTION public.auth_log_failed_login(TEXT, TEXT, TEXT) TO ${rlsRole}`);
     await pool.query(`GRANT EXECUTE ON FUNCTION public.touch_temple_activity(INT) TO ${rlsRole}`);
+    await pool.query(`GRANT EXECUTE ON FUNCTION public.public_register_temple(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) TO ${rlsRole}`);
+    await pool.query(`GRANT EXECUTE ON FUNCTION public.increment_festival_registered_count(INT, INT, INT) TO ${rlsRole}`);
 
     origConnect = pool.connect.bind(pool);
     origQuery = pool.query.bind(pool);
@@ -235,6 +238,15 @@ describe('Wave 1 — Slice 8c-2: adminSettings, temples & devoteesDonations unde
         ).catch(() => ({ rowCount: 0 }));
         console.log(`[wave1-slice8c2] cleanup users deleted=${delRes.rowCount} retained_deactivated=${retRes.rowCount} (audit_logs immutable)`);
       }
+      if (createdTempleIds.length > 0) {
+        await pool.query(
+          `DELETE FROM temples t
+           WHERE t.id = ANY($1::int[])
+             AND NOT EXISTS (SELECT 1 FROM audit_logs a WHERE a.temple_id = t.id)`,
+          [createdTempleIds]
+        ).catch(() => {});
+        await pool.query(`UPDATE temples SET status = 'inactive' WHERE id = ANY($1::int[])`, [createdTempleIds]).catch(() => {});
+      }
 
       await pool.query(`REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM ${rlsRole}`).catch(() => {});
       await pool.query(`REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM ${rlsRole}`).catch(() => {});
@@ -306,28 +318,28 @@ describe('Wave 1 — Slice 8c-2: adminSettings, temples & devoteesDonations unde
     const overview = await reqRaw('GET', '/api/super-admin/overview', { token: tokens.super_admin });
     assert.equal(overview.status, 200);
     assert.ok(overview.data.kpis.totalTemples >= 2);
-    console.log(`[wave1-slice8c2] platform overview donationVolume under NOBYPASSRLS=${overview.data.kpis.donationVolume} (expected 0 until donations SELECT policy adds platform USING)`);
+    assert.ok(Number(overview.data.kpis.donationVolume) > 0, '0012 enables platform SELECT on donations');
 
-    // Document real 42501 blockers from temples.p_temples_rls WITH CHECK (do NOT weaken RLS in 8c-2)
-    const verifyRes = await reqRaw('PATCH', `/api/temples/${temple1}/verify`, {
-      token: tokens.super_admin,
-      body: { status: 'verified', verification_notes: 'slice8c2 probe' },
-    });
-    assert.equal(verifyRes.status, 500);
-    assert.equal(verifyRes.data.code, '42501', 'expected temples.p_temples_rls WITH CHECK 42501 for platform verify');
-
-    const planRes = await reqRaw('PATCH', `/api/temples/${temple1}/plan`, {
-      token: tokens.super_admin,
-      body: { plan_id: 1 },
-    });
-    assert.equal(planRes.status, 500);
-    assert.equal(planRes.data.code, '42501', 'expected temples.p_temples_rls WITH CHECK 42501 for platform plan change');
-
+    // Post-0012: public registration creates pending temple via SECURITY DEFINER helper; platform writes succeed on TEMP temple!
     const regRes = await reqRaw('POST', '/api/public/temple-registration', {
       body: { name: `S8c2 Probe ${nonce}`, city: 'Chennai', state: 'TN' },
     });
-    assert.equal(regRes.status, 500);
-    assert.equal(regRes.data.code, '42501', 'expected temples.p_temples_rls WITH CHECK 42501 for unauthenticated registration');
+    assert.equal(regRes.status, 201);
+    assert.equal(regRes.data.status, 'pending');
+    createdTempleIds.push(regRes.data.id);
+
+    const verifyRes = await reqRaw('PATCH', `/api/temples/${regRes.data.id}/verify`, {
+      token: tokens.super_admin,
+      body: { status: 'verified', verification_notes: 'slice8c2 post-0012' },
+    });
+    assert.equal(verifyRes.status, 200);
+    assert.equal(verifyRes.data.status, 'verified');
+
+    const planRes = await reqRaw('PATCH', `/api/temples/${regRes.data.id}/plan`, {
+      token: tokens.super_admin,
+      body: { plan_id: 1 },
+    });
+    assert.equal(planRes.status, 200);
   });
 
   it('devoteesDonations: tenant CRUD, cross-tenant 404 masking, and support-grant finance lock under NOBYPASSRLS', async () => {

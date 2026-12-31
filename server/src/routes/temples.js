@@ -217,7 +217,7 @@ router.get('/public/platform-config', async (_req, res, next) => {
   }
 });
 
-// Public Temple Self-Registration (gated by feature_flags.new_registrations_open)
+// Public Temple Self-Registration (gated by feature_flags.new_registrations_open; uses 0012 SECURITY DEFINER helper)
 router.post('/public/temple-registration', async (req, res, next) => {
   try {
     const ff = await getSetting('feature_flags', DEFAULT_FEATURE_FLAGS);
@@ -228,12 +228,17 @@ router.post('/public/temple-registration', async (req, res, next) => {
     if (!name || !city || !state) return res.status(400).json({ error: 'Temple name, city, and state are required.' });
     const slug = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}-${Math.floor(100 + Math.random() * 899)}`;
     const { rows } = await query(
-      `INSERT INTO temples (name, slug, deity, city, state, phone, email, trust_name, reg_number, status, verification_status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending', 'pending') RETURNING id, name, slug, status`,
+      `SELECT * FROM public.public_register_temple($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
       [name, slug, deity, city, state, phone || null, email || null, trust_name || name, reg_number || null]
     );
     res.status(201).json(rows[0]);
   } catch (err) {
+    if (err.code === '23505') {
+      return res.status(409).json({ error: 'A temple with this slug already exists. Please retry.' });
+    }
+    if (err.code === '22023') {
+      return res.status(400).json({ error: err.message });
+    }
     next(err);
   }
 });

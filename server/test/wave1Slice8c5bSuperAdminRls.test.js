@@ -18,8 +18,10 @@ describe('Wave 1 — Slice 8c-5b: superAdmin customization, settings, tickets & 
   const nonce = `${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
   const rlsRole = `s8c5b_rls_${nonce}`;
   const createdUserIds = [];
+  const createdTempleIds = [];
   const createdTicketIds = [];
   let temple1;
+  let tempTempleId;
   let bookingCountBefore = 0;
   let tokens = {};
 
@@ -49,6 +51,13 @@ describe('Wave 1 — Slice 8c-5b: superAdmin customization, settings, tickets & 
     temple1 = tRes.rows[0].id;
     const bCntRes = await pool.query(`SELECT COUNT(*)::int AS cnt FROM bookings WHERE temple_id = $1`, [temple1]);
     bookingCountBefore = bCntRes.rows[0].cnt;
+    const ttRes = await pool.query(
+      `INSERT INTO temples (name, slug, deity, city, state, status, verification_status)
+       VALUES ($1, $2, 'Shiva', 'Chennai', 'TN', 'verified', 'verified') RETURNING id`,
+      [`S8c5b Temp ${nonce}`, `s8c5b-temp-${nonce}`]
+    );
+    tempTempleId = ttRes.rows[0].id;
+    createdTempleIds.push(tempTempleId);
 
     const mkUser = async (role, tid, label) => {
       const email = `s8c5b_${label}_${nonce}@example.test`;
@@ -170,6 +179,15 @@ describe('Wave 1 — Slice 8c-5b: superAdmin customization, settings, tickets & 
         ).catch(() => ({ rowCount: 0 }));
         console.log(`[wave1-slice8c5b] cleanup users deleted=${delRes.rowCount} retained_deactivated=${retRes.rowCount} (audit_logs immutable)`);
       }
+      if (createdTempleIds.length > 0) {
+        await pool.query(
+          `DELETE FROM temples t
+           WHERE t.id = ANY($1::int[])
+             AND NOT EXISTS (SELECT 1 FROM audit_logs a WHERE a.temple_id = t.id)`,
+          [createdTempleIds]
+        ).catch(() => {});
+        await pool.query(`UPDATE temples SET status = 'inactive' WHERE id = ANY($1::int[])`, [createdTempleIds]).catch(() => {});
+      }
 
       await pool.query(`REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM ${rlsRole}`).catch(() => {});
       await pool.query(`REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM ${rlsRole}`).catch(() => {});
@@ -200,12 +218,13 @@ describe('Wave 1 — Slice 8c-5b: superAdmin customization, settings, tickets & 
     assert.ok(exp.json.files?.['devotees.csv'] !== undefined);
     assert.ok(exp.json.files?.['donations.csv'] !== undefined);
 
-    const custPut = await reqJson('PUT', `/api/super/temples/${temple1}/customization`, {
+    // Post-0012: platform customization update succeeds on isolated TEMP temple (never mutating live temple 1)
+    const custPut = await reqJson('PUT', `/api/super/temples/${tempTempleId}/customization`, {
       token: tokens.sa,
       body: { limit_overrides: { max_staff: 99 } },
     });
-    assert.equal(custPut.status, 500);
-    assert.equal(custPut.json.code, '42501', 'temples.p_temples_rls WITH CHECK must block platform customization update');
+    assert.equal(custPut.status, 200);
+    assert.equal(custPut.json.effectiveLimits.max_staff, 99);
 
     // Verify silent 0-row RLS DELETE footgun on donations/ledger_entries WITHOUT mutating live temple1 data
     // (NEVER call POST /customization/reset-demo on a live temple because bookings/devotees get deleted while donations/ledger silently return 0 rows!)

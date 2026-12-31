@@ -179,9 +179,10 @@ router.post('/ops/festivals/:id/register', requireAuth, blockFinanceDuringImpers
       pool,
       tenantContextFromReq(req, { templeId: temple_id, orgId }),
       async (client) => {
-        // Lock festival row so concurrent registrations cannot exceed capacity.
+        // Plain SELECT for existence/404; atomic row lock + capacity check happen inside
+        // SECURITY DEFINER `increment_festival_registered_count` (devotee lacks direct UPDATE RLS).
         const fRes = await client.query(
-          `SELECT * FROM festivals WHERE id = $1 AND temple_id = $2 FOR UPDATE`,
+          `SELECT * FROM festivals WHERE id = $1 AND temple_id = $2`,
           [festivalId, temple_id]
         );
         const fest = fRes.rows[0];
@@ -193,14 +194,17 @@ router.post('/ops/festivals/:id/register', requireAuth, blockFinanceDuringImpers
           return { status: 409, body: { error: 'Festival registration capacity reached.' } };
         }
 
+        const incRes = await client.query(
+          `SELECT public.increment_festival_registered_count($1, $2, $3) AS registered_count`,
+          [fest.id, temple_id, count]
+        );
+        if (incRes.rows[0]?.registered_count === null || incRes.rows[0]?.registered_count === undefined) {
+          return { status: 409, body: { error: 'Festival registration capacity reached.' } };
+        }
         const { rows } = await client.query(
           `INSERT INTO festival_registrations (temple_id, festival_id, devotee_name, devotee_phone, members_count)
            VALUES ($1,$2,$3,$4,$5) RETURNING *`,
           [temple_id, fest.id, devotee_name, devotee_phone, count]
-        );
-        await client.query(
-          `UPDATE festivals SET registered_count = COALESCE(registered_count,0) + $1 WHERE id = $2 AND temple_id = $3`,
-          [count, fest.id, temple_id]
         );
         return { status: 201, body: rows[0] };
       }

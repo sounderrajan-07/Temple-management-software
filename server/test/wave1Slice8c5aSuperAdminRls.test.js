@@ -17,9 +17,13 @@ describe('Wave 1 — Slice 8c-5a: superAdmin core, dashboard, billing & plans un
   const nonce = `${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
   const rlsRole = `s8c5a_rls_${nonce}`;
   const createdUserIds = [];
+  const createdTempleIds = [];
+  const createdSubIds = [];
   const createdCouponIds = [];
   const createdDraftIds = [];
   let temple1;
+  let tempTempleId;
+  let tempSubId;
   let plan1;
   let sub1;
   let tokens = {};
@@ -52,6 +56,21 @@ describe('Wave 1 — Slice 8c-5a: superAdmin core, dashboard, billing & plans un
     plan1 = pRes.rows[0]?.id || 1;
     const sRes = await pool.query(`SELECT id FROM temple_subscriptions ORDER BY id ASC LIMIT 1`);
     sub1 = sRes.rows[0]?.id || null;
+
+    const ttRes = await pool.query(
+      `INSERT INTO temples (name, slug, deity, city, state, status, verification_status, plan_id)
+       VALUES ($1, $2, 'Shiva', 'Chennai', 'TN', 'verified', 'verified', $3) RETURNING id`,
+      [`S8c5a Temp ${nonce}`, `s8c5a-temp-${nonce}`, plan1]
+    );
+    tempTempleId = ttRes.rows[0].id;
+    createdTempleIds.push(tempTempleId);
+    const tsRes = await pool.query(
+      `INSERT INTO temple_subscriptions (temple_id, plan_id, billing_cycle, status, amount)
+       VALUES ($1, $2, 'monthly', 'active', 999) RETURNING id`,
+      [tempTempleId, plan1]
+    );
+    tempSubId = tsRes.rows[0].id;
+    createdSubIds.push(tempSubId);
 
     const mkUser = async (role, tid, label) => {
       const email = `s8c5a_${label}_${nonce}@example.test`;
@@ -174,6 +193,18 @@ describe('Wave 1 — Slice 8c-5a: superAdmin core, dashboard, billing & plans un
         ).catch(() => ({ rowCount: 0 }));
         console.log(`[wave1-slice8c5a] cleanup users deleted=${delRes.rowCount} retained_deactivated=${retRes.rowCount} (audit_logs immutable)`);
       }
+      if (createdSubIds.length > 0) {
+        await pool.query(`DELETE FROM temple_subscriptions WHERE id = ANY($1::int[])`, [createdSubIds]).catch(() => {});
+      }
+      if (createdTempleIds.length > 0) {
+        await pool.query(
+          `DELETE FROM temples t
+           WHERE t.id = ANY($1::int[])
+             AND NOT EXISTS (SELECT 1 FROM audit_logs a WHERE a.temple_id = t.id)`,
+          [createdTempleIds]
+        ).catch(() => {});
+        await pool.query(`UPDATE temples SET status = 'inactive' WHERE id = ANY($1::int[])`, [createdTempleIds]).catch(() => {});
+      }
 
       await pool.query(`REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM ${rlsRole}`).catch(() => {});
       await pool.query(`REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM ${rlsRole}`).catch(() => {});
@@ -231,7 +262,7 @@ describe('Wave 1 — Slice 8c-5a: superAdmin core, dashboard, billing & plans un
     const dash = await reqJson('GET', '/api/super/dashboard', { token: tokens.sa });
     assert.equal(dash.status, 200);
     assert.ok(dash.json.kpis.totalTemples >= 1);
-    console.log(`[wave1-slice8c5a] dashboard donationVolume under NOBYPASSRLS=${dash.json.kpis.donationVolume} (expected 0 until donations SELECT adds platform USING)`);
+    assert.ok(Number(dash.json.kpis.donationVolume) > 0, '0012 enables platform SELECT on donations');
 
     const radar = await reqJson('GET', '/api/super/command-radar', { token: tokens.sa });
     assert.equal(radar.status, 200);
@@ -262,21 +293,18 @@ describe('Wave 1 — Slice 8c-5a: superAdmin core, dashboard, billing & plans un
     assert.equal(couponPatch.status, 200);
     assert.equal(couponPatch.json.is_active, false);
 
-    // Document real 42501 blockers from temples.p_temples_rls WITH CHECK
-    const statusWrite = await reqJson('PATCH', `/api/super/temples/${temple1}/status`, {
+    // Post-0012: platform writes succeed on isolated TEMP temple/subscription (never live temple 1)
+    const statusWrite = await reqJson('PATCH', `/api/super/temples/${tempTempleId}/status`, {
       token: tokens.sa,
-      body: { status: 'suspended', reason: 'rls probe' },
+      body: { status: 'suspended', reason: 'post-0012 rls check' },
     });
-    assert.equal(statusWrite.status, 500);
-    assert.equal(statusWrite.json.code, '42501');
+    assert.equal(statusWrite.status, 200);
+    assert.equal(statusWrite.json.status, 'suspended');
 
-    if (sub1) {
-      const planChange = await reqJson('POST', `/api/super/subscriptions/${sub1}/change-plan`, {
-        token: tokens.sa,
-        body: { plan_id: plan1, effective_mode: 'immediate' },
-      });
-      assert.equal(planChange.status, 500);
-      assert.equal(planChange.json.code, '42501');
-    }
+    const planChange = await reqJson('POST', `/api/super/subscriptions/${tempSubId}/change-plan`, {
+      token: tokens.sa,
+      body: { plan_id: plan1, effective_mode: 'immediate' },
+    });
+    assert.equal(planChange.status, 200);
   });
 });
