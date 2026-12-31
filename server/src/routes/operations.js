@@ -1,6 +1,6 @@
 import express from 'express';
 import { getPgPool, query } from '../db/pool.js';
-import { withTenantContext } from '../db/tenantContext.js';
+import { withTenantContext, tenantContextFromReq } from '../db/tenantContext.js';
 import { requireAuth, enforceTenantScope, requireModule, blockFinanceDuringImpersonation, requireAdminPermission } from '../middleware/auth.js';
 import { checkQuota, getGlobalDisabledModules, getTempleUsageAndLimits } from '../utils/templeConfig.js';
 import { computeSlaDue } from './superAdminTickets.js';
@@ -14,9 +14,19 @@ const router = express.Router();
 // Panchangam Engine (Public-safe by temple location/timezone)
 router.get('/panchangam', async (req, res, next) => {
   try {
-    const templeId = Number(req.query.templeId || 1);
-    const { rows } = await query(`SELECT city, branding FROM temples WHERE id = $1`, [templeId]);
-    const t = rows[0];
+    const pool = await getPgPool();
+    const meta = await resolvePublicTemple(pool, req.query.templeId);
+    let t = null;
+    if (meta) {
+      t = await withTenantContext(
+        pool,
+        { roleScope: 'devotee', orgId: meta.organization_id, templeId: meta.id },
+        async (client) => {
+          const { rows } = await client.query(`SELECT city, branding FROM temples WHERE id = $1`, [meta.id]);
+          return rows[0] || null;
+        }
+      );
+    }
     const data = computePanchangam({
       dateStr: req.query.date || undefined,
       city: req.query.city || t?.city || 'Chennai',
@@ -51,15 +61,19 @@ router.post('/admin/media', requireAuth, enforceTenantScope, requireAdminPermiss
   try {
     const { category = 'temple', url, title_en, title_ta = '', alt_en = '', alt_ta = '', crop_focus = 'center', is_hero = false, is_gallery = true } = req.body || {};
     if (!url || !title_en) return res.status(400).json({ error: 'url and title_en are required' });
-    if (is_hero) {
-      await query(`UPDATE temple_media SET is_hero = FALSE WHERE temple_id = $1`, [req.templeId]);
-    }
-    const { rows } = await query(
-      `INSERT INTO temple_media (temple_id, category, url, title_en, title_ta, alt_en, alt_ta, crop_focus, is_hero, is_gallery)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
-      [req.templeId, category, url, title_en, title_ta, alt_en || title_en, alt_ta || title_ta, crop_focus, Boolean(is_hero), Boolean(is_gallery)]
-    );
-    res.status(201).json(rows[0]);
+    const pool = await getPgPool();
+    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      if (is_hero) {
+        await client.query(`UPDATE temple_media SET is_hero = FALSE WHERE temple_id = $1`, [req.templeId]);
+      }
+      const { rows } = await client.query(
+        `INSERT INTO temple_media (temple_id, category, url, title_en, title_ta, alt_en, alt_ta, crop_focus, is_hero, is_gallery)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+        [req.templeId, category, url, title_en, title_ta, alt_en || title_en, alt_ta || title_ta, crop_focus, Boolean(is_hero), Boolean(is_gallery)]
+      );
+      return rows[0];
+    });
+    res.status(201).json(row);
   } catch (err) {
     next(err);
   }
@@ -68,25 +82,29 @@ router.post('/admin/media', requireAuth, enforceTenantScope, requireAdminPermiss
 router.patch('/admin/media/:id', requireAuth, enforceTenantScope, requireAdminPermission('Website & Mobile', 'edit'), async (req, res, next) => {
   try {
     const { category, url, title_en, title_ta, alt_en, alt_ta, crop_focus, is_hero, is_gallery } = req.body || {};
-    if (is_hero) {
-      await query(`UPDATE temple_media SET is_hero = FALSE WHERE temple_id = $1`, [req.templeId]);
-    }
-    const { rows } = await query(
-      `UPDATE temple_media
-       SET category = COALESCE($1, category),
-           url = COALESCE($2, url),
-           title_en = COALESCE($3, title_en),
-           title_ta = COALESCE($4, title_ta),
-           alt_en = COALESCE($5, alt_en),
-           alt_ta = COALESCE($6, alt_ta),
-           crop_focus = COALESCE($7, crop_focus),
-           is_hero = COALESCE($8, is_hero),
-           is_gallery = COALESCE($9, is_gallery)
-       WHERE id = $10 AND temple_id = $11 RETURNING *`,
-      [category, url, title_en, title_ta, alt_en, alt_ta, crop_focus, is_hero, is_gallery, req.params.id, req.templeId]
-    );
-    if (!rows[0]) return res.status(404).json({ error: 'Media item not found' });
-    res.json(rows[0]);
+    const pool = await getPgPool();
+    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      if (is_hero) {
+        await client.query(`UPDATE temple_media SET is_hero = FALSE WHERE temple_id = $1`, [req.templeId]);
+      }
+      const { rows } = await client.query(
+        `UPDATE temple_media
+         SET category = COALESCE($1, category),
+             url = COALESCE($2, url),
+             title_en = COALESCE($3, title_en),
+             title_ta = COALESCE($4, title_ta),
+             alt_en = COALESCE($5, alt_en),
+             alt_ta = COALESCE($6, alt_ta),
+             crop_focus = COALESCE($7, crop_focus),
+             is_hero = COALESCE($8, is_hero),
+             is_gallery = COALESCE($9, is_gallery)
+         WHERE id = $10 AND temple_id = $11 RETURNING *`,
+        [category, url, title_en, title_ta, alt_en, alt_ta, crop_focus, is_hero, is_gallery, req.params.id, req.templeId]
+      );
+      return rows[0] || null;
+    });
+    if (!row) return res.status(404).json({ error: 'Media item not found' });
+    res.json(row);
   } catch (err) {
     next(err);
   }
@@ -94,7 +112,10 @@ router.patch('/admin/media/:id', requireAuth, enforceTenantScope, requireAdminPe
 
 router.delete('/admin/media/:id', requireAuth, enforceTenantScope, requireAdminPermission('Website & Mobile', 'edit'), async (req, res, next) => {
   try {
-    await query(`DELETE FROM temple_media WHERE id = $1 AND temple_id = $2`, [req.params.id, req.templeId]);
+    const pool = await getPgPool();
+    await withTenantContext(pool, tenantContextFromReq(req), (client) =>
+      client.query(`DELETE FROM temple_media WHERE id = $1 AND temple_id = $2`, [req.params.id, req.templeId])
+    );
     res.json({ ok: true });
   } catch (err) {
     next(err);
@@ -143,16 +164,24 @@ router.get('/public/festival-theme', async (req, res, next) => {
 router.put('/admin/festival-theme', requireAuth, enforceTenantScope, requireAdminPermission('Website & Mobile', 'edit'), async (req, res, next) => {
   try {
     const { preset = 'default', primary = '#7A1F2B', accent = '#E8751A', surface = '#FFF9F0', banner_en = '', banner_ta = '', scheduled_for = null, published = true } = req.body || {};
-    const tRes = await query(`SELECT temple_settings FROM temples WHERE id = $1`, [req.templeId]);
-    const nextTheme = { preset, primary, accent, surface, banner_en, banner_ta, scheduled_for, published: Boolean(published), updated_at: new Date().toISOString() };
-    const nextSettings = { ...(tRes.rows[0]?.temple_settings || {}), festival_theme: nextTheme };
-    await query(`UPDATE temples SET temple_settings = $1::jsonb WHERE id = $2`, [JSON.stringify(nextSettings), req.templeId]);
-    await writeAuditLog(req, {
-      action: 'festival_theme.updated',
-      entityType: 'temple_settings',
-      entityId: String(req.templeId),
-      templeId: req.templeId,
-      newValue: nextTheme,
+    const pool = await getPgPool();
+    const nextTheme = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const tRes = await client.query(`SELECT temple_settings FROM temples WHERE id = $1`, [req.templeId]);
+      const theme = { preset, primary, accent, surface, banner_en, banner_ta, scheduled_for, published: Boolean(published), updated_at: new Date().toISOString() };
+      const nextSettings = { ...(tRes.rows[0]?.temple_settings || {}), festival_theme: theme };
+      await client.query(`UPDATE temples SET temple_settings = $1::jsonb WHERE id = $2`, [JSON.stringify(nextSettings), req.templeId]);
+      await writeAuditLog(
+        req,
+        {
+          action: 'festival_theme.updated',
+          entityType: 'temple_settings',
+          entityId: String(req.templeId),
+          templeId: req.templeId,
+          newValue: theme,
+        },
+        { client, rethrow: true }
+      );
+      return theme;
     });
     res.json(nextTheme);
   } catch (err) {
@@ -170,20 +199,18 @@ router.get('/public/temple-details', async (req, res, next) => {
       pool,
       { roleScope: 'devotee', orgId: meta.organization_id, templeId: meta.id },
       async (client) => {
-        const [priestsRes, templeRes] = await Promise.all([
-          client.query(
-            `SELECT id, full_name, role, preferred_language
-             FROM users
-             WHERE temple_id = $1 AND role = 'priest' AND is_active = TRUE
-             ORDER BY id ASC`,
-            [meta.id]
-          ),
-          client.query(
-            `SELECT id, name, address, city, state, pincode, timings, temple_settings
-             FROM temples WHERE id = $1`,
-            [meta.id]
-          ),
-        ]);
+        const priestsRes = await client.query(
+          `SELECT id, full_name, role, preferred_language
+           FROM users
+           WHERE temple_id = $1 AND role = 'priest' AND is_active = TRUE
+           ORDER BY id ASC`,
+          [meta.id]
+        );
+        const templeRes = await client.query(
+          `SELECT id, name, address, city, state, pincode, timings, temple_settings
+           FROM temples WHERE id = $1`,
+          [meta.id]
+        );
         return { priests: priestsRes.rows, temple: templeRes.rows[0] || null };
       }
     );
@@ -327,20 +354,18 @@ function paiseToDecimal(paise) {
  * excluding `pending`, `waitlist`, `cancelled`, and `failed`.
  */
 async function computeCounterDayCloseExpected(execQuery, templeId, date) {
-  const [bRes, dRes] = await Promise.all([
-    execQuery(
-      `SELECT amount, payment_mode, payment_split
-       FROM bookings
-       WHERE temple_id = $1 AND booking_date = $2 AND status IN ('confirmed', 'completed') AND channel = 'counter'`,
-      [templeId, date]
-    ),
-    execQuery(
-      `SELECT amount, payment_method
-       FROM donations
-       WHERE temple_id = $1 AND created_at::date = $2`,
-      [templeId, date]
-    ),
-  ]);
+  const bRes = await execQuery(
+    `SELECT amount, payment_mode, payment_split
+     FROM bookings
+     WHERE temple_id = $1 AND booking_date = $2 AND status IN ('confirmed', 'completed') AND channel = 'counter'`,
+    [templeId, date]
+  );
+  const dRes = await execQuery(
+    `SELECT amount, payment_method
+     FROM donations
+     WHERE temple_id = $1 AND created_at::date = $2`,
+    [templeId, date]
+  );
 
   let expectedCashPaise = 0;
   let expectedUpiPaise = 0;
@@ -380,7 +405,10 @@ async function computeCounterDayCloseExpected(execQuery, templeId, date) {
 // One Live Truth (Authenticated Temple Staff)
 router.get('/admin/live-truth', requireAuth, enforceTenantScope, requireAdminPermission('Overview', 'view'), async (req, res, next) => {
   try {
-    const truth = await getTempleLiveTruth(req.templeId);
+    const pool = await getPgPool();
+    const truth = await withTenantContext(pool, tenantContextFromReq(req), (client) =>
+      getTempleLiveTruth(req.templeId, { client })
+    );
     res.json(truth);
   } catch (err) {
     next(err);
@@ -390,54 +418,59 @@ router.get('/admin/live-truth', requireAuth, enforceTenantScope, requireAdminPer
 // Tenant Configuration for Temple Admin Sidebar, Branding & Localization
 router.get('/admin/config', requireAuth, enforceTenantScope, requirePortalConfigAccess, async (req, res, next) => {
   try {
-    const info = await getTempleUsageAndLimits(req.templeId);
-    if (!info) return res.status(404).json({ error: 'Temple not found' });
-    const t = info.temple;
-    const globalDisabled = await getGlobalDisabledModules();
-    const effectiveModules = Array.isArray(t.enabled_modules)
-      ? t.enabled_modules.filter((m) => !globalDisabled.includes(m))
-      : [];
-    const permRes = await query(
-      `SELECT DISTINCT ON (rp.module)
-              rp.module, rp.can_view, rp.can_create, rp.can_edit, rp.can_delete, rp.can_approve
-       FROM role_permissions rp
-       LEFT JOIN temples tp ON tp.id = $2
-       WHERE rp.role_name = $1
-         AND (
-           rp.temple_id = $2
-           OR (rp.organization_id = tp.organization_id AND rp.temple_id IS NULL AND tp.organization_id IS NOT NULL)
-           OR (rp.organization_id IS NULL AND rp.temple_id IS NULL)
-         )
-       ORDER BY rp.module,
-         CASE
-           WHEN rp.temple_id = $2 THEN 0
-           WHEN rp.organization_id = tp.organization_id AND rp.temple_id IS NULL THEN 1
-           ELSE 2
-         END ASC`,
-      [req.user.role, req.templeId]
-    );
-    const rolePermissions = {};
-    for (const r of permRes.rows) {
-      rolePermissions[r.module] = r;
-    }
-    const mergedSettings = buildMergedTempleSettings(t);
-    res.json({
-      temple: {
-        id: t.id,
-        name: t.name,
-        name_local: t.name_local,
-        slug: t.slug,
-        city: t.city,
-        state: t.state,
-        enabled_modules: effectiveModules,
-        branding: t.branding,
-        receipt_tax_settings: t.receipt_tax_settings,
-        booking_rules: mergedSettings.booking_rules,
-      },
-      rolePermissions,
-      usage: info.usage,
-      effectiveLimits: info.effectiveLimits,
+    const pool = await getPgPool();
+    const data = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const info = await getTempleUsageAndLimits(req.templeId, { client });
+      if (!info) return null;
+      const t = info.temple;
+      const globalDisabled = await getGlobalDisabledModules({ client });
+      const effectiveModules = Array.isArray(t.enabled_modules)
+        ? t.enabled_modules.filter((m) => !globalDisabled.includes(m))
+        : [];
+      const permRes = await client.query(
+        `SELECT DISTINCT ON (rp.module)
+                rp.module, rp.can_view, rp.can_create, rp.can_edit, rp.can_delete, rp.can_approve
+         FROM role_permissions rp
+         LEFT JOIN temples tp ON tp.id = $2
+         WHERE rp.role_name = $1
+           AND (
+             rp.temple_id = $2
+             OR (rp.organization_id = tp.organization_id AND rp.temple_id IS NULL AND tp.organization_id IS NOT NULL)
+             OR (rp.organization_id IS NULL AND rp.temple_id IS NULL)
+           )
+         ORDER BY rp.module,
+           CASE
+             WHEN rp.temple_id = $2 THEN 0
+             WHEN rp.organization_id = tp.organization_id AND rp.temple_id IS NULL THEN 1
+             ELSE 2
+           END ASC`,
+        [req.user.role, req.templeId]
+      );
+      const rolePermissions = {};
+      for (const r of permRes.rows) {
+        rolePermissions[r.module] = r;
+      }
+      const mergedSettings = buildMergedTempleSettings(t);
+      return {
+        temple: {
+          id: t.id,
+          name: t.name,
+          name_local: t.name_local,
+          slug: t.slug,
+          city: t.city,
+          state: t.state,
+          enabled_modules: effectiveModules,
+          branding: t.branding,
+          receipt_tax_settings: t.receipt_tax_settings,
+          booking_rules: mergedSettings.booking_rules,
+        },
+        rolePermissions,
+        usage: info.usage,
+        effectiveLimits: info.effectiveLimits,
+      };
     });
+    if (!data) return res.status(404).json({ error: 'Temple not found' });
+    res.json(data);
   } catch (err) {
     next(err);
   }
@@ -447,8 +480,9 @@ router.get('/admin/config', requireAuth, enforceTenantScope, requirePortalConfig
 router.get('/admin/command-extras', requireAuth, enforceTenantScope, requireAdminPermission('Overview', 'view'), async (req, res, next) => {
   try {
     const templeId = req.templeId;
-    const [hourlyRes, growthRes, annRes, vqRes] = await Promise.all([
-      query(
+    const pool = await getPgPool();
+    const data = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const hourlyRes = await client.query(
         `SELECT COALESCE(NULLIF(TRIM(time_slot), ''), '08:00 AM') AS slot,
                 COUNT(*)::int AS bookings,
                 COALESCE(SUM(quantity), 0)::int AS devotees
@@ -457,36 +491,45 @@ router.get('/admin/command-extras', requireAuth, enforceTenantScope, requireAdmi
          GROUP BY COALESCE(NULLIF(TRIM(time_slot), ''), '08:00 AM')
          ORDER BY slot ASC`,
         [templeId]
-      ),
-      query(
+      );
+      const growthRes = await client.query(
         `SELECT TO_CHAR(created_at::date, 'YYYY-MM-DD') AS day, COUNT(*)::int AS count
          FROM devotees
          WHERE temple_id = $1 AND created_at >= CURRENT_DATE - INTERVAL '14 days'
          GROUP BY created_at::date
          ORDER BY day ASC`,
         [templeId]
-      ),
-      query(
-        `SELECT COALESCE(SUM(meals_served), 0)::int AS served,
-                COALESCE(SUM(meals_planned), 0)::int AS planned
-         FROM annadhanam_batches
-         WHERE temple_id = $1 AND batch_date = CURRENT_DATE`,
-        [templeId]
-      ).catch(() => ({ rows: [{ served: 0, planned: 0 }] })),
-      query(
-        `SELECT COUNT(*)::int AS waiting
-         FROM virtual_queue_tokens
-         WHERE temple_id = $1 AND status = 'waiting'`,
-        [templeId]
-      ).catch(() => ({ rows: [{ waiting: 0 }] })),
-    ]);
+      );
+      // Guard optional legacy table name so missing table never aborts transaction (25P02).
+      const hasBatches = (await client.query(`SELECT to_regclass('public.annadhanam_batches') IS NOT NULL AS exists`)).rows[0]?.exists;
+      const annRes = hasBatches
+        ? await client.query(
+            `SELECT COALESCE(SUM(meals_served), 0)::int AS served,
+                    COALESCE(SUM(meals_planned), 0)::int AS planned
+             FROM annadhanam_batches
+             WHERE temple_id = $1 AND batch_date = CURRENT_DATE`,
+            [templeId]
+          )
+        : { rows: [{ served: 0, planned: 0 }] };
+      const hasVq = (await client.query(`SELECT to_regclass('public.virtual_queue_tokens') IS NOT NULL AS exists`)).rows[0]?.exists;
+      const vqRes = hasVq
+        ? await client.query(
+            `SELECT COUNT(*)::int AS waiting
+             FROM virtual_queue_tokens
+             WHERE temple_id = $1 AND status = 'waiting'`,
+            [templeId]
+          )
+        : { rows: [{ waiting: 0 }] };
 
-    res.json({
-      bookingsByHour: hourlyRes.rows,
-      devoteeGrowth: growthRes.rows,
-      annadhanamToday: annRes.rows[0] || { served: 0, planned: 0 },
-      virtualQueueWaiting: vqRes.rows[0]?.waiting || 0,
+      return {
+        bookingsByHour: hourlyRes.rows,
+        devoteeGrowth: growthRes.rows,
+        annadhanamToday: annRes.rows[0] || { served: 0, planned: 0 },
+        virtualQueueWaiting: vqRes.rows[0]?.waiting || 0,
+      };
     });
+
+    res.json(data);
   } catch (err) {
     next(err);
   }
@@ -496,42 +539,27 @@ router.get('/admin/command-extras', requireAuth, enforceTenantScope, requireAdmi
 router.get('/admin/overview', requireAuth, enforceTenantScope, requireAdminPermission('Overview', 'view'), async (req, res, next) => {
   try {
     const templeId = req.templeId;
-    const [
-      liveTruth,
-      totalDevotees,
-      recentDevotees,
-      openMsgs,
-      overdueMsgsRes,
-      pendingBookingsRes,
-      unassignedPoojasRes,
-      expiringFestivalsRes,
-      failedNotifsRes,
-      upcomingPoojas,
-      scheduleTimelineRes,
-      upcomingFestivals,
-      recentLedger,
-      staffRes,
-      lowInvRes,
-    ] = await Promise.all([
-      getTempleLiveTruth(templeId),
-      query(`SELECT COUNT(*)::int AS count FROM devotees WHERE temple_id = $1`, [templeId]),
-      query(`SELECT COUNT(*)::int AS count FROM devotees WHERE temple_id = $1 AND created_at >= CURRENT_DATE - INTERVAL '7 days'`, [templeId]),
-      query(`SELECT COUNT(*)::int AS count FROM seva_messages WHERE temple_id = $1 AND status = 'open'`, [templeId]),
-      query(`SELECT COUNT(*)::int AS count FROM seva_messages WHERE temple_id = $1 AND status = 'open' AND created_at < NOW() - INTERVAL '4 hours'`, [templeId]),
-      query(`SELECT COUNT(*)::int AS count FROM bookings WHERE temple_id = $1 AND status = 'pending'`, [templeId]),
-      query(`SELECT COUNT(*)::int AS count FROM bookings WHERE temple_id = $1 AND booking_date = CURRENT_DATE AND (priest_name IS NULL OR TRIM(priest_name) = '') AND status != 'cancelled'`, [templeId]),
-      query(`SELECT COUNT(*)::int AS count FROM festivals WHERE temple_id = $1 AND festival_date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '7 days'`, [templeId]),
-      query(`SELECT COUNT(*)::int AS count FROM notification_logs WHERE temple_id = $1 AND status = 'failed'`, [templeId]),
-      query(`SELECT * FROM bookings WHERE temple_id = $1 AND status != 'cancelled' ORDER BY booking_date ASC, time_slot ASC LIMIT 8`, [templeId]),
-      query(
+    const pool = await getPgPool();
+    const data = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const liveTruth = await getTempleLiveTruth(templeId, { client });
+      const totalDevotees = await client.query(`SELECT COUNT(*)::int AS count FROM devotees WHERE temple_id = $1`, [templeId]);
+      const recentDevotees = await client.query(`SELECT COUNT(*)::int AS count FROM devotees WHERE temple_id = $1 AND created_at >= CURRENT_DATE - INTERVAL '7 days'`, [templeId]);
+      const openMsgs = await client.query(`SELECT COUNT(*)::int AS count FROM seva_messages WHERE temple_id = $1 AND status = 'open'`, [templeId]);
+      const overdueMsgsRes = await client.query(`SELECT COUNT(*)::int AS count FROM seva_messages WHERE temple_id = $1 AND status = 'open' AND created_at < NOW() - INTERVAL '4 hours'`, [templeId]);
+      const pendingBookingsRes = await client.query(`SELECT COUNT(*)::int AS count FROM bookings WHERE temple_id = $1 AND status = 'pending'`, [templeId]);
+      const unassignedPoojasRes = await client.query(`SELECT COUNT(*)::int AS count FROM bookings WHERE temple_id = $1 AND booking_date = CURRENT_DATE AND (priest_name IS NULL OR TRIM(priest_name) = '') AND status != 'cancelled'`, [templeId]);
+      const expiringFestivalsRes = await client.query(`SELECT COUNT(*)::int AS count FROM festivals WHERE temple_id = $1 AND festival_date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '7 days'`, [templeId]);
+      const failedNotifsRes = await client.query(`SELECT COUNT(*)::int AS count FROM notification_logs WHERE temple_id = $1 AND status = 'failed'`, [templeId]);
+      const upcomingPoojas = await client.query(`SELECT * FROM bookings WHERE temple_id = $1 AND status != 'cancelled' ORDER BY booking_date ASC, time_slot ASC LIMIT 8`, [templeId]);
+      const scheduleTimelineRes = await client.query(
         `SELECT service_name, priest_name, booking_date, time_slot, COUNT(*)::int AS booked_count, COALESCE(SUM(amount),0)::numeric AS total_amount
          FROM bookings
          WHERE temple_id = $1 AND status != 'cancelled' AND booking_date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '1 day'
          GROUP BY service_name, priest_name, booking_date, time_slot
          ORDER BY booking_date ASC, time_slot ASC`,
         [templeId]
-      ),
-      query(
+      );
+      const upcomingFestivals = await client.query(
         `SELECT f.*,
                 COALESCE((
                   SELECT SUM(d.amount) FROM donations d
@@ -541,46 +569,48 @@ router.get('/admin/overview', requireAuth, enforceTenantScope, requireAdminPermi
          WHERE f.temple_id = $1
          ORDER BY f.festival_date ASC LIMIT 4`,
         [templeId]
-      ),
-      query(`SELECT * FROM ledger_entries WHERE temple_id = $1 ORDER BY entry_date DESC, id DESC LIMIT 6`, [templeId]),
-      query(`SELECT id, full_name, role, phone, preferred_language FROM users WHERE temple_id = $1 AND role != 'devotee'`, [templeId]),
-      query(`SELECT COUNT(*)::int AS count FROM inventory_items WHERE temple_id = $1 AND item_type = 'consumable' AND quantity <= min_threshold`, [templeId]),
-    ]);
+      );
+      const recentLedger = await client.query(`SELECT * FROM ledger_entries WHERE temple_id = $1 ORDER BY entry_date DESC, id DESC LIMIT 6`, [templeId]);
+      const staffRes = await client.query(`SELECT id, full_name, role, phone, preferred_language FROM users WHERE temple_id = $1 AND role != 'devotee'`, [templeId]);
+      const lowInvRes = await client.query(`SELECT COUNT(*)::int AS count FROM inventory_items WHERE temple_id = $1 AND item_type = 'consumable' AND quantity <= min_threshold`, [templeId]);
 
-    res.json({
-      computed_at: liveTruth.computed_at,
-      demo_mode_enabled: liveTruth.demo_mode_enabled,
-      definitions: liveTruth.definitions,
-      kpis: {
-        todayBookings: liveTruth.counts.todayBookings,
-        todaySevaDevotees: liveTruth.counts.todaySevaDevotees,
-        bookingsDelta: liveTruth.counts.bookingsDelta,
-        todayIncome: liveTruth.money.todayIncome,
-        donationsToday: liveTruth.money.donationsToday,
-        totalDevotees: totalDevotees.rows[0].count,
-        recentDevotees7d: recentDevotees.rows[0].count,
-        totalIncome: liveTruth.money.totalIncome,
-        yesterdayIncome: liveTruth.money.yesterdayIncome,
-        totalExpense: liveTruth.money.totalExpense,
-        netBalance: liveTruth.money.netBalance,
-        openMessages: openMsgs.rows[0].count,
-        pendingBookings: pendingBookingsRes.rows[0].count,
-      },
-      actionQueue: [
-        { key: 'pendingPayments', count: pendingBookingsRes.rows[0].count, to: '/admin/bookings?status=pending' },
-        { key: 'unassignedPoojas', count: unassignedPoojasRes.rows[0].count, to: '/admin/bookings?date=today' },
-        { key: 'lowInventory', count: lowInvRes.rows[0]?.count || 0, to: '/admin/inventory' },
-        { key: 'expiringFestivals', count: expiringFestivalsRes.rows[0].count, to: '/admin/festivals' },
-        { key: 'overdueQueries', count: overdueMsgsRes.rows[0].count, to: '/admin/communications?tab=queries&status=open' },
-        { key: 'failedNotifications', count: failedNotifsRes.rows[0].count, to: '/admin/communications?tab=logs' },
-      ],
-      scheduleTimeline: scheduleTimelineRes.rows,
-      upcomingPoojas: upcomingPoojas.rows,
-      upcomingFestivals: upcomingFestivals.rows,
-      recentLedger: recentLedger.rows,
-      staff: staffRes.rows,
-      darshan: liveTruth.darshan,
+      return {
+        computed_at: liveTruth.computed_at,
+        demo_mode_enabled: liveTruth.demo_mode_enabled,
+        definitions: liveTruth.definitions,
+        kpis: {
+          todayBookings: liveTruth.counts.todayBookings,
+          todaySevaDevotees: liveTruth.counts.todaySevaDevotees,
+          bookingsDelta: liveTruth.counts.bookingsDelta,
+          todayIncome: liveTruth.money.todayIncome,
+          donationsToday: liveTruth.money.donationsToday,
+          totalDevotees: totalDevotees.rows[0].count,
+          recentDevotees7d: recentDevotees.rows[0].count,
+          totalIncome: liveTruth.money.totalIncome,
+          yesterdayIncome: liveTruth.money.yesterdayIncome,
+          totalExpense: liveTruth.money.totalExpense,
+          netBalance: liveTruth.money.netBalance,
+          openMessages: openMsgs.rows[0].count,
+          pendingBookings: pendingBookingsRes.rows[0].count,
+        },
+        actionQueue: [
+          { key: 'pendingPayments', count: pendingBookingsRes.rows[0].count, to: '/admin/bookings?status=pending' },
+          { key: 'unassignedPoojas', count: unassignedPoojasRes.rows[0].count, to: '/admin/bookings?date=today' },
+          { key: 'lowInventory', count: lowInvRes.rows[0]?.count || 0, to: '/admin/inventory' },
+          { key: 'expiringFestivals', count: expiringFestivalsRes.rows[0].count, to: '/admin/festivals' },
+          { key: 'overdueQueries', count: overdueMsgsRes.rows[0].count, to: '/admin/communications?tab=queries&status=open' },
+          { key: 'failedNotifications', count: failedNotifsRes.rows[0].count, to: '/admin/communications?tab=logs' },
+        ],
+        scheduleTimeline: scheduleTimelineRes.rows,
+        upcomingPoojas: upcomingPoojas.rows,
+        upcomingFestivals: upcomingFestivals.rows,
+        recentLedger: recentLedger.rows,
+        staff: staffRes.rows,
+        darshan: liveTruth.darshan,
+      };
     });
+
+    res.json(data);
   } catch (err) {
     next(err);
   }
@@ -595,93 +625,89 @@ router.get('/admin/search', requireAuth, enforceTenantScope, requireAdminPermiss
     }
     const templeId = req.templeId;
     const like = `%${q}%`;
+    const pool = await getPgPool();
 
-    // Determine viewable modules for the user's role using tenant precedence
-    let allowedModules = new Set(['Devotees', 'Bookings', 'Donations', 'Poojas & Services', 'Festivals', 'Settings & RBAC']);
-    if (!['super_admin', 'platform_admin', 'temple_admin'].includes(req.user.role)) {
-      const permRes = await query(
-        `SELECT module, can_view FROM (
-           SELECT DISTINCT ON (rp.module) rp.module, rp.can_view
-           FROM role_permissions rp
-           LEFT JOIN temples tp ON tp.id = $2
-           WHERE rp.role_name = $1
-             AND (
-               rp.temple_id = $2
-               OR (rp.organization_id = tp.organization_id AND rp.temple_id IS NULL AND tp.organization_id IS NOT NULL)
-               OR (rp.organization_id IS NULL AND rp.temple_id IS NULL)
-             )
-           ORDER BY rp.module,
-             CASE
-               WHEN rp.temple_id = $2 THEN 0
-               WHEN rp.organization_id = tp.organization_id AND rp.temple_id IS NULL THEN 1
-               ELSE 2
-             END ASC
-         ) resolved
-         WHERE can_view = TRUE`,
-        [req.user.role, templeId]
-      );
-      allowedModules = new Set(permRes.rows.map((r) => r.module));
-    }
+    const data = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      // Determine viewable modules for the user's role using tenant precedence
+      let allowedModules = new Set(['Devotees', 'Bookings', 'Donations', 'Poojas & Services', 'Festivals', 'Settings & RBAC']);
+      if (!['super_admin', 'platform_admin', 'temple_admin'].includes(req.user.role)) {
+        const permRes = await client.query(
+          `SELECT module, can_view FROM (
+             SELECT DISTINCT ON (rp.module) rp.module, rp.can_view
+             FROM role_permissions rp
+             LEFT JOIN temples tp ON tp.id = $2
+             WHERE rp.role_name = $1
+               AND (
+                 rp.temple_id = $2
+                 OR (rp.organization_id = tp.organization_id AND rp.temple_id IS NULL AND tp.organization_id IS NOT NULL)
+                 OR (rp.organization_id IS NULL AND rp.temple_id IS NULL)
+               )
+             ORDER BY rp.module,
+               CASE
+                 WHEN rp.temple_id = $2 THEN 0
+                 WHEN rp.organization_id = tp.organization_id AND rp.temple_id IS NULL THEN 1
+                 ELSE 2
+               END ASC
+           ) resolved
+           WHERE can_view = TRUE`,
+          [req.user.role, templeId]
+        );
+        allowedModules = new Set(permRes.rows.map((r) => r.module));
+      }
 
-    const [devotees, bookings, receipts, poojas, festivals, staff] = await Promise.all([
-      allowedModules.has('Devotees')
-        ? query(
+      const devotees = allowedModules.has('Devotees')
+        ? (await client.query(
             `SELECT id, full_name, phone, gotra FROM devotees
              WHERE temple_id = $1 AND (full_name ILIKE $2 OR phone ILIKE $2 OR COALESCE(gotra,'') ILIKE $2)
              ORDER BY id DESC LIMIT 5`,
             [templeId, like]
-          )
-        : Promise.resolve({ rows: [] }),
-      allowedModules.has('Bookings')
-        ? query(
+          )).rows
+        : [];
+      const bookings = allowedModules.has('Bookings')
+        ? (await client.query(
             `SELECT id, booking_code, devotee_name, service_name, booking_date, status FROM bookings
              WHERE temple_id = $1 AND (booking_code ILIKE $2 OR devotee_name ILIKE $2 OR devotee_phone ILIKE $2)
              ORDER BY id DESC LIMIT 5`,
             [templeId, like]
-          )
-        : Promise.resolve({ rows: [] }),
-      allowedModules.has('Donations')
-        ? query(
+          )).rows
+        : [];
+      const receipts = allowedModules.has('Donations')
+        ? (await client.query(
             `SELECT id, receipt_no, donor_name, amount, cause FROM donations
              WHERE temple_id = $1 AND (receipt_no ILIKE $2 OR donor_name ILIKE $2 OR cause ILIKE $2)
              ORDER BY id DESC LIMIT 5`,
             [templeId, like]
-          )
-        : Promise.resolve({ rows: [] }),
-      allowedModules.has('Poojas & Services')
-        ? query(
+          )).rows
+        : [];
+      const poojas = allowedModules.has('Poojas & Services')
+        ? (await client.query(
             `SELECT id, name, category, price FROM poojas_services
              WHERE temple_id = $1 AND (name ILIKE $2 OR category ILIKE $2)
              ORDER BY id ASC LIMIT 5`,
             [templeId, like]
-          )
-        : Promise.resolve({ rows: [] }),
-      allowedModules.has('Festivals')
-        ? query(
+          )).rows
+        : [];
+      const festivals = allowedModules.has('Festivals')
+        ? (await client.query(
             `SELECT id, title, festival_date, status FROM festivals
              WHERE temple_id = $1 AND title ILIKE $2
              ORDER BY festival_date ASC LIMIT 5`,
             [templeId, like]
-          )
-        : Promise.resolve({ rows: [] }),
-      allowedModules.has('Settings & RBAC')
-        ? query(
+          )).rows
+        : [];
+      const staff = allowedModules.has('Settings & RBAC')
+        ? (await client.query(
             `SELECT id, full_name, role, email FROM users
              WHERE temple_id = $1 AND role != 'devotee' AND (full_name ILIKE $2 OR email ILIKE $2 OR role ILIKE $2)
              ORDER BY id ASC LIMIT 5`,
             [templeId, like]
-          )
-        : Promise.resolve({ rows: [] }),
-    ]);
+          )).rows
+        : [];
 
-    res.json({
-      devotees: devotees.rows,
-      bookings: bookings.rows,
-      receipts: receipts.rows,
-      poojas: poojas.rows,
-      festivals: festivals.rows,
-      staff: staff.rows,
+      return { devotees, bookings, receipts, poojas, festivals, staff };
     });
+
+    res.json(data);
   } catch (err) {
     next(err);
   }
@@ -694,64 +720,65 @@ router.get('/admin/notifications', requireAuth, enforceTenantScope, requireAdmin
   try {
     const templeId = req.templeId;
     const userId = req.user.id;
+    const pool = await getPgPool();
 
-    // Seed initial real notifications from latest events if table is empty for this temple
-    const existingCount = await query(
-      `SELECT COUNT(*)::int AS count FROM admin_notifications WHERE temple_id = $1`,
-      [templeId]
-    );
-    if (existingCount.rows[0].count === 0) {
-      const [latestBooking, latestMsg, latestDonation] = await Promise.all([
-        query(`SELECT booking_code, devotee_name, service_name FROM bookings WHERE temple_id = $1 ORDER BY id DESC LIMIT 1`, [templeId]),
-        query(`SELECT devotee_name, subject FROM seva_messages WHERE temple_id = $1 AND status = 'open' ORDER BY id DESC LIMIT 1`, [templeId]),
-        query(`SELECT receipt_no, donor_name, amount FROM donations WHERE temple_id = $1 ORDER BY id DESC LIMIT 1`, [templeId]),
-      ]);
-      if (latestBooking.rows[0]) {
-        const b = latestBooking.rows[0];
-        await query(
-          `INSERT INTO admin_notifications (temple_id, type, title, body, link) VALUES ($1, 'new_booking', $2, $3, '/admin/bookings')`,
-          [templeId, `Booking ${b.booking_code}`, `${b.devotee_name} • ${b.service_name}`]
-        );
+    const data = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      // Seed initial real notifications from latest events if table is empty for this temple
+      const existingCount = await client.query(
+        `SELECT COUNT(*)::int AS count FROM admin_notifications WHERE temple_id = $1`,
+        [templeId]
+      );
+      if (existingCount.rows[0].count === 0) {
+        const latestBooking = await client.query(`SELECT booking_code, devotee_name, service_name FROM bookings WHERE temple_id = $1 ORDER BY id DESC LIMIT 1`, [templeId]);
+        const latestMsg = await client.query(`SELECT devotee_name, subject FROM seva_messages WHERE temple_id = $1 AND status = 'open' ORDER BY id DESC LIMIT 1`, [templeId]);
+        const latestDonation = await client.query(`SELECT receipt_no, donor_name, amount FROM donations WHERE temple_id = $1 ORDER BY id DESC LIMIT 1`, [templeId]);
+        if (latestBooking.rows[0]) {
+          const b = latestBooking.rows[0];
+          await client.query(
+            `INSERT INTO admin_notifications (temple_id, type, title, body, link) VALUES ($1, 'new_booking', $2, $3, '/admin/bookings')`,
+            [templeId, `Booking ${b.booking_code}`, `${b.devotee_name} • ${b.service_name}`]
+          );
+        }
+        if (latestMsg.rows[0]) {
+          const m = latestMsg.rows[0];
+          await client.query(
+            `INSERT INTO admin_notifications (temple_id, type, title, body, link) VALUES ($1, 'query', $2, $3, '/admin/communications')`,
+            [templeId, `Devotee Query: ${m.subject}`, `From ${m.devotee_name}`]
+          );
+        }
+        if (latestDonation.rows[0]) {
+          const d = latestDonation.rows[0];
+          await client.query(
+            `INSERT INTO admin_notifications (temple_id, type, title, body, link) VALUES ($1, 'payment', $2, $3, '/admin/finance')`,
+            [templeId, `Donation ${d.receipt_no}`, `${d.donor_name} • ₹${d.amount}`]
+          );
+        }
       }
-      if (latestMsg.rows[0]) {
-        const m = latestMsg.rows[0];
-        await query(
-          `INSERT INTO admin_notifications (temple_id, type, title, body, link) VALUES ($1, 'query', $2, $3, '/admin/communications')`,
-          [templeId, `Devotee Query: ${m.subject}`, `From ${m.devotee_name}`]
-        );
-      }
-      if (latestDonation.rows[0]) {
-        const d = latestDonation.rows[0];
-        await query(
-          `INSERT INTO admin_notifications (temple_id, type, title, body, link) VALUES ($1, 'payment', $2, $3, '/admin/finance')`,
-          [templeId, `Donation ${d.receipt_no}`, `${d.donor_name} • ₹${d.amount}`]
-        );
-      }
-    }
 
-    const [notifsRes, prefsRes] = await Promise.all([
-      query(
+      const notifsRes = await client.query(
         `SELECT * FROM admin_notifications WHERE temple_id = $1 ORDER BY is_read ASC, created_at DESC LIMIT 20`,
         [templeId]
-      ),
-      userId
-        ? query(`SELECT * FROM user_notification_prefs WHERE user_id = $1`, [userId])
-        : Promise.resolve({ rows: [] }),
-    ]);
+      );
+      const prefsRes = userId
+        ? await client.query(`SELECT * FROM user_notification_prefs WHERE user_id = $1`, [userId])
+        : { rows: [] };
 
-    const prefs = prefsRes.rows[0] || {
-      user_id: userId,
-      new_booking: true,
-      payment: true,
-      query: true,
-      low_stock: true,
-      approval: true,
-    };
+      const prefs = prefsRes.rows[0] || {
+        user_id: userId,
+        new_booking: true,
+        payment: true,
+        query: true,
+        low_stock: true,
+        approval: true,
+      };
 
-    const filtered = notifsRes.rows.filter((n) => prefs[n.type] !== false);
-    const unreadCount = filtered.filter((n) => !n.is_read).length;
+      const filtered = notifsRes.rows.filter((n) => prefs[n.type] !== false);
+      const unreadCount = filtered.filter((n) => !n.is_read).length;
 
-    res.json({ notifications: filtered, unreadCount, prefs });
+      return { notifications: filtered, unreadCount, prefs };
+    });
+
+    res.json(data);
   } catch (err) {
     next(err);
   }
@@ -763,12 +790,16 @@ router.patch('/admin/notifications/:id/read', requireAuth, enforceTenantScope, r
     if (!Number.isInteger(notifId) || notifId <= 0) {
       return res.status(404).json(NOT_FOUND_BODY);
     }
-    const { rows } = await query(
-      `UPDATE admin_notifications SET is_read = TRUE WHERE id = $1 AND temple_id = $2 RETURNING *`,
-      [notifId, req.templeId]
-    );
-    if (!rows[0]) return res.status(404).json(NOT_FOUND_BODY);
-    res.json(rows[0]);
+    const pool = await getPgPool();
+    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const { rows } = await client.query(
+        `UPDATE admin_notifications SET is_read = TRUE WHERE id = $1 AND temple_id = $2 RETURNING *`,
+        [notifId, req.templeId]
+      );
+      return rows[0] || null;
+    });
+    if (!row) return res.status(404).json(NOT_FOUND_BODY);
+    res.json(row);
   } catch (err) {
     next(err);
   }
@@ -776,7 +807,10 @@ router.patch('/admin/notifications/:id/read', requireAuth, enforceTenantScope, r
 
 router.post('/admin/notifications/read-all', requireAuth, enforceTenantScope, requireAdminPermission('Communications', 'edit'), async (req, res, next) => {
   try {
-    await query(`UPDATE admin_notifications SET is_read = TRUE WHERE temple_id = $1`, [req.templeId]);
+    const pool = await getPgPool();
+    await withTenantContext(pool, tenantContextFromReq(req), (client) =>
+      client.query(`UPDATE admin_notifications SET is_read = TRUE WHERE temple_id = $1`, [req.templeId])
+    );
     res.json({ success: true });
   } catch (err) {
     next(err);
@@ -789,20 +823,24 @@ router.put('/admin/notifications/preferences', requireAuth, enforceTenantScope, 
       return res.status(400).json({ error: 'Valid user ID required' });
     }
     const { new_booking = true, payment = true, query: qPref = true, low_stock = true, approval = true } = req.body || {};
-    const { rows } = await query(
-      `INSERT INTO user_notification_prefs (user_id, new_booking, payment, query, low_stock, approval, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, NOW())
-       ON CONFLICT (user_id) DO UPDATE SET
-         new_booking = EXCLUDED.new_booking,
-         payment = EXCLUDED.payment,
-         query = EXCLUDED.query,
-         low_stock = EXCLUDED.low_stock,
-         approval = EXCLUDED.approval,
-         updated_at = NOW()
-       RETURNING *`,
-      [req.user.id, Boolean(new_booking), Boolean(payment), Boolean(qPref), Boolean(low_stock), Boolean(approval)]
-    );
-    res.json(rows[0]);
+    const pool = await getPgPool();
+    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const { rows } = await client.query(
+        `INSERT INTO user_notification_prefs (user_id, new_booking, payment, query, low_stock, approval, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, NOW())
+         ON CONFLICT (user_id) DO UPDATE SET
+           new_booking = EXCLUDED.new_booking,
+           payment = EXCLUDED.payment,
+           query = EXCLUDED.query,
+           low_stock = EXCLUDED.low_stock,
+           approval = EXCLUDED.approval,
+           updated_at = NOW()
+         RETURNING *`,
+        [req.user.id, Boolean(new_booking), Boolean(payment), Boolean(qPref), Boolean(low_stock), Boolean(approval)]
+      );
+      return rows[0];
+    });
+    res.json(row);
   } catch (err) {
     next(err);
   }
@@ -840,16 +878,20 @@ router.post('/services', requireAuth, enforceTenantScope, requireAdminPermission
   try {
     const { name, category = 'Daily Seva', deity, duration_mins = 30, price, description, schedule_slots } = req.body;
     const temple_id = req.templeId;
-    const quota = await checkQuota(temple_id, 'max_services');
-    if (!quota.allowed) return res.status(403).json({ error: quota.message });
     if (!name || price === undefined) return res.status(400).json({ error: 'Service name and price are required' });
     const slots = Array.isArray(schedule_slots) ? JSON.stringify(schedule_slots) : JSON.stringify(['07:00 AM', '06:00 PM']);
-    const { rows } = await query(
-      `INSERT INTO poojas_services (temple_id, name, category, deity, duration_mins, price, description, schedule_slots)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb) RETURNING *`,
-      [temple_id, name, category, deity || 'Main Sanctum', duration_mins, price, description || '', slots]
-    );
-    res.status(201).json(rows[0]);
+    const pool = await getPgPool();
+    const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const quota = await checkQuota(temple_id, 'max_services', { client });
+      if (!quota.allowed) return { status: 403, body: { error: quota.message } };
+      const { rows } = await client.query(
+        `INSERT INTO poojas_services (temple_id, name, category, deity, duration_mins, price, description, schedule_slots)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb) RETURNING *`,
+        [temple_id, name, category, deity || 'Main Sanctum', duration_mins, price, description || '', slots]
+      );
+      return { status: 201, body: rows[0] };
+    });
+    res.status(result.status).json(result.body);
   } catch (err) {
     next(err);
   }
@@ -858,18 +900,22 @@ router.post('/services', requireAuth, enforceTenantScope, requireAdminPermission
 router.patch('/services/:id', requireAuth, enforceTenantScope, requireAdminPermission('Poojas & Services', 'edit'), async (req, res, next) => {
   try {
     const { is_active, price, name, category, duration_mins } = req.body;
-    const { rows } = await query(
-      `UPDATE poojas_services
-       SET is_active = COALESCE($1, is_active),
-           price = COALESCE($2, price),
-           name = COALESCE($3, name),
-           category = COALESCE($4, category),
-           duration_mins = COALESCE($5, duration_mins)
-       WHERE id = $6 AND temple_id = $7 RETURNING *`,
-      [is_active, price, name, category, duration_mins, req.params.id, req.templeId]
-    );
-    if (!rows[0]) return res.status(404).json({ error: 'Service not found' });
-    res.json(rows[0]);
+    const pool = await getPgPool();
+    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const { rows } = await client.query(
+        `UPDATE poojas_services
+         SET is_active = COALESCE($1, is_active),
+             price = COALESCE($2, price),
+             name = COALESCE($3, name),
+             category = COALESCE($4, category),
+             duration_mins = COALESCE($5, duration_mins)
+         WHERE id = $6 AND temple_id = $7 RETURNING *`,
+        [is_active, price, name, category, duration_mins, req.params.id, req.templeId]
+      );
+      return rows[0] || null;
+    });
+    if (!row) return res.status(404).json({ error: 'Service not found' });
+    res.json(row);
   } catch (err) {
     next(err);
   }
@@ -880,14 +926,18 @@ router.get('/devotees', requireAuth, enforceTenantScope, requireAdminPermission(
   try {
     const templeId = req.templeId;
     const { q } = req.query;
-    let sql = `SELECT * FROM devotees WHERE temple_id = $1`;
-    const params = [templeId];
-    if (q) {
-      sql += ` AND (full_name ILIKE $2 OR phone ILIKE $2 OR gotra ILIKE $2)`;
-      params.push(`%${q}%`);
-    }
-    sql += ` ORDER BY id DESC`;
-    const { rows } = await query(sql, params);
+    const pool = await getPgPool();
+    const rows = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      let sql = `SELECT * FROM devotees WHERE temple_id = $1`;
+      const params = [templeId];
+      if (q) {
+        sql += ` AND (full_name ILIKE $2 OR phone ILIKE $2 OR gotra ILIKE $2)`;
+        params.push(`%${q}%`);
+      }
+      sql += ` ORDER BY id DESC`;
+      const r = await client.query(sql, params);
+      return r.rows;
+    });
     res.json(rows);
   } catch (err) {
     next(err);
@@ -898,15 +948,19 @@ router.post('/devotees', requireAuth, enforceTenantScope, requireAdminPermission
   try {
     const { full_name, phone, email, gotra, nakshatra, rashi, preferred_language = 'en', notes } = req.body;
     const temple_id = req.templeId;
-    const quota = await checkQuota(temple_id, 'max_devotees');
-    if (!quota.allowed) return res.status(403).json({ error: quota.message });
     if (!full_name || !phone) return res.status(400).json({ error: 'Full name and phone are required' });
-    const { rows } = await query(
-      `INSERT INTO devotees (temple_id, full_name, phone, email, gotra, nakshatra, rashi, preferred_language, notes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
-      [temple_id, full_name, phone, email || null, gotra || null, nakshatra || null, rashi || null, preferred_language, notes || null]
-    );
-    res.status(201).json(rows[0]);
+    const pool = await getPgPool();
+    const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const quota = await checkQuota(temple_id, 'max_devotees', { client });
+      if (!quota.allowed) return { status: 403, body: { error: quota.message } };
+      const { rows } = await client.query(
+        `INSERT INTO devotees (temple_id, full_name, phone, email, gotra, nakshatra, rashi, preferred_language, notes)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+        [temple_id, full_name, phone, email || null, gotra || null, nakshatra || null, rashi || null, preferred_language, notes || null]
+      );
+      return { status: 201, body: rows[0] };
+    });
+    res.status(result.status).json(result.body);
   } catch (err) {
     next(err);
   }
@@ -918,33 +972,35 @@ router.get('/bookings/slot-availability', requireAuth, enforceTenantScope, requi
     const templeId = req.templeId;
     const date = req.query.date || new Date().toISOString().slice(0, 10);
     const serviceId = req.query.serviceId ? Number(req.query.serviceId) : null;
+    const pool = await getPgPool();
 
-    const [tRes, bRes] = await Promise.all([
-      query(`SELECT * FROM temples WHERE id = $1 LIMIT 1`, [templeId]),
-      serviceId
-        ? query(
+    const data = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const tRes = await client.query(`SELECT * FROM temples WHERE id = $1 LIMIT 1`, [templeId]);
+      const bRes = serviceId
+        ? await client.query(
             `SELECT time_slot, COALESCE(SUM(quantity), 0)::int AS booked
              FROM bookings
              WHERE temple_id = $1 AND booking_date = $2 AND service_id = $3 AND status NOT IN ('cancelled', 'waitlist', 'no_show')
              GROUP BY time_slot`,
             [templeId, date, serviceId]
           )
-        : query(
+        : await client.query(
             `SELECT time_slot, COALESCE(SUM(quantity), 0)::int AS booked
              FROM bookings
              WHERE temple_id = $1 AND booking_date = $2 AND status NOT IN ('cancelled', 'waitlist', 'no_show')
              GROUP BY time_slot`,
             [templeId, date]
-          ),
-    ]);
+          );
 
-    const merged = tRes.rows[0] ? buildMergedTempleSettings(tRes.rows[0]) : null;
-    const capacity = Number(merged?.booking_rules?.default_slot_capacity || 10);
-    const slots = {};
-    for (const r of bRes.rows) {
-      slots[r.time_slot] = r.booked;
-    }
-    res.json({ date, capacity, slots });
+      const merged = tRes.rows[0] ? buildMergedTempleSettings(tRes.rows[0]) : null;
+      const capacity = Number(merged?.booking_rules?.default_slot_capacity || 10);
+      const slots = {};
+      for (const r of bRes.rows) {
+        slots[r.time_slot] = r.booked;
+      }
+      return { date, capacity, slots };
+    });
+    res.json(data);
   } catch (err) {
     next(err);
   }
@@ -955,12 +1011,16 @@ router.get('/bookings/lookup', requireAuth, enforceTenantScope, requireAdminPerm
   try {
     const code = String(req.query.code || '').trim();
     if (!code) return res.status(400).json({ error: 'Booking code is required' });
-    const { rows } = await query(
-      `SELECT * FROM bookings WHERE temple_id = $1 AND UPPER(booking_code) = UPPER($2) LIMIT 1`,
-      [req.templeId, code]
-    );
-    if (!rows[0]) return res.status(404).json({ error: `Booking ${code} not found` });
-    res.json(rows[0]);
+    const pool = await getPgPool();
+    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const { rows } = await client.query(
+        `SELECT * FROM bookings WHERE temple_id = $1 AND UPPER(booking_code) = UPPER($2) LIMIT 1`,
+        [req.templeId, code]
+      );
+      return rows[0] || null;
+    });
+    if (!row) return res.status(404).json({ error: `Booking ${code} not found` });
+    res.json(row);
   } catch (err) {
     next(err);
   }
@@ -971,18 +1031,22 @@ router.get('/bookings', requireAuth, enforceTenantScope, requireModule('bookings
   try {
     const templeId = req.templeId;
     const { status, date } = req.query;
-    let sql = `SELECT * FROM bookings WHERE temple_id = $1`;
-    const params = [templeId];
-    if (status && status !== 'all') {
-      params.push(status);
-      sql += ` AND status = $${params.length}`;
-    }
-    if (date) {
-      params.push(date);
-      sql += ` AND booking_date = $${params.length}`;
-    }
-    sql += ` ORDER BY booking_date DESC, id DESC`;
-    const { rows } = await query(sql, params);
+    const pool = await getPgPool();
+    const rows = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      let sql = `SELECT * FROM bookings WHERE temple_id = $1`;
+      const params = [templeId];
+      if (status && status !== 'all') {
+        params.push(status);
+        sql += ` AND status = $${params.length}`;
+      }
+      if (date) {
+        params.push(date);
+        sql += ` AND booking_date = $${params.length}`;
+      }
+      sql += ` ORDER BY booking_date DESC, id DESC`;
+      const r = await client.query(sql, params);
+      return r.rows;
+    });
     res.json(rows);
   } catch (err) {
     next(err);
@@ -1082,223 +1146,236 @@ router.post('/bookings', requireAuth, blockFinanceDuringImpersonation, async (re
     return res.status(422).json({ error: 'quantity must be an integer between 1 and 100' });
   }
 
-  const pool = (await import('../db/pool.js')).getPgPool;
-  const pgPool = await pool();
-  const client = await pgPool.connect();
+  const pgPool = await getPgPool();
   try {
-    const quota = await checkQuota(temple_id, 'max_monthly_bookings');
-    if (!quota.allowed) return res.status(403).json({ error: quota.message });
-
-    await client.query('BEGIN');
-
-    const templeRes = await client.query(`SELECT * FROM temples WHERE id = $1 LIMIT 1`, [temple_id]);
-    const templeRow = templeRes.rows[0];
-    if (!templeRow) {
-      await client.query('ROLLBACK');
-      return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
-    }
-
-    // Derive authoritative price strictly from poojas_services in DB (scoped to temple_id).
-    const svcRes = service_id
-      ? await client.query(
-          `SELECT id, name, price FROM poojas_services WHERE id = $1 AND temple_id = $2 AND is_active = TRUE LIMIT 1`,
-          [Number(service_id), temple_id]
-        )
-      : await client.query(
-          `SELECT id, name, price FROM poojas_services WHERE name = $1 AND temple_id = $2 AND is_active = TRUE LIMIT 1`,
-          [service_name, temple_id]
-        );
-    const serviceRow = svcRes.rows[0];
-    if (!serviceRow) {
-      await client.query('ROLLBACK');
-      return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
-    }
-
-    const mergedSettings = buildMergedTempleSettings(templeRow);
-    const rules = mergedSettings?.booking_rules || {
-      advance_window_days: 30,
-      booking_code_format: 'BK-{YYYY}-{SEQ}',
-      default_slot_capacity: 10,
-      capacity_enforcement: true,
-    };
-
-    // Enforce advance booking window
-    const advDays = Number(rules.advance_window_days || 30);
-    const todayUtc = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z');
-    const targetUtc = new Date(String(booking_date).slice(0, 10) + 'T00:00:00Z');
-    const diffDays = Math.round((targetUtc - todayUtc) / (1000 * 60 * 60 * 24));
-    if (diffDays < 0) {
-      await client.query('ROLLBACK');
-      return res.status(400).json({ error: 'Booking date cannot be in the past.' });
-    }
-    if (diffDays > advDays) {
-      await client.query('ROLLBACK');
-      return res.status(400).json({
-        error: `Bookings can only be made up to ${advDays} days in advance.`,
-      });
-    }
-
-    // Pre-payment safety: always start in 'pending' until payment verification completes.
-    // (Wave 1 will introduce dedicated seva_slots table with held_qty / hold_expires_at.)
-    let finalStatus = 'pending';
-
-    // Serialize slot capacity checks per (temple, date, slot, service) using a txn-scoped advisory lock.
-    const lockKey = `${booking_date}|${time_slot}|${serviceRow.name}`;
-    await client.query(`SELECT pg_advisory_xact_lock($1, hashtext($2))`, [temple_id, lockKey]);
-
-    if (rules.capacity_enforcement) {
-      const cap = Number(rules.default_slot_capacity || 10);
-      const capRes = await client.query(
-        `SELECT COALESCE(SUM(quantity), 0)::int AS booked
-         FROM bookings
-         WHERE temple_id = $1 AND booking_date = $2 AND time_slot = $3 AND service_name = $4
-           AND status NOT IN ('cancelled', 'waitlist', 'no_show')`,
-        [temple_id, booking_date, time_slot, serviceRow.name]
-      );
-      const booked = capRes.rows[0]?.booked || 0;
-      if (booked + qty > cap) {
-        if (rules.waitlist_enabled && allow_waitlist) {
-          finalStatus = 'waitlist';
-        } else {
-          await client.query('ROLLBACK');
-          return res.status(409).json({
-            error: `Slot capacity reached (${booked}/${cap} booked) for ${serviceRow.name} at ${time_slot}.`,
-          });
-        }
+    let orgId = req.organizationId ?? req.user.organization_id ?? null;
+    if (isDevotee) {
+      const meta = await resolvePublicTemple(pgPool, temple_id);
+      if (!meta) {
+        return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
       }
+      orgId = meta.organization_id;
     }
 
-    // Exact integer-paise calculation to avoid floating-point drift.
-    const unitPaise = Math.round(Number(serviceRow.price) * 100);
-    const totalPaise = unitPaise * qty;
-    const netAmount = (totalPaise / 100).toFixed(2);
+    const result = await withTenantContext(
+      pgPool,
+      tenantContextFromReq(req, { templeId: temple_id, orgId }),
+      async (client) => {
+        const quota = await checkQuota(temple_id, 'max_monthly_bookings', { client });
+        if (!quota.allowed) return { status: 403, body: { error: quota.message } };
 
-    const seq = Math.floor(1000 + Math.random() * 9000);
-    const codeFormat = rules.booking_code_format || 'BK-{YYYY}-{SEQ}';
-    const code = codeFormat
-      .replace('{YYYY}', String(new Date().getFullYear()))
-      .replace('{SEQ}', String(seq));
+        const templeRes = await client.query(`SELECT * FROM temples WHERE id = $1 LIMIT 1`, [temple_id]);
+        const templeRow = templeRes.rows[0];
+        if (!templeRow) {
+          return { status: 404, body: { error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' } };
+        }
 
-    const safeDevoteeId = isDevotee ? null : devotee_id || null;
+        // Derive authoritative price strictly from poojas_services in DB (scoped to temple_id).
+        const svcRes = service_id
+          ? await client.query(
+              `SELECT id, name, price FROM poojas_services WHERE id = $1 AND temple_id = $2 AND is_active = TRUE LIMIT 1`,
+              [Number(service_id), temple_id]
+            )
+          : await client.query(
+              `SELECT id, name, price FROM poojas_services WHERE name = $1 AND temple_id = $2 AND is_active = TRUE LIMIT 1`,
+              [service_name, temple_id]
+            );
+        const serviceRow = svcRes.rows[0];
+        if (!serviceRow) {
+          return { status: 404, body: { error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' } };
+        }
 
-    const { rows } = await client.query(
-      `INSERT INTO bookings (
-        temple_id, booking_code, devotee_id, devotee_name, devotee_phone, gotra, nakshatra,
-        service_id, service_name, booking_date, time_slot, priest_name, payment_mode, payment_split,
-        amount, quantity, family_members, discount_amount, discount_reason, channel, created_by_user_id,
-        payment_expires_at, status, sankalpa_notes
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17::jsonb,0,NULL,$18,$19,NOW() + INTERVAL '10 minutes',$20,$21) RETURNING *`,
-      [
-        temple_id,
-        code,
-        safeDevoteeId,
-        devotee_name,
-        devotee_phone,
-        gotra || null,
-        nakshatra || null,
-        serviceRow.id,
-        serviceRow.name,
-        booking_date,
-        time_slot,
-        priest_name,
-        payment_split ? 'Split' : payment_mode,
-        payment_split ? JSON.stringify(payment_split) : null,
-        netAmount,
-        qty,
-        JSON.stringify(Array.isArray(family_members) ? family_members : []),
-        channel,
-        req.user.id,
-        finalStatus,
-        sankalpa_notes || null,
-      ]
+        const mergedSettings = buildMergedTempleSettings(templeRow);
+        const rules = mergedSettings?.booking_rules || {
+          advance_window_days: 30,
+          booking_code_format: 'BK-{YYYY}-{SEQ}',
+          default_slot_capacity: 10,
+          capacity_enforcement: true,
+        };
+
+        // Enforce advance booking window
+        const advDays = Number(rules.advance_window_days || 30);
+        const todayUtc = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z');
+        const targetUtc = new Date(String(booking_date).slice(0, 10) + 'T00:00:00Z');
+        const diffDays = Math.round((targetUtc - todayUtc) / (1000 * 60 * 60 * 24));
+        if (diffDays < 0) {
+          return { status: 400, body: { error: 'Booking date cannot be in the past.' } };
+        }
+        if (diffDays > advDays) {
+          return {
+            status: 400,
+            body: { error: `Bookings can only be made up to ${advDays} days in advance.` },
+          };
+        }
+
+        // Pre-payment safety: always start in 'pending' until payment verification completes.
+        // (Wave 1 will introduce dedicated seva_slots table with held_qty / hold_expires_at.)
+        let finalStatus = 'pending';
+
+        // Serialize slot capacity checks per (temple, date, slot, service) using a txn-scoped advisory lock.
+        const lockKey = `${booking_date}|${time_slot}|${serviceRow.name}`;
+        await client.query(`SELECT pg_advisory_xact_lock($1, hashtext($2))`, [temple_id, lockKey]);
+
+        if (rules.capacity_enforcement) {
+          const cap = Number(rules.default_slot_capacity || 10);
+          const capRes = await client.query(
+            `SELECT COALESCE(SUM(quantity), 0)::int AS booked
+             FROM bookings
+             WHERE temple_id = $1 AND booking_date = $2 AND time_slot = $3 AND service_name = $4
+               AND status NOT IN ('cancelled', 'waitlist', 'no_show')`,
+            [temple_id, booking_date, time_slot, serviceRow.name]
+          );
+          const booked = capRes.rows[0]?.booked || 0;
+          if (booked + qty > cap) {
+            if (rules.waitlist_enabled && allow_waitlist) {
+              finalStatus = 'waitlist';
+            } else {
+              return {
+                status: 409,
+                body: { error: `Slot capacity reached (${booked}/${cap} booked) for ${serviceRow.name} at ${time_slot}.` },
+              };
+            }
+          }
+        }
+
+        // Exact integer-paise calculation to avoid floating-point drift.
+        const unitPaise = Math.round(Number(serviceRow.price) * 100);
+        const totalPaise = unitPaise * qty;
+        const netAmount = (totalPaise / 100).toFixed(2);
+
+        const seq = Math.floor(1000 + Math.random() * 9000);
+        const codeFormat = rules.booking_code_format || 'BK-{YYYY}-{SEQ}';
+        const code = codeFormat
+          .replace('{YYYY}', String(new Date().getFullYear()))
+          .replace('{SEQ}', String(seq));
+
+        const safeDevoteeId = isDevotee ? null : devotee_id || null;
+
+        const { rows } = await client.query(
+          `INSERT INTO bookings (
+            temple_id, booking_code, devotee_id, devotee_name, devotee_phone, gotra, nakshatra,
+            service_id, service_name, booking_date, time_slot, priest_name, payment_mode, payment_split,
+            amount, quantity, family_members, discount_amount, discount_reason, channel, created_by_user_id,
+            payment_expires_at, status, sankalpa_notes
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17::jsonb,0,NULL,$18,$19,NOW() + INTERVAL '10 minutes',$20,$21) RETURNING *`,
+          [
+            temple_id,
+            code,
+            safeDevoteeId,
+            devotee_name,
+            devotee_phone,
+            gotra || null,
+            nakshatra || null,
+            serviceRow.id,
+            serviceRow.name,
+            booking_date,
+            time_slot,
+            priest_name,
+            payment_split ? 'Split' : payment_mode,
+            payment_split ? JSON.stringify(payment_split) : null,
+            netAmount,
+            qty,
+            JSON.stringify(Array.isArray(family_members) ? family_members : []),
+            channel,
+            req.user.id,
+            finalStatus,
+            sankalpa_notes || null,
+          ]
+        );
+
+        const booking = rows[0];
+
+        // Do NOT post ledger_entries or issue a confirmed receipt on creation (stays pending).
+        const confirmWaEnabled = mergedSettings?.notifications?.events?.booking_confirm?.whatsapp ?? true;
+        const preview = `Namaste ${devotee_name}! Your ${serviceRow.name} (${code}) on ${booking_date} at ${time_slot} is ${finalStatus}.${gotra ? ` Gotra: ${gotra}.` : ''}`;
+        if (confirmWaEnabled) {
+          await client.query(
+            `INSERT INTO notification_logs (temple_id, recipient_name, recipient_phone, channel, template_name, message_preview, status)
+             VALUES ($1, $2, $3, 'WhatsApp', 'pooja_booking_pending', $4, 'queued')`,
+            [temple_id, devotee_name, String(devotee_phone).slice(0, 30), preview]
+          );
+        }
+
+        return {
+          status: 201,
+          body: {
+            booking,
+            notificationPreview: preview,
+            notificationSent: false,
+            receiptMeta: {
+              templeName: templeRow?.name || 'Sri Kapaleeshwarar Temple',
+              templeNameLocal: templeRow?.name_local || '',
+              address: templeRow?.address || '',
+              phone: templeRow?.phone || '',
+              templateLang: mergedSettings?.receipts_tax?.receipt_template_lang || 'bilingual',
+            },
+          },
+        };
+      }
     );
 
-    const booking = rows[0];
-
-    // Do NOT post ledger_entries or issue a confirmed receipt on creation (stays pending).
-    const confirmWaEnabled = mergedSettings?.notifications?.events?.booking_confirm?.whatsapp ?? true;
-    const preview = `Namaste ${devotee_name}! Your ${serviceRow.name} (${code}) on ${booking_date} at ${time_slot} is ${finalStatus}.${gotra ? ` Gotra: ${gotra}.` : ''}`;
-    if (confirmWaEnabled) {
-      await client.query(
-        `INSERT INTO notification_logs (temple_id, recipient_name, recipient_phone, channel, template_name, message_preview, status)
-         VALUES ($1, $2, $3, 'WhatsApp', 'pooja_booking_pending', $4, 'queued')`,
-        [temple_id, devotee_name, String(devotee_phone).slice(0, 30), preview]
-      );
-    }
-
-    await client.query('COMMIT');
-
-    res.status(201).json({
-      booking,
-      notificationPreview: preview,
-      notificationSent: false,
-      receiptMeta: {
-        templeName: templeRow?.name || 'Sri Kapaleeshwarar Temple',
-        templeNameLocal: templeRow?.name_local || '',
-        address: templeRow?.address || '',
-        phone: templeRow?.phone || '',
-        templateLang: mergedSettings?.receipts_tax?.receipt_template_lang || 'bilingual',
-      },
-    });
+    res.status(result.status).json(result.body);
   } catch (err) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {
-      // Preserve original error
-    }
     next(err);
-  } finally {
-    client.release();
   }
 });
 
 router.patch('/bookings/:id/status', requireAuth, enforceTenantScope, requireModule('bookings'), requireAdminPermission('Bookings', 'edit'), async (req, res, next) => {
   try {
     const { status, refund_amount = 0, refund_reason = '' } = req.body;
-    const oldRes = await query(`SELECT * FROM bookings WHERE id = $1 AND temple_id = $2`, [req.params.id, req.templeId]);
-    if (!oldRes.rows[0]) return res.status(404).json({ error: 'Booking not found' });
+    const pool = await getPgPool();
+    const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const oldRes = await client.query(`SELECT * FROM bookings WHERE id = $1 AND temple_id = $2`, [req.params.id, req.templeId]);
+      if (!oldRes.rows[0]) return null;
 
-    const { rows } = await query(
-      `UPDATE bookings
-       SET status = $1,
-           refund_amount = COALESCE($2, refund_amount),
-           refund_reason = COALESCE(NULLIF($3, ''), refund_reason)
-       WHERE id = $4 AND temple_id = $5 RETURNING *`,
-      [status, Number(refund_amount || 0), String(refund_reason || ''), req.params.id, req.templeId]
-    );
-    const updated = rows[0];
-
-    await writeAuditLog(req, {
-      action: 'booking.status_updated',
-      entityType: 'booking',
-      entityId: String(updated.id),
-      templeId: req.templeId,
-      oldValue: { status: oldRes.rows[0].status },
-      newValue: { status: updated.status, refund_amount: updated.refund_amount, refund_reason: updated.refund_reason },
-    });
-
-    // Waitlist auto-notify on cancellation
-    let waitlistNotified = null;
-    if (status === 'cancelled') {
-      const wlRes = await query(
-        `SELECT * FROM bookings
-         WHERE temple_id = $1 AND booking_date = $2 AND time_slot = $3 AND service_name = $4 AND status = 'waitlist'
-         ORDER BY id ASC LIMIT 1`,
-        [req.templeId, updated.booking_date, updated.time_slot, updated.service_name]
+      const { rows } = await client.query(
+        `UPDATE bookings
+         SET status = $1,
+             refund_amount = COALESCE($2, refund_amount),
+             refund_reason = COALESCE(NULLIF($3, ''), refund_reason)
+         WHERE id = $4 AND temple_id = $5 RETURNING *`,
+        [status, Number(refund_amount || 0), String(refund_reason || ''), req.params.id, req.templeId]
       );
-      if (wlRes.rows[0]) {
-        const wl = wlRes.rows[0];
-        const msg = `Slot opened! ${wl.devotee_name}, your waitlisted ${wl.service_name} (${wl.booking_code}) at ${wl.time_slot} is now available.`;
-        await query(
-          `INSERT INTO notification_logs (temple_id, recipient_name, recipient_phone, channel, template_name, message_preview, status)
-           VALUES ($1, $2, $3, 'WhatsApp', 'waitlist_slot_opened', $4, 'delivered')`,
-          [req.templeId, wl.devotee_name, String(wl.devotee_phone || '').slice(0, 30), msg]
-        );
-        waitlistNotified = wl.booking_code;
-      }
-    }
+      const updated = rows[0];
 
-    res.json({ ...updated, waitlistNotified });
+      await writeAuditLog(
+        req,
+        {
+          action: 'booking.status_updated',
+          entityType: 'booking',
+          entityId: String(updated.id),
+          templeId: req.templeId,
+          oldValue: { status: oldRes.rows[0].status },
+          newValue: { status: updated.status, refund_amount: updated.refund_amount, refund_reason: updated.refund_reason },
+        },
+        { client, rethrow: true }
+      );
+
+      // Waitlist auto-notify on cancellation
+      let waitlistNotified = null;
+      if (status === 'cancelled') {
+        const wlRes = await client.query(
+          `SELECT * FROM bookings
+           WHERE temple_id = $1 AND booking_date = $2 AND time_slot = $3 AND service_name = $4 AND status = 'waitlist'
+           ORDER BY id ASC LIMIT 1`,
+          [req.templeId, updated.booking_date, updated.time_slot, updated.service_name]
+        );
+        if (wlRes.rows[0]) {
+          const wl = wlRes.rows[0];
+          const msg = `Slot opened! ${wl.devotee_name}, your waitlisted ${wl.service_name} (${wl.booking_code}) at ${wl.time_slot} is now available.`;
+          await client.query(
+            `INSERT INTO notification_logs (temple_id, recipient_name, recipient_phone, channel, template_name, message_preview, status)
+             VALUES ($1, $2, $3, 'WhatsApp', 'waitlist_slot_opened', $4, 'delivered')`,
+            [req.templeId, wl.devotee_name, String(wl.devotee_phone || '').slice(0, 30), msg]
+          );
+          waitlistNotified = wl.booking_code;
+        }
+      }
+      return { ...updated, waitlistNotified };
+    });
+    if (!result) return res.status(404).json({ error: 'Booking not found' });
+
+    res.json(result);
   } catch (err) {
     next(err);
   }
@@ -1308,23 +1385,32 @@ router.patch('/bookings/:id/reschedule', requireAuth, enforceTenantScope, requir
   try {
     const { booking_date, time_slot } = req.body;
     if (!booking_date || !time_slot) return res.status(400).json({ error: 'New date and time slot required' });
-    const oldRes = await query(`SELECT * FROM bookings WHERE id = $1 AND temple_id = $2`, [req.params.id, req.templeId]);
-    if (!oldRes.rows[0]) return res.status(404).json({ error: 'Booking not found' });
+    const pool = await getPgPool();
+    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const oldRes = await client.query(`SELECT * FROM bookings WHERE id = $1 AND temple_id = $2`, [req.params.id, req.templeId]);
+      if (!oldRes.rows[0]) return null;
 
-    const prev = { booking_date: oldRes.rows[0].booking_date, time_slot: oldRes.rows[0].time_slot };
-    const { rows } = await query(
-      `UPDATE bookings SET booking_date = $1, time_slot = $2, rescheduled_from = $3::jsonb WHERE id = $4 AND temple_id = $5 RETURNING *`,
-      [booking_date, time_slot, JSON.stringify(prev), req.params.id, req.templeId]
-    );
-    await writeAuditLog(req, {
-      action: 'booking.rescheduled',
-      entityType: 'booking',
-      entityId: String(req.params.id),
-      templeId: req.templeId,
-      oldValue: prev,
-      newValue: { booking_date, time_slot },
+      const prev = { booking_date: oldRes.rows[0].booking_date, time_slot: oldRes.rows[0].time_slot };
+      const { rows } = await client.query(
+        `UPDATE bookings SET booking_date = $1, time_slot = $2, rescheduled_from = $3::jsonb WHERE id = $4 AND temple_id = $5 RETURNING *`,
+        [booking_date, time_slot, JSON.stringify(prev), req.params.id, req.templeId]
+      );
+      await writeAuditLog(
+        req,
+        {
+          action: 'booking.rescheduled',
+          entityType: 'booking',
+          entityId: String(req.params.id),
+          templeId: req.templeId,
+          oldValue: prev,
+          newValue: { booking_date, time_slot },
+        },
+        { client, rethrow: true }
+      );
+      return rows[0];
     });
-    res.json(rows[0]);
+    if (!row) return res.status(404).json({ error: 'Booking not found' });
+    res.json(row);
   } catch (err) {
     next(err);
   }
@@ -1334,25 +1420,30 @@ router.patch('/bookings/:id/assign-priest', requireAuth, enforceTenantScope, req
   try {
     const { priest_name } = req.body;
     if (!priest_name) return res.status(400).json({ error: 'Priest name required' });
-    const targetRes = await query(`SELECT * FROM bookings WHERE id = $1 AND temple_id = $2`, [req.params.id, req.templeId]);
-    const target = targetRes.rows[0];
-    if (!target) return res.status(404).json({ error: 'Booking not found' });
+    const pool = await getPgPool();
+    const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const targetRes = await client.query(`SELECT * FROM bookings WHERE id = $1 AND temple_id = $2`, [req.params.id, req.templeId]);
+      const target = targetRes.rows[0];
+      if (!target) return null;
 
-    const conflictRes = await query(
-      `SELECT booking_code, service_name FROM bookings
-       WHERE temple_id = $1 AND booking_date = $2 AND time_slot = $3 AND priest_name = $4 AND id != $5 AND status NOT IN ('cancelled', 'no_show')
-       LIMIT 1`,
-      [req.templeId, target.booking_date, target.time_slot, priest_name, target.id]
-    );
-    const conflictWarning = conflictRes.rows[0]
-      ? `${priest_name} is already assigned to ${conflictRes.rows[0].service_name} (${conflictRes.rows[0].booking_code}) at ${target.time_slot}.`
-      : null;
+      const conflictRes = await client.query(
+        `SELECT booking_code, service_name FROM bookings
+         WHERE temple_id = $1 AND booking_date = $2 AND time_slot = $3 AND priest_name = $4 AND id != $5 AND status NOT IN ('cancelled', 'no_show')
+         LIMIT 1`,
+        [req.templeId, target.booking_date, target.time_slot, priest_name, target.id]
+      );
+      const conflictWarning = conflictRes.rows[0]
+        ? `${priest_name} is already assigned to ${conflictRes.rows[0].service_name} (${conflictRes.rows[0].booking_code}) at ${target.time_slot}.`
+        : null;
 
-    const { rows } = await query(
-      `UPDATE bookings SET priest_name = $1 WHERE id = $2 AND temple_id = $3 RETURNING *`,
-      [priest_name, req.params.id, req.templeId]
-    );
-    res.json({ ...rows[0], conflictWarning });
+      const { rows } = await client.query(
+        `UPDATE bookings SET priest_name = $1 WHERE id = $2 AND temple_id = $3 RETURNING *`,
+        [priest_name, req.params.id, req.templeId]
+      );
+      return { ...rows[0], conflictWarning };
+    });
+    if (!result) return res.status(404).json({ error: 'Booking not found' });
+    res.json(result);
   } catch (err) {
     next(err);
   }
@@ -1363,9 +1454,12 @@ router.post('/bookings/bulk', requireAuth, enforceTenantScope, requireModule('bo
     const { ids = [], action } = req.body;
     if (!Array.isArray(ids) || !ids.length) return res.status(400).json({ error: 'No booking IDs selected' });
     if (['confirmed', 'completed', 'cancelled', 'no_show'].includes(action)) {
-      await query(
-        `UPDATE bookings SET status = $1 WHERE temple_id = $2 AND id = ANY($3::int[])`,
-        [action, req.templeId, ids]
+      const pool = await getPgPool();
+      await withTenantContext(pool, tenantContextFromReq(req), (client) =>
+        client.query(
+          `UPDATE bookings SET status = $1 WHERE temple_id = $2 AND id = ANY($3::int[])`,
+          [action, req.templeId, ids]
+        )
       );
       return res.json({ updated: ids.length, status: action });
     }
@@ -1380,41 +1474,45 @@ router.get('/counter/day-close', requireAuth, enforceTenantScope, requireCounter
   try {
     const templeId = req.templeId;
     const date = req.query.date || new Date().toISOString().slice(0, 10);
+    const pool = await getPgPool();
 
-    const [expected, closeRes, pendingRes] = await Promise.all([
-      computeCounterDayCloseExpected(query, templeId, date),
-      query(
+    const data = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const execQuery = (text, params) => client.query(text, params);
+      const expected = await computeCounterDayCloseExpected(execQuery, templeId, date);
+      const closeRes = await client.query(
         `SELECT * FROM counter_day_closes WHERE temple_id = $1 AND close_date = $2 ORDER BY id DESC LIMIT 1`,
         [templeId, date]
-      ),
-      query(
+      );
+      const pendingRes = await client.query(
         `SELECT c.*, u.full_name AS user_name
          FROM counter_day_closes c
          LEFT JOIN users u ON u.id = c.user_id
          WHERE c.temple_id = $1 AND c.status = 'pending_approval'
          ORDER BY c.close_date DESC, c.id DESC LIMIT 25`,
         [templeId]
-      ),
-    ]);
+      );
 
-    const dayClose = closeRes.rows[0] || null;
-    const openingFloatPaise = amountToPaise(dayClose?.opening_float || 0);
-    const totalPaise =
-      expected.expectedCashPaise + expected.expectedUpiPaise + expected.expectedCardPaise;
+      const dayClose = closeRes.rows[0] || null;
+      const openingFloatPaise = amountToPaise(dayClose?.opening_float || 0);
+      const totalPaise =
+        expected.expectedCashPaise + expected.expectedUpiPaise + expected.expectedCardPaise;
 
-    res.json({
-      date,
-      bookingsCount: expected.bookingsCount,
-      donationsCount: expected.donationsCount,
-      openingFloat: openingFloatPaise / 100,
-      expectedCash: expected.expectedCashPaise / 100,
-      expectedUpi: expected.expectedUpiPaise / 100,
-      expectedCard: expected.expectedCardPaise / 100,
-      expectedDrawerCash: (expected.expectedCashPaise + openingFloatPaise) / 100,
-      totalExpected: totalPaise / 100,
-      dayClose,
-      pendingApprovals: pendingRes.rows,
+      return {
+        date,
+        bookingsCount: expected.bookingsCount,
+        donationsCount: expected.donationsCount,
+        openingFloat: openingFloatPaise / 100,
+        expectedCash: expected.expectedCashPaise / 100,
+        expectedUpi: expected.expectedUpiPaise / 100,
+        expectedCard: expected.expectedCardPaise / 100,
+        expectedDrawerCash: (expected.expectedCashPaise + openingFloatPaise) / 100,
+        totalExpected: totalPaise / 100,
+        dayClose,
+        pendingApprovals: pendingRes.rows,
+      };
     });
+
+    res.json(data);
   } catch (err) {
     next(err);
   }
@@ -1450,110 +1548,116 @@ router.post('/counter/day-close', requireAuth, enforceTenantScope, requireCounte
   const varianceNote = typeof body.variance_note === 'string' ? body.variance_note : '';
   const templeId = req.templeId;
 
-  const pgPool = await (await import('../db/pool.js')).getPgPool();
-  const client = await pgPool.connect();
+  const pgPool = await getPgPool();
   try {
-    await client.query('BEGIN');
-    const expected = await computeCounterDayCloseExpected(
-      (text, params) => client.query(text, params),
-      templeId,
-      date
-    );
-
-    // Exact integer-paise reconciliation: drawer variance = counted - (expected_cash + opening_float)
-    const variancePaise = countedCheck.paise - (expected.expectedCashPaise + openingCheck.paise);
-    const hasVariance = variancePaise !== 0;
-    const status = hasVariance ? 'pending_approval' : 'locked';
-
-    const openingFloatDec = paiseToDecimal(openingCheck.paise);
-    const expCashDec = paiseToDecimal(expected.expectedCashPaise);
-    const expUpiDec = paiseToDecimal(expected.expectedUpiPaise);
-    const expCardDec = paiseToDecimal(expected.expectedCardPaise);
-    const countedDec = paiseToDecimal(countedCheck.paise);
-    const varianceDec = paiseToDecimal(variancePaise);
-
-    const { rows } = await client.query(
-      `INSERT INTO counter_day_closes (temple_id, close_date, user_id, user_email, opening_float, expected_cash, expected_upi, expected_card, counted_cash, variance, variance_note, status, approved_by, approved_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULL, NULL)
-       ON CONFLICT (temple_id, close_date, user_id) DO UPDATE SET
-         opening_float = EXCLUDED.opening_float,
-         expected_cash = EXCLUDED.expected_cash,
-         expected_upi = EXCLUDED.expected_upi,
-         expected_card = EXCLUDED.expected_card,
-         counted_cash = EXCLUDED.counted_cash,
-         variance = EXCLUDED.variance,
-         variance_note = EXCLUDED.variance_note,
-         status = EXCLUDED.status,
-         approved_by = NULL,
-         approved_at = NULL
-       RETURNING *`,
-      [templeId, date, req.user.id, req.user.email, openingFloatDec, expCashDec, expUpiDec, expCardDec, countedDec, varianceDec, varianceNote, status]
-    );
-
-    await writeAuditLog(
-      req,
-      {
-        action: hasVariance ? 'counter.day_close_pending_approval' : 'counter.day_closed',
-        entityType: 'counter_day_close',
-        entityId: String(rows[0].id),
+    const row = await withTenantContext(pgPool, tenantContextFromReq(req), async (client) => {
+      const expected = await computeCounterDayCloseExpected(
+        (text, params) => client.query(text, params),
         templeId,
-        newValue: {
-          close_date: date,
-          opening_float: openingFloatDec,
-          expected_cash: expCashDec,
-          expected_upi: expUpiDec,
-          expected_card: expCardDec,
-          counted_cash: countedDec,
-          variance: varianceDec,
-          status,
-        },
-      },
-      { client }
-    );
+        date
+      );
 
-    await client.query('COMMIT');
-    res.status(201).json(rows[0]);
+      // Exact integer-paise reconciliation: drawer variance = counted - (expected_cash + opening_float)
+      const variancePaise = countedCheck.paise - (expected.expectedCashPaise + openingCheck.paise);
+      const hasVariance = variancePaise !== 0;
+      const status = hasVariance ? 'pending_approval' : 'locked';
+
+      const openingFloatDec = paiseToDecimal(openingCheck.paise);
+      const expCashDec = paiseToDecimal(expected.expectedCashPaise);
+      const expUpiDec = paiseToDecimal(expected.expectedUpiPaise);
+      const expCardDec = paiseToDecimal(expected.expectedCardPaise);
+      const countedDec = paiseToDecimal(countedCheck.paise);
+      const varianceDec = paiseToDecimal(variancePaise);
+
+      const { rows } = await client.query(
+        `INSERT INTO counter_day_closes (temple_id, close_date, user_id, user_email, opening_float, expected_cash, expected_upi, expected_card, counted_cash, variance, variance_note, status, approved_by, approved_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULL, NULL)
+         ON CONFLICT (temple_id, close_date, user_id) DO UPDATE SET
+           opening_float = EXCLUDED.opening_float,
+           expected_cash = EXCLUDED.expected_cash,
+           expected_upi = EXCLUDED.expected_upi,
+           expected_card = EXCLUDED.expected_card,
+           counted_cash = EXCLUDED.counted_cash,
+           variance = EXCLUDED.variance,
+           variance_note = EXCLUDED.variance_note,
+           status = EXCLUDED.status,
+           approved_by = NULL,
+           approved_at = NULL
+         RETURNING *`,
+        [templeId, date, req.user.id, req.user.email, openingFloatDec, expCashDec, expUpiDec, expCardDec, countedDec, varianceDec, varianceNote, status]
+      );
+
+      await writeAuditLog(
+        req,
+        {
+          action: hasVariance ? 'counter.day_close_pending_approval' : 'counter.day_closed',
+          entityType: 'counter_day_close',
+          entityId: String(rows[0].id),
+          templeId,
+          newValue: {
+            close_date: date,
+            opening_float: openingFloatDec,
+            expected_cash: expCashDec,
+            expected_upi: expUpiDec,
+            expected_card: expCardDec,
+            counted_cash: countedDec,
+            variance: varianceDec,
+            status,
+          },
+        },
+        { client, rethrow: true }
+      );
+      return rows[0];
+    });
+
+    res.status(201).json(row);
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
     next(err);
-  } finally {
-    client.release();
   }
 });
 
 router.post('/counter/day-close/:id/approve', requireAuth, enforceTenantScope, blockFinanceDuringImpersonation, requireAdminPermission('Finance Ledger', 'approve'), async (req, res, next) => {
   try {
-    const existing = await query(
-      `SELECT * FROM counter_day_closes WHERE id = $1 AND temple_id = $2`,
-      [req.params.id, req.templeId]
-    );
-    const dayClose = existing.rows[0];
-    if (!dayClose) return res.status(404).json({ error: 'Day-close record not found' });
-    if (dayClose.status !== 'pending_approval') {
-      return res.status(400).json({ error: 'No pending variance exception for this shift close' });
-    }
-    if (String(dayClose.user_email || '').toLowerCase() === String(req.user.email || '').toLowerCase()) {
-      return res.status(403).json({
-        error: 'Maker-checker violation: the user who closed the shift cannot approve its variance exception',
-      });
-    }
-    const { rows } = await query(
-      `UPDATE counter_day_closes
-       SET status = 'locked', approved_by = $1, approved_at = NOW()
-       WHERE id = $2 AND temple_id = $3 AND status = 'pending_approval'
-       RETURNING *`,
-      [req.user.email, req.params.id, req.templeId]
-    );
-    if (!rows[0]) return res.status(409).json({ error: 'Day-close exception was already processed' });
-    await writeAuditLog(req, {
-      action: 'counter.day_close_approved',
-      entityType: 'counter_day_close',
-      entityId: String(rows[0].id),
-      templeId: req.templeId,
-      oldValue: dayClose,
-      newValue: rows[0],
+    const pool = await getPgPool();
+    const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const existing = await client.query(
+        `SELECT * FROM counter_day_closes WHERE id = $1 AND temple_id = $2`,
+        [req.params.id, req.templeId]
+      );
+      const dayClose = existing.rows[0];
+      if (!dayClose) return { status: 404, body: { error: 'Day-close record not found' } };
+      if (dayClose.status !== 'pending_approval') {
+        return { status: 400, body: { error: 'No pending variance exception for this shift close' } };
+      }
+      if (String(dayClose.user_email || '').toLowerCase() === String(req.user.email || '').toLowerCase()) {
+        return {
+          status: 403,
+          body: { error: 'Maker-checker violation: the user who closed the shift cannot approve its variance exception' },
+        };
+      }
+      const { rows } = await client.query(
+        `UPDATE counter_day_closes
+         SET status = 'locked', approved_by = $1, approved_at = NOW()
+         WHERE id = $2 AND temple_id = $3 AND status = 'pending_approval'
+         RETURNING *`,
+        [req.user.email, req.params.id, req.templeId]
+      );
+      if (!rows[0]) return { status: 409, body: { error: 'Day-close exception was already processed' } };
+      await writeAuditLog(
+        req,
+        {
+          action: 'counter.day_close_approved',
+          entityType: 'counter_day_close',
+          entityId: String(rows[0].id),
+          templeId: req.templeId,
+          oldValue: dayClose,
+          newValue: rows[0],
+        },
+        { client, rethrow: true }
+      );
+      return { status: 200, body: rows[0] };
     });
-    res.json(rows[0]);
+    res.status(result.status).json(result.body);
   } catch (err) {
     next(err);
   }
@@ -1561,19 +1665,28 @@ router.post('/counter/day-close/:id/approve', requireAuth, enforceTenantScope, b
 
 router.post('/counter/day-close/:id/reopen', requireAuth, enforceTenantScope, blockFinanceDuringImpersonation, requireAdminPermission('Finance Ledger', 'approve'), async (req, res, next) => {
   try {
-    const { rows } = await query(
-      `UPDATE counter_day_closes SET status = 'reopened', reopened_by = $1, reopened_at = NOW() WHERE id = $2 AND temple_id = $3 RETURNING *`,
-      [req.user.email, req.params.id, req.templeId]
-    );
-    if (!rows[0]) return res.status(404).json({ error: 'Day-close record not found' });
-    await writeAuditLog(req, {
-      action: 'counter.day_reopened',
-      entityType: 'counter_day_close',
-      entityId: String(rows[0].id),
-      templeId: req.templeId,
-      newValue: rows[0],
+    const pool = await getPgPool();
+    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const { rows } = await client.query(
+        `UPDATE counter_day_closes SET status = 'reopened', reopened_by = $1, reopened_at = NOW() WHERE id = $2 AND temple_id = $3 RETURNING *`,
+        [req.user.email, req.params.id, req.templeId]
+      );
+      if (!rows[0]) return null;
+      await writeAuditLog(
+        req,
+        {
+          action: 'counter.day_reopened',
+          entityType: 'counter_day_close',
+          entityId: String(rows[0].id),
+          templeId: req.templeId,
+          newValue: rows[0],
+        },
+        { client, rethrow: true }
+      );
+      return rows[0];
     });
-    res.json(rows[0]);
+    if (!row) return res.status(404).json({ error: 'Day-close record not found' });
+    res.json(row);
   } catch (err) {
     next(err);
   }
@@ -1585,30 +1698,33 @@ router.post('/bookings/:id/remind', requireAuth, enforceTenantScope, requireModu
     const bookingId = parsePositiveInt(req.params.id);
     if (!bookingId) return res.status(404).json(NOT_FOUND_BODY);
 
-    const [bRes, tRes] = await Promise.all([
-      query(`SELECT * FROM bookings WHERE id = $1 AND temple_id = $2`, [bookingId, req.templeId]),
-      query(`SELECT * FROM temples WHERE id = $1`, [req.templeId]),
-    ]);
-    const booking = bRes.rows[0];
-    if (!booking) return res.status(404).json(NOT_FOUND_BODY);
+    const pool = await getPgPool();
+    const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const bRes = await client.query(`SELECT * FROM bookings WHERE id = $1 AND temple_id = $2`, [bookingId, req.templeId]);
+      const tRes = await client.query(`SELECT * FROM temples WHERE id = $1`, [req.templeId]);
+      const booking = bRes.rows[0];
+      if (!booking) return null;
 
-    const merged = tRes.rows[0] ? buildMergedTempleSettings(tRes.rows[0]) : null;
-    const waEnabled = merged?.notifications?.events?.booking_reminder?.whatsapp ?? true;
-    if (!waEnabled) {
-      return res.json({
-        sent: false,
-        skipped: true,
-        reason: 'WhatsApp channel is disabled for booking reminders in Settings.',
-      });
-    }
+      const merged = tRes.rows[0] ? buildMergedTempleSettings(tRes.rows[0]) : null;
+      const waEnabled = merged?.notifications?.events?.booking_reminder?.whatsapp ?? true;
+      if (!waEnabled) {
+        return {
+          sent: false,
+          skipped: true,
+          reason: 'WhatsApp channel is disabled for booking reminders in Settings.',
+        };
+      }
 
-    const preview = `Reminder: ${booking.devotee_name}, your ${booking.service_name} (${booking.booking_code}) is on ${new Date(booking.booking_date).toISOString().slice(0, 10)} at ${booking.time_slot}.`;
-    await query(
-      `INSERT INTO notification_logs (temple_id, recipient_name, recipient_phone, channel, template_name, message_preview, status)
-       VALUES ($1, $2, $3, 'WhatsApp', 'booking_reminder', $4, 'delivered')`,
-      [req.templeId, booking.devotee_name, String(booking.devotee_phone || '').slice(0, 30), preview]
-    );
-    res.json({ sent: true, preview });
+      const preview = `Reminder: ${booking.devotee_name}, your ${booking.service_name} (${booking.booking_code}) is on ${new Date(booking.booking_date).toISOString().slice(0, 10)} at ${booking.time_slot}.`;
+      await client.query(
+        `INSERT INTO notification_logs (temple_id, recipient_name, recipient_phone, channel, template_name, message_preview, status)
+         VALUES ($1, $2, $3, 'WhatsApp', 'booking_reminder', $4, 'delivered')`,
+        [req.templeId, booking.devotee_name, String(booking.devotee_phone || '').slice(0, 30), preview]
+      );
+      return { sent: true, preview };
+    });
+    if (!result) return res.status(404).json(NOT_FOUND_BODY);
+    res.json(result);
   } catch (err) {
     next(err);
   }
@@ -1618,7 +1734,11 @@ router.post('/bookings/:id/remind', requireAuth, enforceTenantScope, requireModu
 router.get('/donations', requireAuth, enforceTenantScope, requireAdminPermission('Donations', 'view'), async (req, res, next) => {
   try {
     const templeId = req.templeId;
-    const { rows } = await query(`SELECT * FROM donations WHERE temple_id = $1 ORDER BY created_at DESC`, [templeId]);
+    const pool = await getPgPool();
+    const rows = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const r = await client.query(`SELECT * FROM donations WHERE temple_id = $1 ORDER BY created_at DESC`, [templeId]);
+      return r.rows;
+    });
     res.json(rows);
   } catch (err) {
     next(err);
@@ -1700,14 +1820,18 @@ router.get('/ledger', requireAuth, enforceTenantScope, requireModule('finance'),
   try {
     const templeId = req.templeId;
     const { type } = req.query;
-    let sql = `SELECT * FROM ledger_entries WHERE temple_id = $1`;
-    const params = [templeId];
-    if (type && type !== 'all') {
-      params.push(type);
-      sql += ` AND entry_type = $2`;
-    }
-    sql += ` ORDER BY entry_date DESC, id DESC`;
-    const { rows } = await query(sql, params);
+    const pool = await getPgPool();
+    const rows = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      let sql = `SELECT * FROM ledger_entries WHERE temple_id = $1`;
+      const params = [templeId];
+      if (type && type !== 'all') {
+        params.push(type);
+        sql += ` AND entry_type = $2`;
+      }
+      sql += ` ORDER BY entry_date DESC, id DESC`;
+      const r = await client.query(sql, params);
+      return r.rows;
+    });
 
     const summary = rows.reduce(
       (acc, r) => {
@@ -1758,52 +1882,61 @@ router.post('/ledger', requireAuth, enforceTenantScope, blockFinanceDuringImpers
 
     const effectiveDate = String(entry_date || new Date().toISOString().slice(0, 10)).slice(0, 10);
     const periodMonth = effectiveDate.slice(0, 7);
-    const lockRes = await query(
-      `SELECT id FROM finance_period_locks WHERE temple_id = $1 AND period_month = $2 AND status = 'locked' LIMIT 1`,
-      [temple_id, periodMonth]
-    );
-    if (lockRes.rows[0]) {
-      return res.status(403).json({
-        error: `Period ${periodMonth} is locked. New entries cannot be posted to a closed month.`,
-      });
-    }
+    const pool = await getPgPool();
+    const result = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const lockRes = await client.query(
+        `SELECT id FROM finance_period_locks WHERE temple_id = $1 AND period_month = $2 AND status = 'locked' LIMIT 1`,
+        [temple_id, periodMonth]
+      );
+      if (lockRes.rows[0]) {
+        return {
+          status: 403,
+          body: { error: `Period ${periodMonth} is locked. New entries cannot be posted to a closed month.` },
+        };
+      }
 
-    const tRes = await query(`SELECT temple_settings FROM temples WHERE id = $1 LIMIT 1`, [temple_id]);
-    const threshold = Number(tRes.rows[0]?.temple_settings?.payments?.approval_threshold || 5000);
-    const finalStatus =
-      entry_type === 'expense' && Number(amount) >= threshold ? 'pending_approval' : status;
+      const tRes = await client.query(`SELECT temple_settings FROM temples WHERE id = $1 LIMIT 1`, [temple_id]);
+      const threshold = Number(tRes.rows[0]?.temple_settings?.payments?.approval_threshold || 5000);
+      const finalStatus =
+        entry_type === 'expense' && Number(amount) >= threshold ? 'pending_approval' : status;
 
-    const { rows } = await query(
-      `INSERT INTO ledger_entries (
-        temple_id, entry_date, entry_type, category, description, reference_code, amount, payment_mode,
-        vendor_name, attachment_url, bank_account_id, source_type, created_by_user_id, created_by_email, status
-      )
-       VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'manual', $12, $13, $14) RETURNING *`,
-      [
-        temple_id,
-        effectiveDate,
-        entry_type,
-        category,
-        description,
-        reference_code || `LED-${Date.now().toString().slice(-4)}`,
-        amount,
-        payment_mode,
-        vendor_name,
-        attachment_url,
-        bank_account_id || null,
-        req.user.id,
-        req.user.email,
-        finalStatus,
-      ]
-    );
-    await writeAuditLog(req, {
-      action: 'ledger.entry_created',
-      entityType: 'ledger_entry',
-      entityId: String(rows[0].id),
-      templeId: temple_id,
-      newValue: rows[0],
+      const { rows } = await client.query(
+        `INSERT INTO ledger_entries (
+          temple_id, entry_date, entry_type, category, description, reference_code, amount, payment_mode,
+          vendor_name, attachment_url, bank_account_id, source_type, created_by_user_id, created_by_email, status
+        )
+         VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'manual', $12, $13, $14) RETURNING *`,
+        [
+          temple_id,
+          effectiveDate,
+          entry_type,
+          category,
+          description,
+          reference_code || `LED-${Date.now().toString().slice(-4)}`,
+          amount,
+          payment_mode,
+          vendor_name,
+          attachment_url,
+          bank_account_id || null,
+          req.user.id,
+          req.user.email,
+          finalStatus,
+        ]
+      );
+      await writeAuditLog(
+        req,
+        {
+          action: 'ledger.entry_created',
+          entityType: 'ledger_entry',
+          entityId: String(rows[0].id),
+          templeId: temple_id,
+          newValue: rows[0],
+        },
+        { client, rethrow: true }
+      );
+      return { status: 201, body: rows[0] };
     });
-    res.status(201).json(rows[0]);
+    res.status(result.status).json(result.body);
   } catch (err) {
     next(err);
   }
@@ -1837,12 +1970,16 @@ router.post('/festivals', requireAuth, enforceTenantScope, requireModule('festiv
     const { title, festival_date, description, expected_devotees = 500, budget = 25000 } = req.body;
     const temple_id = req.templeId;
     if (!title || !festival_date) return res.status(400).json({ error: 'Title and date are required' });
-    const { rows } = await query(
-      `INSERT INTO festivals (temple_id, title, festival_date, description, expected_devotees, budget, status)
-       VALUES ($1, $2, $3, $4, $5, $6, 'upcoming') RETURNING *`,
-      [temple_id, title, festival_date, description || '', expected_devotees, budget]
-    );
-    res.status(201).json(rows[0]);
+    const pool = await getPgPool();
+    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const { rows } = await client.query(
+        `INSERT INTO festivals (temple_id, title, festival_date, description, expected_devotees, budget, status)
+         VALUES ($1, $2, $3, $4, $5, $6, 'upcoming') RETURNING *`,
+        [temple_id, title, festival_date, description || '', expected_devotees, budget]
+      );
+      return rows[0];
+    });
+    res.status(201).json(row);
   } catch (err) {
     next(err);
   }
@@ -1851,11 +1988,15 @@ router.post('/festivals', requireAuth, enforceTenantScope, requireModule('festiv
 // Temple Admin Support Tickets (tenant-scoped, hides internal notes)
 router.get('/admin/tickets', requireAuth, enforceTenantScope, requireAdminPermission('Communications', 'view'), async (req, res, next) => {
   try {
-    const { rows } = await query(
-      `SELECT *, (sla_due_at < NOW() AND status NOT IN ('resolved', 'closed')) AS is_sla_breached
-       FROM support_tickets WHERE temple_id = $1 ORDER BY created_at DESC, id DESC`,
-      [req.templeId]
-    );
+    const pool = await getPgPool();
+    const rows = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const r = await client.query(
+        `SELECT *, (sla_due_at < NOW() AND status NOT IN ('resolved', 'closed')) AS is_sla_breached
+         FROM support_tickets WHERE temple_id = $1 ORDER BY created_at DESC, id DESC`,
+        [req.templeId]
+      );
+      return r.rows;
+    });
     res.json(rows);
   } catch (err) {
     next(err);
@@ -1867,20 +2008,25 @@ router.get('/admin/tickets/:id', requireAuth, enforceTenantScope, requireAdminPe
     const ticketId = parsePositiveInt(req.params.id);
     if (!ticketId) return res.status(404).json(NOT_FOUND_BODY);
 
-    const tRes = await query(
-      `SELECT *, (sla_due_at < NOW() AND status NOT IN ('resolved', 'closed')) AS is_sla_breached
-       FROM support_tickets WHERE id = $1 AND temple_id = $2`,
-      [ticketId, req.templeId]
-    );
-    if (!tRes.rows[0]) return res.status(404).json(NOT_FOUND_BODY);
+    const pool = await getPgPool();
+    const data = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const tRes = await client.query(
+        `SELECT *, (sla_due_at < NOW() AND status NOT IN ('resolved', 'closed')) AS is_sla_breached
+         FROM support_tickets WHERE id = $1 AND temple_id = $2`,
+        [ticketId, req.templeId]
+      );
+      if (!tRes.rows[0]) return null;
 
-    const msgRes = await query(
-      `SELECT * FROM support_ticket_messages
-       WHERE ticket_id = $1 AND is_internal_note = FALSE
-       ORDER BY created_at ASC, id ASC`,
-      [ticketId]
-    );
-    res.json({ ticket: tRes.rows[0], messages: msgRes.rows });
+      const msgRes = await client.query(
+        `SELECT * FROM support_ticket_messages
+         WHERE ticket_id = $1 AND is_internal_note = FALSE
+         ORDER BY created_at ASC, id ASC`,
+        [ticketId]
+      );
+      return { ticket: tRes.rows[0], messages: msgRes.rows };
+    });
+    if (!data) return res.status(404).json(NOT_FOUND_BODY);
+    res.json(data);
   } catch (err) {
     next(err);
   }
@@ -1893,27 +2039,35 @@ router.post('/admin/tickets', requireAuth, enforceTenantScope, requireAdminPermi
 
     const code = `TKT-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
     const slaDue = computeSlaDue(priority);
+    const pool = await getPgPool();
 
-    const { rows } = await query(
-      `INSERT INTO support_tickets (
-         ticket_code, temple_id, created_by_user_id, created_by_email, subject, category, priority, status, sla_due_at, attachments
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'open', $8::timestamptz, $9::jsonb) RETURNING *`,
-      [code, req.templeId, req.user.id, req.user.email, subject, category, priority, slaDue, JSON.stringify(attachments)]
-    );
+    const ticket = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const { rows } = await client.query(
+        `INSERT INTO support_tickets (
+           ticket_code, temple_id, created_by_user_id, created_by_email, subject, category, priority, status, sla_due_at, attachments
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'open', $8::timestamptz, $9::jsonb) RETURNING *`,
+        [code, req.templeId, req.user.id, req.user.email, subject, category, priority, slaDue, JSON.stringify(attachments)]
+      );
 
-    const ticket = rows[0];
-    await query(
-      `INSERT INTO support_ticket_messages (ticket_id, sender_user_id, sender_email, sender_role, is_internal_note, message, attachments)
-       VALUES ($1, $2, $3, $4, FALSE, $5, $6::jsonb)`,
-      [ticket.id, req.user.id, req.user.email, req.user.role, message, JSON.stringify(attachments)]
-    );
+      const created = rows[0];
+      await client.query(
+        `INSERT INTO support_ticket_messages (ticket_id, sender_user_id, sender_email, sender_role, is_internal_note, message, attachments)
+         VALUES ($1, $2, $3, $4, FALSE, $5, $6::jsonb)`,
+        [created.id, req.user.id, req.user.email, req.user.role, message, JSON.stringify(attachments)]
+      );
 
-    await writeAuditLog(req, {
-      action: 'ticket.created_by_temple',
-      entityType: 'support_ticket',
-      entityId: ticket.id,
-      templeId: req.templeId,
-      newValue: { ticket_code: code, subject, priority },
+      await writeAuditLog(
+        req,
+        {
+          action: 'ticket.created_by_temple',
+          entityType: 'support_ticket',
+          entityId: created.id,
+          templeId: req.templeId,
+          newValue: { ticket_code: code, subject, priority },
+        },
+        { client, rethrow: true }
+      );
+      return created;
     });
 
     res.status(201).json(ticket);
@@ -1930,18 +2084,23 @@ router.post('/admin/tickets/:id/reply', requireAuth, enforceTenantScope, require
     const { message, attachments = [] } = req.body;
     if (!message || !message.trim()) return res.status(400).json({ error: 'Message is required' });
 
-    const tRes = await query(`SELECT * FROM support_tickets WHERE id = $1 AND temple_id = $2`, [ticketId, req.templeId]);
-    if (!tRes.rows[0]) return res.status(404).json(NOT_FOUND_BODY);
+    const pool = await getPgPool();
+    const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
+      const tRes = await client.query(`SELECT * FROM support_tickets WHERE id = $1 AND temple_id = $2`, [ticketId, req.templeId]);
+      if (!tRes.rows[0]) return null;
 
-    const { rows } = await query(
-      `INSERT INTO support_ticket_messages (ticket_id, sender_user_id, sender_email, sender_role, is_internal_note, message, attachments)
-       VALUES ($1, $2, $3, $4, FALSE, $5, $6::jsonb) RETURNING *`,
-      [ticketId, req.user.id, req.user.email, req.user.role, message.trim(), JSON.stringify(attachments)]
-    );
+      const { rows } = await client.query(
+        `INSERT INTO support_ticket_messages (ticket_id, sender_user_id, sender_email, sender_role, is_internal_note, message, attachments)
+         VALUES ($1, $2, $3, $4, FALSE, $5, $6::jsonb) RETURNING *`,
+        [ticketId, req.user.id, req.user.email, req.user.role, message.trim(), JSON.stringify(attachments)]
+      );
 
-    await query(`UPDATE support_tickets SET status = 'open', updated_at = NOW() WHERE id = $1 AND status = 'waiting'`, [ticketId]);
+      await client.query(`UPDATE support_tickets SET status = 'open', updated_at = NOW() WHERE id = $1 AND status = 'waiting'`, [ticketId]);
+      return rows[0];
+    });
+    if (!row) return res.status(404).json(NOT_FOUND_BODY);
 
-    res.status(201).json(rows[0]);
+    res.status(201).json(row);
   } catch (err) {
     next(err);
   }

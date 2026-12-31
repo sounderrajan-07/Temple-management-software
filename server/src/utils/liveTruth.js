@@ -29,68 +29,57 @@ export const METRIC_DEFINITIONS = {
 /**
  * Canonical single-source-of-truth for a temple's live darshan, queue, counts, and money.
  */
-export async function getTempleLiveTruth(templeId = 1) {
+export async function getTempleLiveTruth(templeId = 1, { client = null } = {}) {
+  const exec = client ? client.query.bind(client) : query;
   const tid = Number(templeId || 1);
-  const [
-    darshanRes,
-    todayBookingsRes,
-    yesterdayBookingsRes,
-    todayIncomeRes,
-    yesterdayIncomeRes,
-    donationsTodayRes,
-    incomeRes,
-    expenseRes,
-    featureFlags,
-  ] = await Promise.all([
-    query(`SELECT * FROM live_darshan_updates WHERE temple_id = $1 LIMIT 1`, [tid]),
-    query(
-      `SELECT COUNT(*)::int AS count, COALESCE(SUM(quantity), 0)::int AS devotees_qty
-       FROM bookings
-       WHERE temple_id = $1 AND booking_date = CURRENT_DATE AND status != 'cancelled'`,
-      [tid]
-    ),
-    query(
-      `SELECT COUNT(*)::int AS count
-       FROM bookings
-       WHERE temple_id = $1 AND booking_date = CURRENT_DATE - INTERVAL '1 day' AND status != 'cancelled'`,
-      [tid]
-    ),
-    query(
-      `SELECT COALESCE(SUM(amount), 0)::numeric AS total
-       FROM ledger_entries
-       WHERE temple_id = $1 AND entry_type = 'income' AND entry_date = CURRENT_DATE
-         AND COALESCE(status, 'approved') NOT IN ('pending_approval', 'rejected', 'reversed')`,
-      [tid]
-    ),
-    query(
-      `SELECT COALESCE(SUM(amount), 0)::numeric AS total
-       FROM ledger_entries
-       WHERE temple_id = $1 AND entry_type = 'income' AND entry_date = CURRENT_DATE - INTERVAL '1 day'
-         AND COALESCE(status, 'approved') NOT IN ('pending_approval', 'rejected', 'reversed')`,
-      [tid]
-    ),
-    query(
-      `SELECT COALESCE(SUM(amount), 0)::numeric AS total
-       FROM donations
-       WHERE temple_id = $1 AND created_at::date = CURRENT_DATE`,
-      [tid]
-    ),
-    query(
-      `SELECT COALESCE(SUM(amount), 0)::numeric AS total
-       FROM ledger_entries
-       WHERE temple_id = $1 AND entry_type = 'income'
-         AND COALESCE(status, 'approved') NOT IN ('pending_approval', 'rejected', 'reversed')`,
-      [tid]
-    ),
-    query(
-      `SELECT COALESCE(SUM(amount), 0)::numeric AS total
-       FROM ledger_entries
-       WHERE temple_id = $1 AND entry_type = 'expense'
-         AND COALESCE(status, 'approved') NOT IN ('pending_approval', 'rejected', 'reversed')`,
-      [tid]
-    ),
-    getSetting('feature_flags', DEFAULT_FEATURE_FLAGS),
-  ]);
+  const darshanRes = await exec(`SELECT * FROM live_darshan_updates WHERE temple_id = $1 LIMIT 1`, [tid]);
+  const todayBookingsRes = await exec(
+    `SELECT COUNT(*)::int AS count, COALESCE(SUM(quantity), 0)::int AS devotees_qty
+     FROM bookings
+     WHERE temple_id = $1 AND booking_date = CURRENT_DATE AND status != 'cancelled'`,
+    [tid]
+  );
+  const yesterdayBookingsRes = await exec(
+    `SELECT COUNT(*)::int AS count
+     FROM bookings
+     WHERE temple_id = $1 AND booking_date = CURRENT_DATE - INTERVAL '1 day' AND status != 'cancelled'`,
+    [tid]
+  );
+  const todayIncomeRes = await exec(
+    `SELECT COALESCE(SUM(amount), 0)::numeric AS total
+     FROM ledger_entries
+     WHERE temple_id = $1 AND entry_type = 'income' AND entry_date = CURRENT_DATE
+       AND COALESCE(status, 'approved') NOT IN ('pending_approval', 'rejected', 'reversed')`,
+    [tid]
+  );
+  const yesterdayIncomeRes = await exec(
+    `SELECT COALESCE(SUM(amount), 0)::numeric AS total
+     FROM ledger_entries
+     WHERE temple_id = $1 AND entry_type = 'income' AND entry_date = CURRENT_DATE - INTERVAL '1 day'
+       AND COALESCE(status, 'approved') NOT IN ('pending_approval', 'rejected', 'reversed')`,
+    [tid]
+  );
+  const donationsTodayRes = await exec(
+    `SELECT COALESCE(SUM(amount), 0)::numeric AS total
+     FROM donations
+     WHERE temple_id = $1 AND created_at::date = CURRENT_DATE`,
+    [tid]
+  );
+  const incomeRes = await exec(
+    `SELECT COALESCE(SUM(amount), 0)::numeric AS total
+     FROM ledger_entries
+     WHERE temple_id = $1 AND entry_type = 'income'
+       AND COALESCE(status, 'approved') NOT IN ('pending_approval', 'rejected', 'reversed')`,
+    [tid]
+  );
+  const expenseRes = await exec(
+    `SELECT COALESCE(SUM(amount), 0)::numeric AS total
+     FROM ledger_entries
+     WHERE temple_id = $1 AND entry_type = 'expense'
+       AND COALESCE(status, 'approved') NOT IN ('pending_approval', 'rejected', 'reversed')`,
+    [tid]
+  );
+  const featureFlags = await getSetting('feature_flags', DEFAULT_FEATURE_FLAGS, { client });
 
   const darshan = darshanRes.rows[0] || {
     temple_id: tid,

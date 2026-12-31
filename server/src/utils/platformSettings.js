@@ -89,8 +89,9 @@ export const DEFAULT_TEMPLATES = {
   },
 };
 
-export async function getSetting(key, fallback) {
-  const { rows } = await query(`SELECT value FROM platform_settings WHERE key = $1`, [key]);
+export async function getSetting(key, fallback, { client = null } = {}) {
+  const exec = client ? client.query.bind(client) : query;
+  const { rows } = await exec(`SELECT value FROM platform_settings WHERE key = $1`, [key]);
   if (!rows[0]) return fallback;
   return { ...fallback, ...(rows[0].value || {}) };
 }

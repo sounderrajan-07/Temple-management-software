@@ -245,8 +245,8 @@ export async function getTempleUsageAndLimits(templeId, { client = null } = {}) 
   return { temple, planDefaults, overrides, effectiveLimits, usage };
 }
 
-export async function checkQuota(templeId, quotaKey) {
-  const info = await getTempleUsageAndLimits(templeId);
+export async function checkQuota(templeId, quotaKey, { client = null } = {}) {
+  const info = await getTempleUsageAndLimits(templeId, { client });
   if (!info) return { allowed: false, message: 'Temple not found' };
   const limit = info.effectiveLimits[quotaKey];
   const current = info.usage[quotaKey] || 0;
@@ -261,8 +261,9 @@ export async function checkQuota(templeId, quotaKey) {
   return { allowed: true, current, limit };
 }
 
-export async function getGlobalDisabledModules() {
-  const { rows } = await query(`SELECT value FROM platform_settings WHERE key = 'feature_flags'`);
+export async function getGlobalDisabledModules({ client = null } = {}) {
+  const exec = client ? client.query.bind(client) : query;
+  const { rows } = await exec(`SELECT value FROM platform_settings WHERE key = 'feature_flags'`);
   const list = rows[0]?.value?.disabled_modules_global;
   return Array.isArray(list) ? list : [];
 }
