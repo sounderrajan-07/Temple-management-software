@@ -282,7 +282,7 @@ export async function requireAuth(req, res, next) {
     const decoded = jwt.verify(header.slice(7), JWT_SECRET);
     if (decoded.jti) {
       const sessRes = await query(
-        `SELECT revoked_at, expires_at FROM user_sessions WHERE jti = $1`,
+        `SELECT revoked_at, expires_at FROM public.auth_lookup_session_by_jti($1)`,
         [decoded.jti]
       );
       const sess = sessRes.rows[0];

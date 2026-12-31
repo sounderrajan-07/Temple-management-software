@@ -51,54 +51,67 @@ async function runWithOptionalIdempotency(req, res, routeKey, fn) {
   const scopeKey = `platform:${req.user?.id ?? 'anon'}`;
   const requestHash = computeRequestHash(req.body);
   const pool = await getPgPool();
+  const ctx = tenantContextFromReq(req);
 
-  const ins = await pool.query(
-    `INSERT INTO idempotency_keys (scope_key, method, route_key, idempotency_key, request_hash, status, expires_at)
-     VALUES ($1, $2, $3, $4, $5, 'in_progress', NOW() + INTERVAL '24 hours')
-     ON CONFLICT (scope_key, method, route_key, idempotency_key) DO NOTHING
-     RETURNING id`,
-    [scopeKey, req.method.toUpperCase(), routeKey, rawKey, requestHash]
-  );
+  const claimed = await withTenantContext(pool, ctx, async (client) => {
+    const ins = await client.query(
+      `INSERT INTO idempotency_keys (scope_key, method, route_key, idempotency_key, request_hash, status, expires_at)
+       VALUES ($1, $2, $3, $4, $5, 'in_progress', NOW() + INTERVAL '24 hours')
+       ON CONFLICT (scope_key, method, route_key, idempotency_key) DO NOTHING
+       RETURNING id`,
+      [scopeKey, req.method.toUpperCase(), routeKey, rawKey, requestHash]
+    );
+    if (ins.rows[0]?.id) return { slotId: ins.rows[0].id };
 
-  let slotId = ins.rows[0]?.id || null;
-  if (!slotId) {
-    const existingRes = await pool.query(
+    const existingRes = await client.query(
       `SELECT id, request_hash, status, response_status, response_body, expires_at
        FROM idempotency_keys
        WHERE scope_key = $1 AND method = $2 AND route_key = $3 AND idempotency_key = $4`,
       [scopeKey, req.method.toUpperCase(), routeKey, rawKey]
     );
     const existing = existingRes.rows[0];
-    if (!existing) {
-      res.status(409).json({ error: 'Concurrent request in progress', code: 'IDEMPOTENCY_IN_PROGRESS' });
-      return null;
-    }
-    if (existing.request_hash !== requestHash) {
-      res.status(422).json({ error: 'Idempotency-Key was already used with a different request payload', code: 'IDEMPOTENCY_PAYLOAD_MISMATCH' });
-      return null;
-    }
+    if (!existing) return { conflict: 'in_progress' };
+    if (existing.request_hash !== requestHash) return { conflict: 'payload_mismatch' };
     if (existing.status === 'completed') {
-      res.setHeader('x-idempotency-replayed', 'true');
-      res.status(existing.response_status || 200).json(existing.response_body);
-      return null;
+      return { replay: { status: existing.response_status || 200, body: existing.response_body } };
     }
+    return { conflict: 'in_progress' };
+  });
+
+  if (claimed.conflict === 'payload_mismatch') {
+    res.status(422).json({ error: 'Idempotency-Key was already used with a different request payload', code: 'IDEMPOTENCY_PAYLOAD_MISMATCH' });
+    return null;
+  }
+  if (claimed.replay) {
+    res.setHeader('x-idempotency-replayed', 'true');
+    res.status(claimed.replay.status).json(claimed.replay.body);
+    return null;
+  }
+  if (!claimed.slotId) {
     res.status(409).json({ error: 'Concurrent request in progress', code: 'IDEMPOTENCY_IN_PROGRESS' });
     return null;
   }
+  const slotId = claimed.slotId;
 
   try {
     const out = await fn(slotId);
     if (out && out.status >= 200 && out.status < 500) {
-      await pool.query(
-        `UPDATE idempotency_keys SET status = 'completed', response_status = $1, response_body = $2::jsonb WHERE id = $3`,
-        [out.status, JSON.stringify(out.body), slotId]
+      await withTenantContext(pool, ctx, (client) =>
+        client.query(
+          `UPDATE idempotency_keys SET status = 'completed', response_status = $1, response_body = $2::jsonb WHERE id = $3`,
+          [out.status, JSON.stringify(out.body), slotId]
+        )
       );
     } else {
-      await pool.query(`DELETE FROM idempotency_keys WHERE id = $1 AND status = 'in_progress'`, [slotId]).catch(() => {});
+      await withTenantContext(pool, ctx, (client) =>
+        client.query(`DELETE FROM idempotency_keys WHERE id = $1 AND status = 'in_progress'`, [slotId])
+      ).catch(() => {});
     }
     return out;
   } catch (err) {
-    await pool.query(`DELETE FROM idempotency_keys WHERE id = $1 AND status = 'in_progress'`, [slotId]).catch(() => {});
+    await withTenantContext(pool, ctx, (client) =>
+      client.query(`DELETE FROM idempotency_keys WHERE id = $1 AND status = 'in_progress'`, [slotId])
+    ).catch(() => {});
     throw err;
   }
 }

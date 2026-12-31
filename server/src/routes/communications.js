@@ -248,16 +248,52 @@ router.get('/messages', requireAuth, requireMessagesReadAccess, async (req, res,
 
 router.post('/messages', async (req, res, next) => {
   try {
-    const { temple_id = 1, devotee_name, devotee_phone, devotee_email, category = 'Seva Enquiry', subject, message } = req.body;
+    const { temple_id = 1, devotee_name, devotee_phone, devotee_email, category = 'Seva Enquiry', subject, message } = req.body || {};
     if (!devotee_name || !subject || !message) {
       return res.status(400).json({ error: 'Name, subject, and message are required' });
     }
-    const { rows } = await query(
-      `INSERT INTO seva_messages (temple_id, devotee_name, devotee_phone, devotee_email, category, subject, message, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,'open') RETURNING *`,
-      [temple_id, devotee_name, devotee_phone || null, devotee_email || null, category, subject, message]
-    );
-    res.status(201).json(rows[0]);
+    const tid = parsePositiveInt(temple_id);
+    if (!tid) return res.status(404).json(NOT_FOUND_BODY);
+
+    const pool = await getPgPool();
+    const metaRes = await pool.query('SELECT * FROM public.auth_lookup_temple_status($1)', [tid]);
+    const meta = metaRes.rows[0];
+    if (!meta || !['verified', 'suspended'].includes(meta.status)) {
+      return res.status(404).json(NOT_FOUND_BODY);
+    }
+
+    const isAuthedTenant = req.user && req.user.role && req.user.role !== 'devotee';
+    const ctx = isAuthedTenant
+      ? tenantContextFromReq(req, { templeId: meta.id, orgId: meta.organization_id })
+      : { roleScope: 'devotee', orgId: meta.organization_id, templeId: meta.id, userId: req.user?.id ?? null };
+
+    const row = await withTenantContext(pool, ctx, async (client) => {
+      if (isAuthedTenant) {
+        const { rows } = await client.query(
+          `INSERT INTO seva_messages (temple_id, devotee_name, devotee_phone, devotee_email, category, subject, message, status)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,'open') RETURNING *`,
+          [meta.id, devotee_name, devotee_phone || null, devotee_email || null, category, subject, message]
+        );
+        return rows[0];
+      }
+      // Omit RETURNING * on public/devotee insert so strict own-row SELECT RLS does not block anonymous enquiries.
+      await client.query(
+        `INSERT INTO seva_messages (temple_id, devotee_name, devotee_phone, devotee_email, category, subject, message, status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,'open')`,
+        [meta.id, devotee_name, devotee_phone || null, devotee_email || null, category, subject, message]
+      );
+      return {
+        temple_id: meta.id,
+        devotee_name,
+        devotee_phone: devotee_phone || null,
+        devotee_email: devotee_email || null,
+        category,
+        subject,
+        message,
+        status: 'open',
+      };
+    });
+    res.status(201).json(row);
   } catch (err) {
     next(err);
   }
