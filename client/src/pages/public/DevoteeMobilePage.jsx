@@ -152,26 +152,47 @@ export default function DevoteeMobilePage() {
 
   async function handleBookSeva(e) {
     e.preventDefault();
+    if (!user) {
+      showToast('Please sign in to book a seva.');
+      setTab('login');
+      return;
+    }
     const svc = services.find((s) => String(s.id) === String(bookServiceId));
     if (!svc) return;
-    const res = await api.post('/bookings', {
-      temple_id: 1,
-      service_id: svc.id,
-      service_name: svc.name,
-      devotee_name: user.full_name,
-      devotee_phone: user.phone || '+91 98400 30001',
-      gotra: bookGotra,
-      nakshatra: bookNakshatra,
-      booking_date: bookDate,
-      time_slot: bookSlot,
-      amount: svc.price,
-      payment_mode: 'UPI',
-    });
-    localStorage.setItem('templeos_offline_pass', JSON.stringify(res.booking));
-    setOfflinePass(res.booking);
-    showToast(`Booked! Pass ${res.booking.booking_code} ready.`);
-    loadDevotee();
-    setTab('pass');
+    try {
+      const res = await api.post('/bookings', {
+        temple_id: 1,
+        service_id: svc.id,
+        service_name: svc.name,
+        devotee_name: user.full_name,
+        devotee_phone: user.phone || '+91 98400 30001',
+        gotra: bookGotra,
+        nakshatra: bookNakshatra,
+        booking_date: bookDate,
+        time_slot: bookSlot,
+        payment_mode: 'UPI',
+      });
+      const bk = res.booking;
+      const amtLabel = bk?.amount !== undefined ? formatINR(bk.amount) : '';
+      localStorage.setItem('templeos_offline_pass', JSON.stringify(bk));
+      setOfflinePass(bk);
+      if (bk?.status === 'pending') {
+        showToast(`Booking ${bk.booking_code} saved (${amtLabel}) — pending payment.`);
+      } else if (bk?.status === 'waitlist') {
+        showToast(`Added to waitlist: ${bk.booking_code}.`);
+      } else {
+        showToast(`Booking ${bk.status}: ${bk.booking_code} (${amtLabel}).`);
+      }
+      loadDevotee();
+      setTab('pass');
+    } catch (err) {
+      if (/auth|token|401/i.test(err?.message || '')) {
+        showToast('Please sign in to book a seva.');
+        setTab('login');
+        return;
+      }
+      showToast(err?.message || 'Booking request failed. Please try again.');
+    }
   }
 
   async function handleRepeatBooking(bookingId) {
@@ -512,7 +533,7 @@ export default function DevoteeMobilePage() {
                 <input type="text" aria-label="Nakshatra" placeholder="Nakshatra" value={bookNakshatra} onChange={(e) => setBookNakshatra(e.target.value)} className="px-3 py-2 rounded-sm border border-border bg-surface" />
               </div>
               <button type="submit" className="py-3 rounded-sm bg-primary text-on-dark font-label text-label-lg">
-                Confirm Seva &amp; Generate QR Pass
+                Request Seva Booking
               </button>
             </form>
           )}
@@ -523,12 +544,22 @@ export default function DevoteeMobilePage() {
               <h2 className="font-display text-headline-md">{lang === 'ta' ? 'தரிசன பாஸ் & பாஸ்போர்ட்' : 'Darshan Pass & Sankalpa Passport'}</h2>
               {activePass ? (
                 <div className="p-4 rounded-md bg-surface border-2 border-primary text-center flex flex-col gap-2 shadow-card">
-                  <div className="text-label-sm uppercase text-primary-text font-semibold">Offline-Ready QR Darshan Pass</div>
+                  <div className="text-label-sm uppercase text-primary-text font-semibold">
+                    {activePass.status === 'pending'
+                      ? 'Pending Payment — Awaiting Verification'
+                      : 'Offline-Ready QR Darshan Pass'}
+                  </div>
                   <QrPassSvg code={activePass.booking_code} />
                   <div className="font-mono text-title-md font-bold">{activePass.booking_code}</div>
                   <div className="font-medium">{activePass.service_name}</div>
+                  <div className="text-label-sm text-muted tabular-nums">
+                    {String(activePass.booking_date).slice(0, 10)} • {activePass.time_slot}
+                    {activePass.amount !== undefined ? ` • ${formatINR(activePass.amount)}` : ''}
+                  </div>
                   <div className="text-label-sm text-muted">
-                    {String(activePass.booking_date).slice(0, 10)} • {activePass.time_slot} • Scan at Temple Counter
+                    {activePass.status === 'pending'
+                      ? 'Complete payment at the temple counter or online to confirm entry.'
+                      : 'Scan at Temple Counter'}
                   </div>
                 </div>
               ) : (

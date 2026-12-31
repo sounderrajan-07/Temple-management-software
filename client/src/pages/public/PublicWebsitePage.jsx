@@ -253,16 +253,37 @@ export default function PublicWebsitePage() {
 
   async function submitBooking(e) {
     e.preventDefault();
-    const res = await api.post('/bookings', {
-      ...bookForm,
-      temple_id: temple?.id || 1,
-      service_id: bookingService.id,
-      service_name: bookingService.name,
-      amount: bookingService.price,
-      payment_mode: 'UPI',
-    });
-    setBookingService(null);
-    setBannerMsg(`Booking Confirmed (${res.booking.booking_code})! WhatsApp confirmation logged.`);
+    try {
+      const res = await api.post('/bookings', {
+        ...bookForm,
+        temple_id: temple?.id || 1,
+        service_id: bookingService.id,
+        service_name: bookingService.name,
+        payment_mode: 'UPI',
+      });
+      const bk = res.booking;
+      const amtLabel = bk?.amount !== undefined ? formatINR(bk.amount) : '';
+      setBookingService(null);
+      if (bk?.status === 'pending') {
+        setBannerMsg(
+          `Booking request saved (${bk.booking_code})${amtLabel ? ` — ${amtLabel}` : ''}. Payment pending before confirmation.`
+        );
+      } else if (bk?.status === 'waitlist') {
+        setBannerMsg(`Added to waitlist (${bk.booking_code}). We will notify you if a slot opens.`);
+      } else {
+        setBannerMsg(`Booking ${bk?.status || 'received'} (${bk?.booking_code || ''})${amtLabel ? ` — ${amtLabel}` : ''}.`);
+      }
+    } catch (err) {
+      if (/auth|token|401/i.test(err?.message || '')) {
+        const pendingSvc = bookingService;
+        setBookingService(null);
+        setPromptError('Please sign in to complete your booking.');
+        setPromptLogin({ email: '', password: '' });
+        setAuthPrompt({ type: 'booking', service: pendingSvc });
+        return;
+      }
+      setBannerMsg(err?.message || 'Booking request failed. Please try again.');
+    }
   }
 
   async function submitDonation(e) {
