@@ -41,39 +41,37 @@ function checkTempleAccessStatus(temple) {
   return null;
 }
 
-/**
- * Runs an optional statement inside a SAVEPOINT so a known RLS WITH CHECK mismatch
- * (e.g., platform audit_logs with temple_id IS NULL, or devotee updating temples.last_activity_at)
- * rolls back cleanly without aborting the surrounding auth transaction under NOBYPASSRLS.
- * Both policy gaps are tracked for a narrow follow-up migration (0010).
- */
-async function tryInSavepoint(client, spName, fn) {
-  await client.query(`SAVEPOINT ${spName}`);
-  try {
-    await fn();
-    await client.query(`RELEASE SAVEPOINT ${spName}`);
-  } catch (err) {
-    await client.query(`ROLLBACK TO SAVEPOINT ${spName}`).catch(() => {});
-    if (err?.code !== '42501') {
-      throw err;
-    }
-  }
+function getClientIp(req) {
+  return (
+    (typeof req.headers['x-forwarded-for'] === 'string'
+      ? req.headers['x-forwarded-for'].split(',')[0].trim()
+      : null) ||
+    req.ip ||
+    null
+  );
 }
 
 router.post('/login', authLimiter, async (req, res, next) => {
   try {
     const { email, password, totp_code } = req.body;
+    const ip = getClientIp(req);
     const pool = await getPgPool();
 
     const { rows } = await pool.query('SELECT * FROM public.auth_lookup_user_by_email($1)', [email]);
     const user = rows[0];
-    if (!user) return res.status(401).json({ error: 'Invalid credentials' });
+    if (!user) {
+      await pool.query('SELECT public.auth_log_failed_login($1, $2, $3)', [email, 'unknown_email', ip]);
+      return res.status(401).json({ error: 'Invalid credentials' });
+    }
     if (!user.is_active) {
       return res.status(403).json({ error: 'Your user account is deactivated. Contact your administrator.' });
     }
 
     const valid = await bcrypt.compare(password, user.password_hash);
-    if (!valid) return res.status(401).json({ error: 'Invalid credentials' });
+    if (!valid) {
+      await pool.query('SELECT public.auth_log_failed_login($1, $2, $3)', [email, 'invalid_password', ip]);
+      return res.status(401).json({ error: 'Invalid credentials' });
+    }
 
     if (user.two_fa_enabled && user.two_fa_secret) {
       if (!totp_code) {
@@ -107,12 +105,6 @@ router.post('/login', authLimiter, async (req, res, next) => {
 
     const jti = crypto.randomUUID();
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-    const ip =
-      (typeof req.headers['x-forwarded-for'] === 'string'
-        ? req.headers['x-forwarded-for'].split(',')[0].trim()
-        : null) ||
-      req.ip ||
-      null;
     const refreshToken = crypto.randomBytes(40).toString('hex');
     const refreshExpires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
     const roleScope = resolveRoleScope(user.role);
@@ -127,10 +119,8 @@ router.post('/login', authLimiter, async (req, res, next) => {
       },
       async (client) => {
         if (temple?.id) {
-          // temples.p_temples_rls WITH CHECK allows only role_scope='tenant'; devotee updates are savepoint-guarded.
-          await tryInSavepoint(client, 'sp_temple_activity', async () => {
-            await client.query('UPDATE temples SET last_activity_at = NOW() WHERE id = $1', [temple.id]);
-          });
+          // Narrow SECURITY DEFINER helper updates only last_activity_at (keeps temples.p_temples_rls strict).
+          await client.query('SELECT public.touch_temple_activity($1)', [temple.id]);
         }
 
         await client.query('UPDATE users SET last_login_at = NOW() WHERE id = $1', [user.id]);
@@ -144,21 +134,17 @@ router.post('/login', authLimiter, async (req, res, next) => {
           [hashRefreshToken(refreshToken), user.id, jti, refreshExpires]
         );
 
-        // audit_logs.p_audit_logs_tenant_rls WITH CHECK requires tenant/devotee + temple_id;
-        // platform login (temple_id IS NULL) is savepoint-guarded until migration 0010.
-        await tryInSavepoint(client, 'sp_auth_login_audit', async () => {
-          await writeAuditLog(
-            { user, headers: req.headers, ip: req.ip },
-            {
-              action: 'auth.login',
-              entityType: 'user_session',
-              entityId: jti,
-              templeId: isPlatform ? null : user.temple_id || null,
-              newValue: { email: user.email, role: user.role },
-            },
-            { client, rethrow: true }
-          );
-        });
+        await writeAuditLog(
+          { user, headers: req.headers, ip: req.ip },
+          {
+            action: 'auth.login',
+            entityType: 'user_session',
+            entityId: jti,
+            templeId: isPlatform ? null : user.temple_id || null,
+            newValue: { email: user.email, role: user.role },
+          },
+          { client, rethrow: true }
+        );
       }
     );
 
@@ -257,19 +243,17 @@ router.post('/logout', requireAuth, async (req, res, next) => {
           await client.query(`UPDATE user_sessions SET revoked_at = NOW() WHERE jti = $1`, [req.user.jti]);
           await client.query(`UPDATE refresh_tokens SET revoked_at = NOW() WHERE jti = $1`, [req.user.jti]);
         }
-        await tryInSavepoint(client, 'sp_auth_logout_audit', async () => {
-          await writeAuditLog(
-            req,
-            {
-              action: req.user?.impersonated_by ? 'support.impersonation_ended' : 'auth.logout',
-              entityType: 'user_session',
-              entityId: req.user?.jti || String(req.user?.id || ''),
-              templeId: isPlatform ? null : req.user?.temple_id || null,
-              newValue: { email: req.user?.email, role: req.user?.role },
-            },
-            { client, rethrow: true }
-          );
-        });
+        await writeAuditLog(
+          req,
+          {
+            action: req.user?.impersonated_by ? 'support.impersonation_ended' : 'auth.logout',
+            entityType: 'user_session',
+            entityId: req.user?.jti || String(req.user?.id || ''),
+            templeId: isPlatform ? null : req.user?.temple_id || null,
+            newValue: { email: req.user?.email, role: req.user?.role },
+          },
+          { client, rethrow: true }
+        );
       }
     );
     res.json({ ok: true });

@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs';
 import express from 'express';
 import { getDb, getPgPool, closeDb } from '../src/db/pool.js';
 import { runMigrations } from '../src/db/migrate.js';
+import { withTenantContext } from '../src/db/tenantContext.js';
 import authRouter from '../src/routes/auth.js';
 
 describe('Wave 1 — Slice 8a: auth.js Wired to 0009 Lookups & withTenantContext() under NOBYPASSRLS', () => {
@@ -22,6 +23,7 @@ describe('Wave 1 — Slice 8a: auth.js Wired to 0009 Lookups & withTenantContext
   const devoteeEmail = `s8a_dev_${nonce}@example.test`;
   const createdUserIds = [];
   let temple1;
+  let temple2;
   let tenantUser;
   let platformUser;
 
@@ -39,16 +41,21 @@ describe('Wave 1 — Slice 8a: auth.js Wired to 0009 Lookups & withTenantContext
   }
 
   before(async () => {
-    const mig = await runMigrations();
-    assert.equal(mig.applied.length, 0, 'migrations must be idempotent');
+    const mig1 = await runMigrations();
+    const mig2 = await runMigrations();
+    assert.equal(mig2.applied.length, 0, 'second migration run must apply zero migrations');
+    assert.ok(mig2.skipped.includes('0010'), 'migration 0010 must be skipped on second run');
 
     const db = await getDb({ requirePostgres: true });
     assert.equal(db.mode, 'postgres', 'must run against real Neon PostgreSQL');
     pool = await getPgPool({ requirePostgres: true });
-    console.log(`[wave1-slice8a] mode=${db.mode} skipped=${JSON.stringify(mig.skipped)}`);
+    console.log(
+      `[wave1-slice8a] mode=${db.mode} mig1.applied=${JSON.stringify(mig1.applied)} mig2.skipped=${JSON.stringify(mig2.skipped)}`
+    );
 
-    const tRes = await pool.query(`SELECT id FROM temples WHERE status = 'verified' ORDER BY id ASC LIMIT 1`);
+    const tRes = await pool.query(`SELECT id FROM temples WHERE status = 'verified' ORDER BY id ASC LIMIT 2`);
     temple1 = tRes.rows[0].id;
+    temple2 = tRes.rows[1].id;
 
     const pwHash = await bcrypt.hash(tenantPassword, 6);
     const tu = await pool.query(
@@ -81,6 +88,8 @@ describe('Wave 1 — Slice 8a: auth.js Wired to 0009 Lookups & withTenantContext
     await pool.query(`GRANT EXECUTE ON FUNCTION public.auth_lookup_refresh_token(TEXT) TO ${rlsRole}`);
     await pool.query(`GRANT EXECUTE ON FUNCTION public.auth_lookup_temple_status(INT) TO ${rlsRole}`);
     await pool.query(`GRANT EXECUTE ON FUNCTION public.public_lookup_temple_by_slug(TEXT) TO ${rlsRole}`);
+    await pool.query(`GRANT EXECUTE ON FUNCTION public.auth_log_failed_login(TEXT, TEXT, TEXT) TO ${rlsRole}`);
+    await pool.query(`GRANT EXECUTE ON FUNCTION public.touch_temple_activity(INT) TO ${rlsRole}`);
 
     // Execute all auth.js DB operations under SET LOCAL ROLE <rlsRole> (transaction-pooler safe)
     origConnect = pool.connect.bind(pool);
@@ -168,6 +177,8 @@ describe('Wave 1 — Slice 8a: auth.js Wired to 0009 Lookups & withTenantContext
       await pool.query(`REVOKE ALL PRIVILEGES ON FUNCTION public.auth_lookup_refresh_token(TEXT) FROM ${rlsRole}`).catch(() => {});
       await pool.query(`REVOKE ALL PRIVILEGES ON FUNCTION public.auth_lookup_temple_status(INT) FROM ${rlsRole}`).catch(() => {});
       await pool.query(`REVOKE ALL PRIVILEGES ON FUNCTION public.public_lookup_temple_by_slug(TEXT) FROM ${rlsRole}`).catch(() => {});
+      await pool.query(`REVOKE ALL PRIVILEGES ON FUNCTION public.auth_log_failed_login(TEXT, TEXT, TEXT) FROM ${rlsRole}`).catch(() => {});
+      await pool.query(`REVOKE ALL PRIVILEGES ON FUNCTION public.touch_temple_activity(INT) FROM ${rlsRole}`).catch(() => {});
       await pool.query(`REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM ${rlsRole}`).catch(() => {});
       await pool.query(`REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM ${rlsRole}`).catch(() => {});
       await pool.query(`REVOKE USAGE ON SCHEMA public FROM ${rlsRole}`).catch(() => {});
@@ -244,7 +255,33 @@ describe('Wave 1 — Slice 8a: auth.js Wired to 0009 Lookups & withTenantContext
     assert.equal(afterLogout.status, 401);
   });
 
-  it('devotee register validates temple via 0009 lookup (no unscoped temples select) and succeeds under NOBYPASSRLS', async () => {
+  it('0010 helpers are SECURITY DEFINER with pinned search_path and revoked from PUBLIC', async () => {
+    const ownerClient = await origConnect();
+    try {
+      const res = await ownerClient.query(
+        `SELECT p.proname, p.prosecdef, p.proconfig,
+                has_function_privilege('public', p.oid, 'EXECUTE') AS public_exec
+         FROM pg_proc p
+         JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'public' AND p.proname = ANY($1::text[])
+         ORDER BY p.proname`,
+        [['auth_log_failed_login', 'touch_temple_activity']]
+      );
+      assert.equal(res.rows.length, 2);
+      for (const r of res.rows) {
+        assert.equal(r.prosecdef, true, `${r.proname} must be SECURITY DEFINER`);
+        assert.ok(
+          Array.isArray(r.proconfig) && r.proconfig.includes('search_path=public, pg_temp'),
+          `${r.proname} must pin search_path=public, pg_temp`
+        );
+        assert.equal(r.public_exec, false, `${r.proname} must NOT be executable by PUBLIC`);
+      }
+    } finally {
+      ownerClient.release();
+    }
+  });
+
+  it('devotee register validates temple via 0009 lookup, devotee login updates last_activity_at via touch_temple_activity, and direct devotee UPDATE temples remains blocked (42501)', async () => {
     const reg = await reqJson('POST', '/api/auth/register', {
       body: { full_name: 'S8a Devotee', email: devoteeEmail, phone: '+91 98400 77001', password: tenantPassword },
     });
@@ -253,15 +290,45 @@ describe('Wave 1 — Slice 8a: auth.js Wired to 0009 Lookups & withTenantContext
     assert.equal(reg.json.user.role, 'devotee');
     createdUserIds.push(reg.json.user.id);
 
-    // Devotee login succeeds cleanly despite temples.p_temples_rls WITH CHECK (savepoint-guarded last_activity_at)
+    const oldTs = '2020-01-01T00:00:00.000Z';
+    const ownerClient = await origConnect();
+    try {
+      await ownerClient.query(`UPDATE temples SET last_activity_at = $1::timestamptz WHERE id = $2`, [oldTs, temple1]);
+    } finally {
+      ownerClient.release();
+    }
+
     const devLogin = await reqJson('POST', '/api/auth/login', {
       body: { email: devoteeEmail, password: tenantPassword },
     });
     assert.equal(devLogin.status, 200);
     assert.ok(devLogin.json.token);
+
+    const checkClient = await origConnect();
+    try {
+      const afterTs = await checkClient.query(`SELECT last_activity_at FROM temples WHERE id = $1`, [temple1]);
+      assert.ok(new Date(afterTs.rows[0].last_activity_at).getTime() > new Date(oldTs).getTime(), 'last_activity_at must advance via touch_temple_activity');
+    } finally {
+      checkClient.release();
+    }
+
+    // Direct devotee UPDATE temples must STILL fail closed (42501)
+    await withTenantContext(pool, { roleScope: 'devotee', templeId: temple1, userId: reg.json.user.id }, async (client) => {
+      await assert.rejects(
+        () => client.query(`UPDATE temples SET last_activity_at = NOW() WHERE id = $1`, [temple1]),
+        (err) => err.code === '42501'
+      );
+    });
   });
 
-  it('platform super_admin login succeeds under roleScope=platform despite audit_logs WITH CHECK gap (savepoint-guarded)', async () => {
+  it('platform super_admin login/logout & unknown-email failed login persist audit_logs cleanly with zero 42501, while tenant cross-tenant/NULL inserts remain blocked', async () => {
+    const unknownEmail = `s8a_unknown_${nonce}@example.test`;
+    const unknownRes = await reqJson('POST', '/api/auth/login', {
+      body: { email: unknownEmail, password: 'SecretPassword!' },
+    });
+    assert.equal(unknownRes.status, 401);
+    assert.deepEqual(unknownRes.json, { error: 'Invalid credentials' });
+
     const saLogin = await reqJson('POST', '/api/auth/login', {
       body: { email: platformEmail, password: tenantPassword },
     });
@@ -271,5 +338,48 @@ describe('Wave 1 — Slice 8a: auth.js Wired to 0009 Lookups & withTenantContext
 
     const saLogout = await reqJson('POST', '/api/auth/logout', { token: saLogin.json.token });
     assert.equal(saLogout.status, 200);
+
+    const ownerClient = await origConnect();
+    try {
+      const failedAudit = await ownerClient.query(
+        `SELECT action, actor_user_id, actor_email, temple_id, new_value
+         FROM audit_logs
+         WHERE actor_email = $1 AND action = 'auth.login_failed'
+         ORDER BY id DESC LIMIT 1`,
+        [unknownEmail]
+      );
+      assert.equal(failedAudit.rows.length, 1);
+      assert.equal(failedAudit.rows[0].actor_user_id, null);
+      assert.equal(failedAudit.rows[0].temple_id, null);
+      assert.equal(JSON.stringify(failedAudit.rows[0].new_value).includes('SecretPassword'), false);
+
+      const platAudits = await ownerClient.query(
+        `SELECT action, temple_id FROM audit_logs WHERE actor_user_id = $1 ORDER BY id ASC`,
+        [platformUser.id]
+      );
+      const actions = platAudits.rows.map((r) => r.action);
+      assert.ok(actions.includes('auth.login'), 'platform auth.login audit row must exist');
+      assert.ok(actions.includes('auth.logout'), 'platform auth.logout audit row must exist');
+      assert.ok(platAudits.rows.every((r) => r.temple_id === null));
+    } finally {
+      ownerClient.release();
+    }
+
+    // Tenant role STILL cannot insert temple_id IS NULL or foreign temple_id into audit_logs
+    await withTenantContext(pool, { roleScope: 'tenant', templeId: temple1, userId: tenantUser.id }, async (client) => {
+      await client.query('SAVEPOINT sp_null');
+      await assert.rejects(
+        () => client.query(`INSERT INTO audit_logs (action, entity_type, temple_id) VALUES ('bad.null', 'test', NULL)`),
+        (err) => err.code === '42501'
+      );
+      await client.query('ROLLBACK TO SAVEPOINT sp_null');
+
+      await client.query('SAVEPOINT sp_cross');
+      await assert.rejects(
+        () => client.query(`INSERT INTO audit_logs (action, entity_type, temple_id) VALUES ('bad.cross', 'test', $1)`, [temple2]),
+        (err) => err.code === '42501'
+      );
+      await client.query('ROLLBACK TO SAVEPOINT sp_cross');
+    });
   });
 });
