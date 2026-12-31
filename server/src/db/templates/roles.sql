@@ -8,11 +8,12 @@
 --      `app_migrator` with strong randomly generated passwords stored in your
 --      secret manager.
 --   2. Run the grants block below as `neondb_owner` (owner of public schema).
---   3. Verify migrations `0009`–`0014` have been applied so all 12 narrow
+--   3. Verify migrations `0009`–`0018` have been applied so all 14 narrow
 --      SECURITY DEFINER helpers exist and remain owned by a BYPASSRLS role
---      (`neondb_owner`). Do NOT transfer ownership of those 12 functions to a
+--      (`neondb_owner`). Do NOT transfer ownership of those 14 functions to a
 --      NOBYPASSRLS `app_migrator`, because FORCE ROW LEVEL SECURITY applies
---      even to table owners lacking BYPASSRLS.
+--      even to table owners lacking BYPASSRLS. (Migration `0019` adds no new
+--      helpers or grants — existing table grants cover the 3 comms tables.)
 --   4. BOOT GUARD:
 --      Set `SKIP_INIT_DB=true` in `server/.env` so `ensureReady()` in
 --      `server/src/index.js` runs only a lightweight `SELECT 1` instead of

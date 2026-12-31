@@ -34,9 +34,6 @@ const UNTOUCHED_NON_RLS_TABLES = [
   'platform_settings',
   'platform_role_permissions',
   'platform_broadcasts',
-  'announcements',
-  'live_darshan_updates',
-  'scheduled_darshan_updates',
 ];
 
 describe('Wave 1 — Migration 0013: 15 Tier 1 FORCE RLS Tables, Session Lookup & Idempotency Pre-Reqs', () => {

@@ -25,12 +25,24 @@ function requireMessagesReadAccess(req, res, next) {
   });
 }
 
-// Live Darshan & Queue Status
+// Live Darshan & Queue Status (public read scoped to devotee RLS context)
 router.get('/darshan', async (req, res, next) => {
   try {
     const templeId = Number(req.query.templeId || 1);
-    const { rows } = await query(`SELECT * FROM live_darshan_updates WHERE temple_id = $1`, [templeId]);
-    res.json(rows[0] || null);
+    if (!Number.isInteger(templeId) || templeId <= 0) return res.json(null);
+    const pool = await getPgPool();
+    const metaRes = await pool.query(`SELECT id, organization_id FROM public.auth_lookup_temple_status($1)`, [templeId]);
+    const meta = metaRes.rows[0];
+    if (!meta) return res.json(null);
+    const row = await withTenantContext(
+      pool,
+      { roleScope: 'devotee', orgId: meta.organization_id, templeId: meta.id },
+      async (client) => {
+        const r = await client.query(`SELECT * FROM live_darshan_updates WHERE temple_id = $1`, [meta.id]);
+        return r.rows[0] || null;
+      }
+    );
+    res.json(row);
   } catch (err) {
     next(err);
   }
@@ -87,13 +99,25 @@ router.put('/darshan', requireAuth, enforceTenantScope, requireModule('communica
   }
 });
 
-// Multi-lingual Announcements / Broadcasts
+// Multi-lingual Announcements / Broadcasts (public read scoped to devotee RLS context)
 router.get('/announcements', async (req, res, next) => {
   try {
     const templeId = Number(req.query.templeId || 1);
-    const { rows } = await query(
-      `SELECT * FROM announcements WHERE temple_id = $1 ORDER BY created_at DESC`,
-      [templeId]
+    if (!Number.isInteger(templeId) || templeId <= 0) return res.json([]);
+    const pool = await getPgPool();
+    const metaRes = await pool.query(`SELECT id, organization_id FROM public.auth_lookup_temple_status($1)`, [templeId]);
+    const meta = metaRes.rows[0];
+    if (!meta) return res.json([]);
+    const rows = await withTenantContext(
+      pool,
+      { roleScope: 'devotee', orgId: meta.organization_id, templeId: meta.id },
+      async (client) => {
+        const r = await client.query(
+          `SELECT * FROM announcements WHERE temple_id = $1 ORDER BY created_at DESC`,
+          [meta.id]
+        );
+        return r.rows;
+      }
     );
     res.json(rows);
   } catch (err) {

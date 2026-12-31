@@ -18,9 +18,6 @@ const UNTOUCHED_NON_RLS_TABLES = [
   'platform_settings',
   'platform_role_permissions',
   'platform_broadcasts',
-  'announcements',
-  'live_darshan_updates',
-  'scheduled_darshan_updates',
 ];
 
 describe('Wave 1 — Migration 0014: users, user_sessions, refresh_tokens & idempotency_keys FORCE RLS', () => {

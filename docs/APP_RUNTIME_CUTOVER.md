@@ -2,10 +2,10 @@
 
 This runbook switches the API server from `neondb_owner` (`BYPASSRLS`) to the least-privilege `app_runtime` (`NOBYPASSRLS`) PostgreSQL role on Neon.
 
-## 1. Current Verified State (Baseline `5024ab0`)
+## 1. Current Verified State (Migration `0019`)
 
-- **Migrations applied:** `0001` through `0018` (`applied=0, skipped=18` idempotent).
-- **Schema security:** **48** public tables (**40** with `ENABLE + FORCE ROW LEVEL SECURITY`, **8** global/catalog/comms tables currently non-RLS) and **44** sequences.
+- **Migrations applied:** `0001` through `0019` (`applied=0, skipped=19` idempotent).
+- **Schema security:** **48** public tables (**43** with `ENABLE + FORCE ROW LEVEL SECURITY`, **5** global platform/metadata tables non-RLS: `schema_migrations`, `subscription_plans`, `platform_settings`, `platform_role_permissions`, `platform_broadcasts`) and **44** sequences.
 - **`SECURITY DEFINER` helpers:** **14** narrow helpers (migrations `0009`–`0018`), all owned by `neondb_owner` (`BYPASSRLS`), `search_path = public, pg_temp`, `EXECUTE` revoked from `PUBLIC`.
 - **Boot guard:** `SKIP_INIT_DB=true` skips `initDatabase()` DDL/seeding inside `ensureReady()` so the API boots cleanly with zero DDL privileges.
 - **Note on existing suites:** Temporary-role tests (`wave1*`, `m00*`, `s8*`) execute `CREATE ROLE` / `DROP ROLE` fixtures and therefore require `neondb_owner` during automated test runs, not `app_runtime`.
@@ -68,7 +68,7 @@ Configure these in your deployment environment / secret manager (never commit re
    ```bash
    cd server && npm run db:migrate
    ```
-   Expected: `applied=0 (none), skipped=18, usedMigratorUrl=true`.
+   Expected: `applied=0 (none), skipped=19, usedMigratorUrl=true`.
 2. **Health & public discovery (no auth):**
    - `GET /api/health` → `200`
    - `GET /api/v1/health` → `200`
@@ -86,7 +86,7 @@ Configure these in your deployment environment / secret manager (never commit re
 
 ## 6. Instant Rollback
 
-All migrations `0001`–`0018` are backward-compatible with `neondb_owner`.
+All migrations `0001`–`0019` are backward-compatible with `neondb_owner`.
 
 1. Restore the previous Neon **pooled** `neondb_owner` URL in `DATABASE_URL`.
 2. Restart the API service.

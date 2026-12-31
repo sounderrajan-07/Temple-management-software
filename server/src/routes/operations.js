@@ -1445,35 +1445,94 @@ router.patch('/bookings/:id/status', requireAuth, enforceTenantScope, blockFinan
   }
 });
 
-router.patch('/bookings/:id/reschedule', requireAuth, enforceTenantScope, requireModule('bookings'), requireAdminPermission('Bookings', 'edit'), async (req, res, next) => {
+function toIsoDateOnly(val) {
+  if (val instanceof Date) {
+    const y = val.getFullYear();
+    const m = String(val.getMonth() + 1).padStart(2, '0');
+    const d = String(val.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  return String(val || '').slice(0, 10);
+}
+
+function compareSlotOps(a, b) {
+  if (a.serviceId !== b.serviceId) return a.serviceId - b.serviceId;
+  if (a.slotDate !== b.slotDate) return a.slotDate.localeCompare(b.slotDate);
+  return a.slotLabel.localeCompare(b.slotLabel);
+}
+
+router.patch('/bookings/:id/reschedule', requireAuth, enforceTenantScope, blockFinanceDuringImpersonation, requireModule('bookings'), requireAdminPermission('Bookings', 'edit'), async (req, res, next) => {
   try {
-    const { booking_date, time_slot } = req.body;
+    const bookingId = Number(req.params.id);
+    if (!Number.isInteger(bookingId) || bookingId <= 0) {
+      return res.status(404).json(NOT_FOUND_BODY);
+    }
+    const { booking_date, time_slot } = req.body || {};
     if (!booking_date || !time_slot) return res.status(400).json({ error: 'New date and time slot required' });
+    const newDate = String(booking_date).slice(0, 10);
+    const newSlot = String(time_slot).trim() || 'default';
+
     const pool = await getPgPool();
     const row = await withTenantContext(pool, tenantContextFromReq(req), async (client) => {
-      const oldRes = await client.query(`SELECT * FROM bookings WHERE id = $1 AND temple_id = $2`, [req.params.id, req.templeId]);
-      if (!oldRes.rows[0]) return null;
+      const oldRes = await client.query(
+        `SELECT * FROM bookings WHERE id = $1 AND temple_id = $2 FOR UPDATE`,
+        [bookingId, req.templeId]
+      );
+      const oldBooking = oldRes.rows[0];
+      if (!oldBooking) return null;
 
-      const prev = { booking_date: oldRes.rows[0].booking_date, time_slot: oldRes.rows[0].time_slot };
+      const oldDate = toIsoDateOnly(oldBooking.booking_date);
+      const oldSlot = String(oldBooking.time_slot || '').trim() || 'default';
+      const slotChanged = oldDate !== newDate || oldSlot !== newSlot;
+
+      if (slotChanged && isSlotHoldingStatus(oldBooking.status) && oldBooking.service_id) {
+        const qty = Math.max(1, Math.min(100, Number(oldBooking.quantity || 1)));
+        // Canonical lock order prevents 40P01 deadlocks when two reschedules swap slots.
+        const ops = [
+          { kind: 'release', serviceId: oldBooking.service_id, slotDate: oldDate, slotLabel: oldSlot, qty },
+          { kind: 'reserve', serviceId: oldBooking.service_id, slotDate: newDate, slotLabel: newSlot, qty },
+        ].sort(compareSlotOps);
+
+        for (const op of ops) {
+          if (op.kind === 'release') {
+            await client.query(
+              `SELECT public.release_seva_slot($1, $2, $3::date, $4, $5)`,
+              [req.templeId, op.serviceId, op.slotDate, op.slotLabel, op.qty]
+            );
+          } else {
+            const slotRes = await client.query(
+              `SELECT public.reserve_seva_slot($1, $2, $3::date, $4, $5) AS new_booked`,
+              [req.templeId, op.serviceId, op.slotDate, op.slotLabel, op.qty]
+            );
+            if (slotRes.rows[0]?.new_booked === null || slotRes.rows[0]?.new_booked === undefined) {
+              const conflictErr = new Error(`Slot capacity reached for ${oldBooking.service_name} at ${newSlot}.`);
+              conflictErr.status = 409;
+              throw conflictErr;
+            }
+          }
+        }
+      }
+
+      const prev = { booking_date: oldBooking.booking_date, time_slot: oldBooking.time_slot };
       const { rows } = await client.query(
         `UPDATE bookings SET booking_date = $1, time_slot = $2, rescheduled_from = $3::jsonb WHERE id = $4 AND temple_id = $5 RETURNING *`,
-        [booking_date, time_slot, JSON.stringify(prev), req.params.id, req.templeId]
+        [newDate, newSlot, JSON.stringify(prev), bookingId, req.templeId]
       );
       await writeAuditLog(
         req,
         {
           action: 'booking.rescheduled',
           entityType: 'booking',
-          entityId: String(req.params.id),
+          entityId: String(bookingId),
           templeId: req.templeId,
           oldValue: prev,
-          newValue: { booking_date, time_slot },
+          newValue: { booking_date: newDate, time_slot: newSlot },
         },
         { client, rethrow: true }
       );
       return rows[0];
     });
-    if (!row) return res.status(404).json({ error: 'Booking not found' });
+    if (!row) return res.status(404).json(NOT_FOUND_BODY);
     res.json(row);
   } catch (err) {
     next(err);
@@ -1529,21 +1588,46 @@ router.post('/bookings/bulk', requireAuth, enforceTenantScope, blockFinanceDurin
            FOR UPDATE`,
           [req.templeId, ids]
         );
+        // Execute slot mutations in canonical (service_id, slot_date, slot_label) order to prevent 40P01 deadlocks.
+        const slotOps = [];
         for (const row of lockedRes.rows) {
           const wasHolding = isSlotHoldingStatus(row.status);
           const qty = Math.max(1, Math.min(100, Number(row.quantity || 1)));
           if (wasHolding && !willHold && row.service_id && row.booking_date) {
+            slotOps.push({
+              kind: 'release',
+              serviceId: row.service_id,
+              slotDate: toIsoDateOnly(row.booking_date),
+              slotLabel: String(row.time_slot || '').trim() || 'default',
+              qty,
+              serviceName: row.service_name,
+            });
+          } else if (!wasHolding && willHold && row.service_id && row.booking_date) {
+            slotOps.push({
+              kind: 'reserve',
+              serviceId: row.service_id,
+              slotDate: toIsoDateOnly(row.booking_date),
+              slotLabel: String(row.time_slot || '').trim() || 'default',
+              qty,
+              serviceName: row.service_name,
+            });
+          }
+        }
+        slotOps.sort(compareSlotOps);
+
+        for (const op of slotOps) {
+          if (op.kind === 'release') {
             await client.query(
               `SELECT public.release_seva_slot($1, $2, $3::date, $4, $5)`,
-              [req.templeId, row.service_id, row.booking_date, row.time_slot, qty]
+              [req.templeId, op.serviceId, op.slotDate, op.slotLabel, op.qty]
             );
-          } else if (!wasHolding && willHold && row.service_id && row.booking_date) {
+          } else {
             const slotRes = await client.query(
               `SELECT public.reserve_seva_slot($1, $2, $3::date, $4, $5) AS new_booked`,
-              [req.templeId, row.service_id, row.booking_date, row.time_slot, qty]
+              [req.templeId, op.serviceId, op.slotDate, op.slotLabel, op.qty]
             );
             if (slotRes.rows[0]?.new_booked === null || slotRes.rows[0]?.new_booked === undefined) {
-              const conflictErr = new Error(`Slot capacity reached for ${row.service_name} at ${row.time_slot}.`);
+              const conflictErr = new Error(`Slot capacity reached for ${op.serviceName} at ${op.slotLabel}.`);
               conflictErr.status = 409;
               throw conflictErr;
             }

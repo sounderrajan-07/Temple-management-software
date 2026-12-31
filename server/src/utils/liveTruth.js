@@ -1,4 +1,5 @@
-import { query } from '../db/pool.js';
+import { getPgPool, query } from '../db/pool.js';
+import { withTenantContext } from '../db/tenantContext.js';
 import { DEFAULT_FEATURE_FLAGS, getSetting } from './platformSettings.js';
 
 export const METRIC_DEFINITIONS = {
@@ -131,11 +132,26 @@ export async function getTempleLiveTruth(templeId = 1, { client = null } = {}) {
  */
 export async function getPublicLiveTruth(templeId = 1) {
   const tid = Number(templeId || 1);
-  const [darshanRes, featureFlags] = await Promise.all([
-    query(`SELECT * FROM live_darshan_updates WHERE temple_id = $1 LIMIT 1`, [tid]),
+  const pool = await getPgPool();
+  const [metaRes, featureFlags] = await Promise.all([
+    Number.isInteger(tid) && tid > 0
+      ? pool.query(`SELECT id, organization_id FROM public.auth_lookup_temple_status($1)`, [tid])
+      : Promise.resolve({ rows: [] }),
     getSetting('feature_flags', DEFAULT_FEATURE_FLAGS),
   ]);
-  const darshan = darshanRes.rows[0] || {
+  const meta = metaRes.rows[0] || null;
+  let darshanRow = null;
+  if (meta) {
+    darshanRow = await withTenantContext(
+      pool,
+      { roleScope: 'devotee', orgId: meta.organization_id, templeId: meta.id },
+      async (client) => {
+        const r = await client.query(`SELECT * FROM live_darshan_updates WHERE temple_id = $1 LIMIT 1`, [meta.id]);
+        return r.rows[0] || null;
+      }
+    );
+  }
+  const darshan = darshanRow || {
     temple_id: tid,
     darshan_status: 'Sarva Darshan Open',
     queue_wait_mins: 15,
