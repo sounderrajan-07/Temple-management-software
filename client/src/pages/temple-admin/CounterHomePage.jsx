@@ -74,9 +74,7 @@ export default function CounterHomePage() {
         booking_date: new Date().toISOString().slice(0, 10),
         time_slot: 'Next Slot',
         quantity: 1,
-        amount: Number(svc.price),
         payment_mode: paymentMode === 'Split' ? `Split(C:${splitPay.Cash}/U:${splitPay.UPI}/Card:${splitPay.Card})` : paymentMode,
-        status: 'confirmed',
       });
       if (timerStartRef.current) {
         const sec = ((Date.now() - timerStartRef.current) / 1000).toFixed(1);
@@ -84,12 +82,26 @@ export default function CounterHomePage() {
         timerStartRef.current = null;
         setElapsedMs(0);
       }
-      setReceipt(res.booking);
+      const bk = res.booking;
+      const amtLabel = bk?.amount !== undefined ? formatINR(bk.amount) : '';
+      setReceipt(bk);
       setDevoteeName('');
       setDevoteePhone('');
       setGotra('');
       setNakshatra('');
-      toast.push(`Counter Token ${res.booking.booking_code} issued!`, { tone: 'success' });
+      if (bk?.status === 'pending') {
+        toast.push(
+          `Booking ${bk.booking_code} saved (${amtLabel}) — pending payment verification.`,
+          { tone: 'info' }
+        );
+      } else if (bk?.status === 'waitlist') {
+        toast.push(`Booking ${bk.booking_code} added to waitlist.`, { tone: 'warning' });
+      } else {
+        toast.push(
+          `Booking ${bk?.booking_code || ''} ${bk?.status || 'saved'}${amtLabel ? ` (${amtLabel})` : ''}.`,
+          { tone: 'success' }
+        );
+      }
       load();
     } catch (err) {
       toast.push(err.message || 'Booking failed', { tone: 'error' });
@@ -299,7 +311,7 @@ export default function CounterHomePage() {
               )}
 
               <Button type="submit" variant="primary" size="lg" icon="bolt" disabled={submitting}>
-                {submitting ? 'Issuing Token…' : `Confirm & Issue Token (${selectedSvc ? formatINR(selectedSvc.price) : ''})`}
+                {submitting ? 'Saving Booking…' : `Create Booking (${selectedSvc ? formatINR(selectedSvc.price) : ''})`}
               </Button>
             </form>
           )}
@@ -311,8 +323,15 @@ export default function CounterHomePage() {
           {receipt ? (
             <div className="p-4 rounded-md border-2 border-dashed border-border bg-warm-ivory text-body-md flex flex-col gap-2 animate-celebrate">
               <div className="text-center font-display text-title-lg font-sans">Sri Kapaleeshwarar Temple</div>
-              <div className="text-center text-label-sm border-b border-border pb-2">COUNTER TOKEN &amp; QR RECEIPT</div>
+              <div className="text-center text-label-sm border-b border-border pb-2">
+                {receipt.status === 'pending'
+                  ? 'PENDING BOOKING — AWAITING PAYMENT'
+                  : receipt.status === 'waitlist'
+                  ? 'WAITLIST BOOKING TOKEN'
+                  : 'COUNTER TOKEN & QR RECEIPT'}
+              </div>
               <div className="flex justify-between gap-2"><span>Code:</span><strong className="font-mono font-semibold">{receipt.booking_code}</strong></div>
+              <div className="flex justify-between gap-2"><span>Status:</span><span className="capitalize font-medium">{receipt.status === 'pending' ? 'Pending payment' : receipt.status}</span></div>
               <div className="flex justify-between gap-2"><span>Devotee:</span><span>{receipt.devotee_name}</span></div>
               <div className="flex justify-between gap-2"><span>Seva:</span><span>{receipt.service_name}</span></div>
               <div className="flex justify-between gap-2"><span>Amount:</span><strong className="tabular-nums">{formatINR(receipt.amount)}</strong></div>
@@ -320,13 +339,19 @@ export default function CounterHomePage() {
               {lastTimingSec && (
                 <div className="inline-flex items-center justify-center gap-1 text-status-confirmed text-label-sm pt-1 tabular-nums">
                   <span className="material-symbols-outlined text-[14px]" aria-hidden="true">bolt</span>
-                  Issued in {lastTimingSec}s
+                  Saved in {lastTimingSec}s
                 </div>
               )}
               <div className="flex flex-wrap gap-2 pt-3 border-t border-border font-sans">
                 <Button variant="outline" size="sm" icon="print" onClick={() => window.print()}>Print</Button>
                 <a
-                  href={`https://wa.me/?text=${encodeURIComponent(`🙏 Counter Seva Confirmed: ${receipt.booking_code} — ${receipt.service_name} (${formatINR(receipt.amount)})`)}`}
+                  href={`https://wa.me/?text=${encodeURIComponent(
+                    receipt.status === 'pending'
+                      ? `🙏 Counter Seva Pending Payment: ${receipt.booking_code} — ${receipt.service_name} (${formatINR(receipt.amount)})`
+                      : receipt.status === 'waitlist'
+                      ? `🙏 Counter Seva Waitlisted: ${receipt.booking_code} — ${receipt.service_name}`
+                      : `🙏 Counter Seva ${receipt.status}: ${receipt.booking_code} — ${receipt.service_name} (${formatINR(receipt.amount)})`
+                  )}`}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-pill bg-status-confirmed text-white text-label-md font-label"

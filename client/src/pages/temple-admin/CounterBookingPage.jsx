@@ -207,7 +207,6 @@ export default function CounterBookingPage() {
     .sort((a, b) => Number(favServiceIds.includes(b.id)) - Number(favServiceIds.includes(a.id)));
 
   const grossAmount = Number(selectedService?.price || 0) * Number(quantity || 1);
-  const netPayable = Math.max(0, grossAmount - Number(discountAmount || 0));
 
   async function handleConfirmBooking(e) {
     e.preventDefault();
@@ -235,17 +234,28 @@ export default function CounterBookingPage() {
         time_slot: timeSlot,
         payment_mode: paymentMode,
         payment_split: paymentMode === 'Split' ? splitAmounts : null,
-        amount: grossAmount,
         quantity,
         family_members: familyNote ? [familyNote] : [],
-        discount_amount: Number(discountAmount || 0),
-        discount_reason: discountReason,
         channel: 'counter',
         sankalpa_notes: sankalpaNotes,
       });
       setReceipt(res);
       loadSlotAvailability();
-      toast.push(`Receipt ${res.booking.booking_code} issued`, { tone: 'success' });
+      const bk = res.booking;
+      const amtLabel = bk?.amount !== undefined ? formatINR(bk.amount) : '';
+      if (bk?.status === 'pending') {
+        toast.push(
+          `Booking ${bk.booking_code} saved (${amtLabel}) — pending payment verification.`,
+          { tone: 'info' }
+        );
+      } else if (bk?.status === 'waitlist') {
+        toast.push(`Booking ${bk.booking_code} added to waitlist.`, { tone: 'warning' });
+      } else {
+        toast.push(
+          `Booking ${bk?.booking_code || ''} ${bk?.status || 'saved'}${amtLabel ? ` (${amtLabel})` : ''}.`,
+          { tone: 'success' }
+        );
+      }
     } catch (err) {
       toast.push(err.message || 'Booking failed', { tone: 'error' });
     } finally {
@@ -405,24 +415,33 @@ export default function CounterBookingPage() {
         </div>
       )}
 
-      {/* Printable Receipt Card (Thermal 80mm or A4) */}
+      {/* Printable Receipt / Pending Booking Card (Thermal 80mm or A4) */}
       {receipt && (
         <div
-          className={`p-5 rounded-md bg-status-confirmed-bg border border-status-confirmed/30 shadow-card flex flex-col gap-4 ${
-            printMode === 'thermal' ? 'print:max-w-[80mm] print:text-xs' : 'print:w-full'
-          }`}
+          className={`p-5 rounded-md border shadow-card flex flex-col gap-4 ${
+            receipt.booking.status === 'pending' || receipt.booking.status === 'waitlist'
+              ? 'bg-status-review-bg border-status-review/30'
+              : 'bg-status-confirmed-bg border-status-confirmed/30'
+          } ${printMode === 'thermal' ? 'print:max-w-[80mm] print:text-xs' : 'print:w-full'}`}
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
                 <StatusBadge status={receipt.booking.status} />
-                <span className="font-mono text-title-lg font-bold text-status-confirmed">
+                <span
+                  className={`font-mono text-title-lg font-bold ${
+                    receipt.booking.status === 'pending' || receipt.booking.status === 'waitlist'
+                      ? 'text-status-review'
+                      : 'text-status-confirmed'
+                  }`}
+                >
                   {receipt.booking.booking_code}
                 </span>
               </div>
               <div className="text-body-md text-on-surface mt-1">
                 <strong>{receipt.receiptMeta?.templeName}</strong> ({receipt.receiptMeta?.templeNameLocal}) •{' '}
                 {receipt.booking.service_name} × {receipt.booking.quantity || 1} — {formatINR(receipt.booking.amount)}
+                {receipt.booking.status === 'pending' ? ' (Awaiting payment)' : ''}
               </div>
               <p className="text-label-md text-on-surface-variant mt-0.5">{receipt.notificationPreview}</p>
             </div>
@@ -737,25 +756,32 @@ export default function CounterBookingPage() {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-2">
-                <FormField label="Discount / Waiver (₹)">
-                  <input
-                    type="number"
-                    min="0"
-                    value={discountAmount}
-                    onChange={(e) => setDiscountAmount(Number(e.target.value))}
-                    className="w-full min-h-[44px] sm:min-h-[40px] px-2.5 py-1.5 rounded-DEFAULT border border-outline tabular-nums"
-                  />
-                </FormField>
-                <FormField label="Reason">
-                  <input
-                    type="text"
-                    placeholder="Trustee waiver..."
-                    value={discountReason}
-                    onChange={(e) => setDiscountReason(e.target.value)}
-                    className="w-full min-h-[44px] sm:min-h-[40px] px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md"
-                  />
-                </FormField>
+              <div className="flex flex-col gap-1.5">
+                <div className="grid grid-cols-2 gap-2 opacity-60">
+                  <FormField label="Discount / Waiver (₹)">
+                    <input
+                      type="number"
+                      min="0"
+                      value={discountAmount}
+                      onChange={(e) => setDiscountAmount(Number(e.target.value))}
+                      disabled
+                      className="w-full min-h-[44px] sm:min-h-[40px] px-2.5 py-1.5 rounded-DEFAULT border border-outline tabular-nums cursor-not-allowed bg-surface-container-low"
+                    />
+                  </FormField>
+                  <FormField label="Reason">
+                    <input
+                      type="text"
+                      placeholder="Trustee waiver..."
+                      value={discountReason}
+                      onChange={(e) => setDiscountReason(e.target.value)}
+                      disabled
+                      className="w-full min-h-[44px] sm:min-h-[40px] px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md cursor-not-allowed bg-surface-container-low"
+                    />
+                  </FormField>
+                </div>
+                <p className="text-label-sm text-on-surface-variant">
+                  Discounts are temporarily disabled until server-side coupon and approval checks are enabled. Final totals are computed by the server.
+                </p>
               </div>
 
               <FormField label={t('counter.sankalpa_notes')}>
@@ -778,7 +804,7 @@ export default function CounterBookingPage() {
                 </div>
                 <div className="flex justify-between items-center pt-2 border-t border-outline-variant text-title-md">
                   <span className="font-semibold">{t('counter.total_payable')}</span>
-                  <span className="tabular-nums font-bold text-primary text-title-lg">{formatINR(netPayable)}</span>
+                  <span className="tabular-nums font-bold text-primary text-title-lg">{formatINR(grossAmount)}</span>
                 </div>
               </div>
             </div>
