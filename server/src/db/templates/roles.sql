@@ -3,23 +3,29 @@
 -- =============================================================================
 -- DO NOT commit real passwords or execute automatically inside API startup.
 --
--- NEON POSTGRESQL CUTOVER CHECKLIST (Wave 1 — Slice 7 -> Slice 8):
+-- NEON POSTGRESQL CUTOVER CHECKLIST (Wave 1 — Slice 8d-1 -> Slice 8d-2):
 --   1. In Neon Console (or Neon CLI), create LOGIN roles `app_runtime` and
 --      `app_migrator` with strong randomly generated passwords stored in your
 --      secret manager.
---   2. Run the grants block below as `neondb_owner` (or owner of public schema).
---   3. Verify `server/src/db/migrations/0009_auth_lookup_and_rls_grants.sql` has
---      been applied so the 4 narrow SECURITY DEFINER lookup helpers exist.
---      NOTE: Those functions must remain owned by a role that can read `temples`
---      under FORCE RLS (`neondb_owner` during bootstrap, or an owner role).
---   4. Update `server/.env` (ONLY in Slice 8, after routes adopt withTenantContext):
+--   2. Run the grants block below as `neondb_owner` (owner of public schema).
+--   3. Verify migrations `0009`–`0012` have been applied so all 9 narrow
+--      SECURITY DEFINER helpers exist and remain owned by a BYPASSRLS role
+--      (`neondb_owner`). Do NOT transfer ownership of those 9 functions to a
+--      NOBYPASSRLS `app_migrator`, because FORCE ROW LEVEL SECURITY applies
+--      even to table owners lacking BYPASSRLS.
+--   4. CRITICAL BOOT GUARD before flipping `DATABASE_URL`:
+--      `server/src/index.js` currently calls `initDatabase()` on boot, which
+--      runs DDL/seeding when `SELECT COUNT(*) FROM temples` returns 0 under
+--      NOBYPASSRLS. Disable automatic `initDatabase()` on boot before switching
+--      live `DATABASE_URL` to `app_runtime` (or gate behind an explicit flag).
+--   5. Update `server/.env` (ONLY in Slice 8d-2, after boot guard is in place):
 --        DATABASE_URL=<pooled -pooler connection string for app_runtime>
---        DATABASE_MIGRATOR_URL=<DIRECT non-pooler connection string for app_migrator / neondb_owner>
+--        DATABASE_MIGRATOR_URL=<DIRECT non-pooler connection string for neondb_owner / app_migrator>
 --      Keep `DATABASE_MIGRATOR_URL` direct (no `-pooler`) so `-- no-transaction`
 --      DDL and session-level `pg_advisory_lock` remain safe.
---   5. Before flipping traffic, run `REQUIRE_POSTGRES=true npm test` using
---      `app_runtime` as `DATABASE_URL` and confirm login/refresh/public routes,
---      tenant isolation, and SUPPORT_FINANCE_LOCKED all pass.
+--   6. Before flipping traffic, run `REQUIRE_POSTGRES=true` smoke checks using
+--      `app_runtime` as `DATABASE_URL` and confirm health, login/refresh,
+--      public discovery, tenant isolation, and SUPPORT_FINANCE_LOCKED pass.
 -- =============================================================================
 
 -- 1. Runtime role (non-superuser, NOBYPASSRLS, DML-only — no DDL / TRUNCATE)
@@ -41,6 +47,8 @@ BEGIN
 END $$;
 
 -- 3. Least-privilege schema, table & sequence grants for `app_runtime`
+--    Note: `pg_advisory_xact_lock` (used by POST /bookings capacity serialization)
+--    is executable by PUBLIC/app_runtime by default and requires no extra grant.
 REVOKE CREATE ON SCHEMA public FROM app_runtime;
 GRANT USAGE ON SCHEMA public TO app_runtime;
 
@@ -50,17 +58,22 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_runtime;
 -- Append-only / immutable tables: SELECT & INSERT only (defense-in-depth with triggers)
 REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.audit_logs, public.inventory_movements FROM app_runtime;
 
--- Migration metadata table: read-only / inaccessible to API runtime
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE public.schema_migrations FROM app_runtime;
+-- Migration metadata table: completely inaccessible to API runtime
+REVOKE ALL PRIVILEGES ON TABLE public.schema_migrations FROM app_runtime;
 
--- Default privileges for future tables/sequences created by the migrator role
+-- Default privileges for future tables/sequences created by the active migrator role
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_runtime;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO app_runtime;
+-- If future migrations execute as `app_migrator` instead of `neondb_owner`, also run as `neondb_owner`:
+--   ALTER DEFAULT PRIVILEGES FOR ROLE app_migrator IN SCHEMA public
+--     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_runtime;
+--   ALTER DEFAULT PRIVILEGES FOR ROLE app_migrator IN SCHEMA public
+--     GRANT USAGE, SELECT ON SEQUENCES TO app_runtime;
 
 -- 4. Narrow pre-auth & public lookup/audit/registration helpers (from migrations 0009, 0010, 0011 & 0012)
---    NOTE: Keep SECURITY DEFINER helpers owned by a BYPASSRLS role (e.g., neondb_owner)
+--    NOTE: Keep all 9 SECURITY DEFINER helpers owned by a BYPASSRLS role (e.g., neondb_owner)
 --    because FORCE ROW LEVEL SECURITY applies even to table owners lacking BYPASSRLS.
 REVOKE ALL ON FUNCTION public.auth_lookup_user_by_email(TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.auth_lookup_refresh_token(TEXT) FROM PUBLIC;
@@ -82,6 +95,6 @@ GRANT EXECUTE ON FUNCTION public.touch_temple_activity(INT) TO app_runtime;
 GRANT EXECUTE ON FUNCTION public.public_register_temple(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) TO app_runtime;
 GRANT EXECUTE ON FUNCTION public.increment_festival_registered_count(INT, INT, INT) TO app_runtime;
 
--- 5. Enable LOGIN out-of-band (replace <SECRET> via password manager / Neon CLI — NEVER commit):
---   ALTER ROLE app_runtime WITH LOGIN PASSWORD '<SECRET>';
---   ALTER ROLE app_migrator WITH LOGIN PASSWORD '<SECRET>';
+-- 5. Enable LOGIN out-of-band (replace <STRONG_RANDOM_PASSWORD> via password manager / Neon CLI — NEVER commit):
+--   ALTER ROLE app_runtime WITH LOGIN PASSWORD '<STRONG_RANDOM_PASSWORD>';
+--   ALTER ROLE app_migrator WITH LOGIN PASSWORD '<STRONG_RANDOM_PASSWORD>';
