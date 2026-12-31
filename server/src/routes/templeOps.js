@@ -12,7 +12,7 @@ import {
 const router = express.Router();
 
 // Festivals with live collected donations + expenses + registration count
-router.get('/ops/festivals', requireAuth, enforceTenantScope, requireModule('festivals'), async (req, res, next) => {
+router.get('/ops/festivals', requireAuth, enforceTenantScope, requireModule('festivals'), requireAdminPermission('Festivals', 'view'), async (req, res, next) => {
   try {
     const templeId = req.templeId;
     const { rows } = await query(

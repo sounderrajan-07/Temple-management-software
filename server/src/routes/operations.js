@@ -177,8 +177,54 @@ router.get('/live-truth', async (req, res, next) => {
   }
 });
 
+const TENANT_STAFF_ROLES = new Set([
+  'temple_admin',
+  'accountant',
+  'counter_staff',
+  'priest_coordinator',
+  'priest',
+  'storekeeper',
+  'event_lead',
+  'gate_staff',
+  'volunteer',
+  'comms_coordinator',
+]);
+const PLATFORM_READ_ROLES = new Set([
+  'super_admin',
+  'platform_admin',
+  'support_executive',
+  'platform_finance',
+  'read_only_auditor',
+]);
+const COUNTER_DAY_CLOSE_VIEW_ROLES = new Set(['temple_admin', 'accountant', 'counter_staff']);
+
+function parsePositiveInt(raw) {
+  const num = Number(raw);
+  return Number.isInteger(num) && num > 0 ? num : null;
+}
+
+function requirePortalConfigAccess(req, res, next) {
+  if (!req.user) return res.status(401).json({ error: 'Authentication required' });
+  const role = req.user.role;
+  const isDirectPlatform = PLATFORM_READ_ROLES.has(role) && !req.user.impersonated_by;
+  if (!isDirectPlatform && !TENANT_STAFF_ROLES.has(role)) {
+    return res.status(403).json({ error: 'Temple staff access required' });
+  }
+  return next();
+}
+
+function requireCounterDayCloseAccess(req, res, next) {
+  if (!req.user) return res.status(401).json({ error: 'Authentication required' });
+  const role = req.user.role;
+  const isDirectPlatform = PLATFORM_READ_ROLES.has(role) && !req.user.impersonated_by;
+  if (!isDirectPlatform && !COUNTER_DAY_CLOSE_VIEW_ROLES.has(role)) {
+    return res.status(403).json({ error: `Permission denied: ${role} cannot view counter day-close` });
+  }
+  return next();
+}
+
 // One Live Truth (Authenticated Temple Staff)
-router.get('/admin/live-truth', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.get('/admin/live-truth', requireAuth, enforceTenantScope, requireAdminPermission('Overview', 'view'), async (req, res, next) => {
   try {
     const truth = await getTempleLiveTruth(req.templeId);
     res.json(truth);
@@ -188,7 +234,7 @@ router.get('/admin/live-truth', requireAuth, enforceTenantScope, async (req, res
 });
 
 // Tenant Configuration for Temple Admin Sidebar, Branding & Localization
-router.get('/admin/config', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.get('/admin/config', requireAuth, enforceTenantScope, requirePortalConfigAccess, async (req, res, next) => {
   try {
     const info = await getTempleUsageAndLimits(req.templeId);
     if (!info) return res.status(404).json({ error: 'Temple not found' });
@@ -198,8 +244,23 @@ router.get('/admin/config', requireAuth, enforceTenantScope, async (req, res, ne
       ? t.enabled_modules.filter((m) => !globalDisabled.includes(m))
       : [];
     const permRes = await query(
-      `SELECT module, can_view, can_create, can_edit, can_delete, can_approve FROM role_permissions WHERE role_name = $1`,
-      [req.user.role]
+      `SELECT DISTINCT ON (rp.module)
+              rp.module, rp.can_view, rp.can_create, rp.can_edit, rp.can_delete, rp.can_approve
+       FROM role_permissions rp
+       LEFT JOIN temples tp ON tp.id = $2
+       WHERE rp.role_name = $1
+         AND (
+           rp.temple_id = $2
+           OR (rp.organization_id = tp.organization_id AND rp.temple_id IS NULL AND tp.organization_id IS NOT NULL)
+           OR (rp.organization_id IS NULL AND rp.temple_id IS NULL)
+         )
+       ORDER BY rp.module,
+         CASE
+           WHEN rp.temple_id = $2 THEN 0
+           WHEN rp.organization_id = tp.organization_id AND rp.temple_id IS NULL THEN 1
+           ELSE 2
+         END ASC`,
+      [req.user.role, req.templeId]
     );
     const rolePermissions = {};
     for (const r of permRes.rows) {
@@ -372,7 +433,7 @@ router.get('/admin/overview', requireAuth, enforceTenantScope, requireAdminPermi
 });
 
 // Global Search (permission-filtered across devotees, bookings, receipts, poojas, festivals, staff)
-router.get('/admin/search', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.get('/admin/search', requireAuth, enforceTenantScope, requireAdminPermission('Overview', 'view'), async (req, res, next) => {
   try {
     const q = String(req.query.q || '').trim();
     if (!q) {
@@ -381,12 +442,29 @@ router.get('/admin/search', requireAuth, enforceTenantScope, async (req, res, ne
     const templeId = req.templeId;
     const like = `%${q}%`;
 
-    // Determine viewable modules for the user's role
-    let allowedModules = new Set(['Devotees', 'Bookings', 'Donations', 'Poojas & Services', 'Settings & RBAC']);
+    // Determine viewable modules for the user's role using tenant precedence
+    let allowedModules = new Set(['Devotees', 'Bookings', 'Donations', 'Poojas & Services', 'Festivals', 'Settings & RBAC']);
     if (!['super_admin', 'platform_admin', 'temple_admin'].includes(req.user.role)) {
       const permRes = await query(
-        `SELECT module FROM role_permissions WHERE role_name = $1 AND can_view = TRUE`,
-        [req.user.role]
+        `SELECT module, can_view FROM (
+           SELECT DISTINCT ON (rp.module) rp.module, rp.can_view
+           FROM role_permissions rp
+           LEFT JOIN temples tp ON tp.id = $2
+           WHERE rp.role_name = $1
+             AND (
+               rp.temple_id = $2
+               OR (rp.organization_id = tp.organization_id AND rp.temple_id IS NULL AND tp.organization_id IS NOT NULL)
+               OR (rp.organization_id IS NULL AND rp.temple_id IS NULL)
+             )
+           ORDER BY rp.module,
+             CASE
+               WHEN rp.temple_id = $2 THEN 0
+               WHEN rp.organization_id = tp.organization_id AND rp.temple_id IS NULL THEN 1
+               ELSE 2
+             END ASC
+         ) resolved
+         WHERE can_view = TRUE`,
+        [req.user.role, templeId]
       );
       allowedModules = new Set(permRes.rows.map((r) => r.module));
     }
@@ -424,12 +502,14 @@ router.get('/admin/search', requireAuth, enforceTenantScope, async (req, res, ne
             [templeId, like]
           )
         : Promise.resolve({ rows: [] }),
-      query(
-        `SELECT id, title, festival_date, status FROM festivals
-         WHERE temple_id = $1 AND title ILIKE $2
-         ORDER BY festival_date ASC LIMIT 5`,
-        [templeId, like]
-      ),
+      allowedModules.has('Festivals')
+        ? query(
+            `SELECT id, title, festival_date, status FROM festivals
+             WHERE temple_id = $1 AND title ILIKE $2
+             ORDER BY festival_date ASC LIMIT 5`,
+            [templeId, like]
+          )
+        : Promise.resolve({ rows: [] }),
       allowedModules.has('Settings & RBAC')
         ? query(
             `SELECT id, full_name, role, email FROM users
@@ -455,26 +535,8 @@ router.get('/admin/search', requireAuth, enforceTenantScope, async (req, res, ne
 
 const NOT_FOUND_BODY = { error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' };
 
-/**
- * Default-deny guard for `/admin/notifications*`.
- * Delegates to the `Communications` domain permission matrix, while explicitly allowing
- * `comms_coordinator` (whose `Communications` row is not yet seeded in `role_permissions`).
- */
-function requireNotificationPermission(action = 'view') {
-  const permCheck = requireAdminPermission('Communications', action);
-  return (req, res, next) => {
-    if (!req.user) {
-      return res.status(401).json({ error: 'Authentication required' });
-    }
-    if (req.user.role === 'comms_coordinator') {
-      return next();
-    }
-    return permCheck(req, res, next);
-  };
-}
-
-// Notification Centre & Per-User Preferences
-router.get('/admin/notifications', requireAuth, enforceTenantScope, requireNotificationPermission('view'), async (req, res, next) => {
+// Notification Centre & Per-User Preferences (backed by migration 0008 Communications rows)
+router.get('/admin/notifications', requireAuth, enforceTenantScope, requireAdminPermission('Communications', 'view'), async (req, res, next) => {
   try {
     const templeId = req.templeId;
     const userId = req.user.id;
@@ -541,7 +603,7 @@ router.get('/admin/notifications', requireAuth, enforceTenantScope, requireNotif
   }
 });
 
-router.patch('/admin/notifications/:id/read', requireAuth, enforceTenantScope, requireNotificationPermission('edit'), async (req, res, next) => {
+router.patch('/admin/notifications/:id/read', requireAuth, enforceTenantScope, requireAdminPermission('Communications', 'edit'), async (req, res, next) => {
   try {
     const notifId = Number(req.params.id);
     if (!Number.isInteger(notifId) || notifId <= 0) {
@@ -558,7 +620,7 @@ router.patch('/admin/notifications/:id/read', requireAuth, enforceTenantScope, r
   }
 });
 
-router.post('/admin/notifications/read-all', requireAuth, enforceTenantScope, requireNotificationPermission('edit'), async (req, res, next) => {
+router.post('/admin/notifications/read-all', requireAuth, enforceTenantScope, requireAdminPermission('Communications', 'edit'), async (req, res, next) => {
   try {
     await query(`UPDATE admin_notifications SET is_read = TRUE WHERE temple_id = $1`, [req.templeId]);
     res.json({ success: true });
@@ -567,7 +629,7 @@ router.post('/admin/notifications/read-all', requireAuth, enforceTenantScope, re
   }
 });
 
-router.put('/admin/notifications/preferences', requireAuth, enforceTenantScope, requireNotificationPermission('edit'), async (req, res, next) => {
+router.put('/admin/notifications/preferences', requireAuth, enforceTenantScope, requireAdminPermission('Communications', 'edit'), async (req, res, next) => {
   try {
     if (!req.user.id) {
       return res.status(400).json({ error: 'Valid user ID required' });
@@ -688,7 +750,7 @@ router.post('/devotees', requireAuth, enforceTenantScope, requireAdminPermission
 });
 
 // Bookings Slot Availability (live capacity)
-router.get('/bookings/slot-availability', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.get('/bookings/slot-availability', requireAuth, enforceTenantScope, requireAdminPermission('Bookings', 'view'), async (req, res, next) => {
   try {
     const templeId = req.templeId;
     const date = req.query.date || new Date().toISOString().slice(0, 10);
@@ -726,7 +788,7 @@ router.get('/bookings/slot-availability', requireAuth, enforceTenantScope, async
 });
 
 // Barcode / QR booking lookup
-router.get('/bookings/lookup', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.get('/bookings/lookup', requireAuth, enforceTenantScope, requireAdminPermission('Bookings', 'view'), async (req, res, next) => {
   try {
     const code = String(req.query.code || '').trim();
     if (!code) return res.status(400).json({ error: 'Booking code is required' });
@@ -1151,7 +1213,7 @@ router.post('/bookings/bulk', requireAuth, enforceTenantScope, requireModule('bo
 });
 
 // Counter Day-Close Summary, Lock & Finance Reopen
-router.get('/counter/day-close', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.get('/counter/day-close', requireAuth, enforceTenantScope, requireCounterDayCloseAccess, async (req, res, next) => {
   try {
     const templeId = req.templeId;
     const date = req.query.date || new Date().toISOString().slice(0, 10);
@@ -1329,14 +1391,17 @@ router.post('/counter/day-close/:id/reopen', requireAuth, enforceTenantScope, bl
 });
 
 // Send booking reminder (respects notifications.events.booking_reminder.whatsapp)
-router.post('/bookings/:id/remind', requireAuth, enforceTenantScope, requireModule('bookings'), async (req, res, next) => {
+router.post('/bookings/:id/remind', requireAuth, enforceTenantScope, requireModule('bookings'), requireAdminPermission('Bookings', 'edit'), async (req, res, next) => {
   try {
+    const bookingId = parsePositiveInt(req.params.id);
+    if (!bookingId) return res.status(404).json(NOT_FOUND_BODY);
+
     const [bRes, tRes] = await Promise.all([
-      query(`SELECT * FROM bookings WHERE id = $1 AND temple_id = $2`, [req.params.id, req.templeId]),
+      query(`SELECT * FROM bookings WHERE id = $1 AND temple_id = $2`, [bookingId, req.templeId]),
       query(`SELECT * FROM temples WHERE id = $1`, [req.templeId]),
     ]);
     const booking = bRes.rows[0];
-    if (!booking) return res.status(404).json({ error: 'Booking not found' });
+    if (!booking) return res.status(404).json(NOT_FOUND_BODY);
 
     const merged = tRes.rows[0] ? buildMergedTempleSettings(tRes.rows[0]) : null;
     const waEnabled = merged?.notifications?.events?.booking_reminder?.whatsapp ?? true;
@@ -1566,7 +1631,7 @@ router.get('/festivals', async (req, res, next) => {
   }
 });
 
-router.post('/festivals', requireAuth, enforceTenantScope, requireModule('festivals'), requireAdminPermission('Poojas & Services', 'edit'), async (req, res, next) => {
+router.post('/festivals', requireAuth, enforceTenantScope, requireModule('festivals'), requireAdminPermission('Festivals', 'edit'), async (req, res, next) => {
   try {
     const { title, festival_date, description, expected_devotees = 500, budget = 25000 } = req.body;
     const temple_id = req.templeId;
@@ -1583,7 +1648,7 @@ router.post('/festivals', requireAuth, enforceTenantScope, requireModule('festiv
 });
 
 // Temple Admin Support Tickets (tenant-scoped, hides internal notes)
-router.get('/admin/tickets', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.get('/admin/tickets', requireAuth, enforceTenantScope, requireAdminPermission('Communications', 'view'), async (req, res, next) => {
   try {
     const { rows } = await query(
       `SELECT *, (sla_due_at < NOW() AND status NOT IN ('resolved', 'closed')) AS is_sla_breached
@@ -1596,20 +1661,23 @@ router.get('/admin/tickets', requireAuth, enforceTenantScope, async (req, res, n
   }
 });
 
-router.get('/admin/tickets/:id', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.get('/admin/tickets/:id', requireAuth, enforceTenantScope, requireAdminPermission('Communications', 'view'), async (req, res, next) => {
   try {
+    const ticketId = parsePositiveInt(req.params.id);
+    if (!ticketId) return res.status(404).json(NOT_FOUND_BODY);
+
     const tRes = await query(
       `SELECT *, (sla_due_at < NOW() AND status NOT IN ('resolved', 'closed')) AS is_sla_breached
        FROM support_tickets WHERE id = $1 AND temple_id = $2`,
-      [Number(req.params.id), req.templeId]
+      [ticketId, req.templeId]
     );
-    if (!tRes.rows[0]) return res.status(404).json({ error: 'Ticket not found' });
+    if (!tRes.rows[0]) return res.status(404).json(NOT_FOUND_BODY);
 
     const msgRes = await query(
       `SELECT * FROM support_ticket_messages
        WHERE ticket_id = $1 AND is_internal_note = FALSE
        ORDER BY created_at ASC, id ASC`,
-      [Number(req.params.id)]
+      [ticketId]
     );
     res.json({ ticket: tRes.rows[0], messages: msgRes.rows });
   } catch (err) {
@@ -1617,7 +1685,7 @@ router.get('/admin/tickets/:id', requireAuth, enforceTenantScope, async (req, re
   }
 });
 
-router.post('/admin/tickets', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.post('/admin/tickets', requireAuth, enforceTenantScope, requireAdminPermission('Communications', 'create'), async (req, res, next) => {
   try {
     const { subject, category = 'General', priority = 'medium', message, attachments = [] } = req.body;
     if (!subject || !message) return res.status(400).json({ error: 'Subject and message are required' });
@@ -1653,14 +1721,16 @@ router.post('/admin/tickets', requireAuth, enforceTenantScope, async (req, res, 
   }
 });
 
-router.post('/admin/tickets/:id/reply', requireAuth, enforceTenantScope, async (req, res, next) => {
+router.post('/admin/tickets/:id/reply', requireAuth, enforceTenantScope, requireAdminPermission('Communications', 'edit'), async (req, res, next) => {
   try {
-    const ticketId = Number(req.params.id);
+    const ticketId = parsePositiveInt(req.params.id);
+    if (!ticketId) return res.status(404).json(NOT_FOUND_BODY);
+
     const { message, attachments = [] } = req.body;
     if (!message || !message.trim()) return res.status(400).json({ error: 'Message is required' });
 
     const tRes = await query(`SELECT * FROM support_tickets WHERE id = $1 AND temple_id = $2`, [ticketId, req.templeId]);
-    if (!tRes.rows[0]) return res.status(404).json({ error: 'Ticket not found' });
+    if (!tRes.rows[0]) return res.status(404).json(NOT_FOUND_BODY);
 
     const { rows } = await query(
       `INSERT INTO support_ticket_messages (ticket_id, sender_user_id, sender_email, sender_role, is_internal_note, message, attachments)
