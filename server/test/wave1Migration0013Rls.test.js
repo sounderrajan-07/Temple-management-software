@@ -28,12 +28,6 @@ const TIER1_RLS_TABLES = [
 ];
 
 const UNTOUCHED_NON_RLS_TABLES = [
-  // Tier 2
-  'notification_logs',
-  'admin_notifications',
-  'user_notification_prefs',
-  'temple_media',
-  'coupons',
   // Global / public catalog
   'schema_migrations',
   'subscription_plans',
@@ -292,7 +286,7 @@ describe('Wave 1 — Migration 0013: 15 Tier 1 FORCE RLS Tables, Session Lookup 
     await closeDb();
   });
 
-  it('enables FORCE RLS on all 15 Tier 1 tables and leaves Tier 2/catalog tables untouched', async () => {
+  it('enables FORCE RLS on all 15 Tier 1 tables and leaves global/public catalog tables untouched', async () => {
     const res = await origQuery(
       `SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity
        FROM pg_class c

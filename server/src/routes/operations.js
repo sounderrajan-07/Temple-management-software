@@ -41,16 +41,25 @@ router.get('/panchangam', async (req, res, next) => {
 // Media Library (Public-safe read for Website/Mobile, Admin CRUD)
 router.get('/media', async (req, res, next) => {
   try {
-    const templeId = Number(req.query.templeId || 1);
+    const pool = await getPgPool();
+    const meta = await resolvePublicTemple(pool, req.query.templeId);
+    if (!meta) return res.status(404).json({ error: 'Temple not found' });
     const { category } = req.query;
-    let sql = `SELECT * FROM temple_media WHERE temple_id = $1`;
-    const params = [templeId];
-    if (category && category !== 'all') {
-      params.push(category);
-      sql += ` AND category = $2`;
-    }
-    sql += ` ORDER BY is_hero DESC, id DESC`;
-    const { rows } = await query(sql, params);
+    const rows = await withTenantContext(
+      pool,
+      { roleScope: 'devotee', orgId: meta.organization_id, templeId: meta.id },
+      async (client) => {
+        let sql = `SELECT * FROM temple_media WHERE temple_id = $1`;
+        const params = [meta.id];
+        if (category && category !== 'all') {
+          params.push(category);
+          sql += ` AND category = $2`;
+        }
+        sql += ` ORDER BY is_hero DESC, id DESC`;
+        const r = await client.query(sql, params);
+        return r.rows;
+      }
+    );
     res.json(rows);
   } catch (err) {
     next(err);

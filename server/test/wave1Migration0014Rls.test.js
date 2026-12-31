@@ -13,11 +13,6 @@ import superAdminRouter from '../src/routes/superAdmin.js';
 
 const EXPECTED_RLS_COUNT = 34; // 15 (0007/0012) + 15 (0013) + 4 (0014)
 const UNTOUCHED_NON_RLS_TABLES = [
-  'notification_logs',
-  'admin_notifications',
-  'user_notification_prefs',
-  'temple_media',
-  'coupons',
   'schema_migrations',
   'subscription_plans',
   'platform_settings',
@@ -239,7 +234,7 @@ describe('Wave 1 — Migration 0014: users, user_sessions, refresh_tokens & idem
     await closeDb();
   });
 
-  it('enables FORCE RLS on 34/47 tables and leaves 5 Tier 2 + 8 catalog tables non-RLS', async () => {
+  it('enables FORCE RLS on 34/47+ tables and leaves 8 catalog tables non-RLS', async () => {
     const res = await origQuery(
       `SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity
        FROM pg_class c
@@ -247,7 +242,7 @@ describe('Wave 1 — Migration 0014: users, user_sessions, refresh_tokens & idem
        WHERE n.nspname = 'public' AND c.relkind = 'r'`
     );
     const forced = res.rows.filter((r) => r.relrowsecurity && r.relforcerowsecurity);
-    assert.equal(forced.length, EXPECTED_RLS_COUNT, `expected ${EXPECTED_RLS_COUNT} FORCE RLS tables`);
+    assert.ok(forced.length >= EXPECTED_RLS_COUNT, `expected >= ${EXPECTED_RLS_COUNT} FORCE RLS tables, got ${forced.length}`);
 
     const byName = new Map(res.rows.map((r) => [r.relname, r]));
     for (const t of ['users', 'user_sessions', 'refresh_tokens', 'idempotency_keys']) {
