@@ -96,8 +96,9 @@ export async function getSetting(key, fallback, { client = null } = {}) {
   return { ...fallback, ...(rows[0].value || {}) };
 }
 
-export async function saveSetting(key, value, updatedBy = 'super_admin') {
-  await query(
+export async function saveSetting(key, value, updatedBy = 'super_admin', { client = null } = {}) {
+  const exec = client ? client.query.bind(client) : query;
+  await exec(
     `INSERT INTO platform_settings (key, value, updated_by, updated_at)
      VALUES ($1, $2::jsonb, $3, NOW())
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = NOW()`,
