@@ -1,7 +1,8 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
-import { query } from '../db/pool.js';
+import { getPgPool } from '../db/pool.js';
+import { withTenantContext } from '../db/tenantContext.js';
 import { signToken, requireAuth, PLATFORM_ROLES } from '../middleware/auth.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
 import { verifyTotp } from '../utils/totp.js';
@@ -20,10 +21,51 @@ function hashRefreshToken(raw) {
   return crypto.createHash('sha256').update(String(raw)).digest('hex');
 }
 
+function resolveRoleScope(role) {
+  if (PLATFORM_ROLES.includes(role)) return 'platform';
+  if (role === 'devotee') return 'devotee';
+  return 'tenant';
+}
+
+function checkTempleAccessStatus(temple) {
+  if (!temple) return null;
+  if (temple.status === 'suspended') {
+    return `Temple suspended: ${temple.suspended_reason || 'Please contact TempleOS Super Admin.'}`;
+  }
+  if (temple.status === 'inactive') {
+    return 'Temple account is currently deactivated. Please contact TempleOS Super Admin.';
+  }
+  if (temple.status === 'archived') {
+    return 'Temple account has been archived. Please contact TempleOS Super Admin to restore.';
+  }
+  return null;
+}
+
+/**
+ * Runs an optional statement inside a SAVEPOINT so a known RLS WITH CHECK mismatch
+ * (e.g., platform audit_logs with temple_id IS NULL, or devotee updating temples.last_activity_at)
+ * rolls back cleanly without aborting the surrounding auth transaction under NOBYPASSRLS.
+ * Both policy gaps are tracked for a narrow follow-up migration (0010).
+ */
+async function tryInSavepoint(client, spName, fn) {
+  await client.query(`SAVEPOINT ${spName}`);
+  try {
+    await fn();
+    await client.query(`RELEASE SAVEPOINT ${spName}`);
+  } catch (err) {
+    await client.query(`ROLLBACK TO SAVEPOINT ${spName}`).catch(() => {});
+    if (err?.code !== '42501') {
+      throw err;
+    }
+  }
+}
+
 router.post('/login', authLimiter, async (req, res, next) => {
   try {
     const { email, password, totp_code } = req.body;
-    const { rows } = await query('SELECT * FROM users WHERE email = $1', [email]);
+    const pool = await getPgPool();
+
+    const { rows } = await pool.query('SELECT * FROM public.auth_lookup_user_by_email($1)', [email]);
     const user = rows[0];
     if (!user) return res.status(401).json({ error: 'Invalid credentials' });
     if (!user.is_active) {
@@ -43,7 +85,8 @@ router.post('/login', authLimiter, async (req, res, next) => {
       }
     }
 
-    if (!PLATFORM_ROLES.includes(user.role)) {
+    const isPlatform = PLATFORM_ROLES.includes(user.role);
+    if (!isPlatform) {
       const pGeneral = await getSetting('platform_general', DEFAULT_PLATFORM_GENERAL);
       if (pGeneral.maintenance_mode && pGeneral.maintenance_block_temple_logins) {
         return res.status(403).json({
@@ -52,59 +95,74 @@ router.post('/login', authLimiter, async (req, res, next) => {
       }
     }
 
+    let temple = null;
     if (user.temple_id && user.role !== 'super_admin') {
-      const tRes = await query('SELECT id, name, status, suspended_reason FROM temples WHERE id = $1', [user.temple_id]);
-      const temple = tRes.rows[0];
-      if (temple) {
-        if (temple.status === 'suspended') {
-          return res.status(403).json({
-            error: `Temple suspended: ${temple.suspended_reason || 'Please contact TempleOS Super Admin.'}`,
-          });
-        }
-        if (temple.status === 'inactive') {
-          return res.status(403).json({
-            error: 'Temple account is currently deactivated. Please contact TempleOS Super Admin.',
-          });
-        }
-        if (temple.status === 'archived') {
-          return res.status(403).json({
-            error: 'Temple account has been archived. Please contact TempleOS Super Admin to restore.',
-          });
-        }
-        await query('UPDATE temples SET last_activity_at = NOW() WHERE id = $1', [temple.id]);
+      const tRes = await pool.query('SELECT * FROM public.auth_lookup_temple_status($1)', [user.temple_id]);
+      temple = tRes.rows[0] || null;
+      const blockedReason = checkTempleAccessStatus(temple);
+      if (blockedReason) {
+        return res.status(403).json({ error: blockedReason });
       }
     }
 
-    await query('UPDATE users SET last_login_at = NOW() WHERE id = $1', [user.id]);
-
     const jti = crypto.randomUUID();
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-    const ip = (typeof req.headers['x-forwarded-for'] === 'string' ? req.headers['x-forwarded-for'].split(',')[0].trim() : null) || req.ip || null;
-    await query(
-      `INSERT INTO user_sessions (jti, user_id, user_email, user_role, ip_address, user_agent, expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz)`,
-      [jti, user.id, user.email, user.role, ip, req.headers['user-agent'] || '', expiresAt]
-    );
-
-    const token = signToken(user, { jti }, '1h');
+    const ip =
+      (typeof req.headers['x-forwarded-for'] === 'string'
+        ? req.headers['x-forwarded-for'].split(',')[0].trim()
+        : null) ||
+      req.ip ||
+      null;
     const refreshToken = crypto.randomBytes(40).toString('hex');
     const refreshExpires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-    await query(
-      `INSERT INTO refresh_tokens (token_hash, user_id, jti, expires_at) VALUES ($1, $2, $3, $4::timestamptz)`,
-      [hashRefreshToken(refreshToken), user.id, jti, refreshExpires]
-    );
+    const roleScope = resolveRoleScope(user.role);
 
-    await writeAuditLog(
-      { user, headers: req.headers, ip: req.ip },
+    await withTenantContext(
+      pool,
       {
-        action: 'auth.login',
-        entityType: 'user_session',
-        entityId: jti,
-        templeId: user.temple_id || null,
-        newValue: { email: user.email, role: user.role },
+        roleScope,
+        orgId: isPlatform ? null : temple?.organization_id ?? null,
+        templeId: isPlatform ? null : user.temple_id ?? null,
+        userId: user.id,
+      },
+      async (client) => {
+        if (temple?.id) {
+          // temples.p_temples_rls WITH CHECK allows only role_scope='tenant'; devotee updates are savepoint-guarded.
+          await tryInSavepoint(client, 'sp_temple_activity', async () => {
+            await client.query('UPDATE temples SET last_activity_at = NOW() WHERE id = $1', [temple.id]);
+          });
+        }
+
+        await client.query('UPDATE users SET last_login_at = NOW() WHERE id = $1', [user.id]);
+        await client.query(
+          `INSERT INTO user_sessions (jti, user_id, user_email, user_role, ip_address, user_agent, expires_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz)`,
+          [jti, user.id, user.email, user.role, ip, req.headers['user-agent'] || '', expiresAt]
+        );
+        await client.query(
+          `INSERT INTO refresh_tokens (token_hash, user_id, jti, expires_at) VALUES ($1, $2, $3, $4::timestamptz)`,
+          [hashRefreshToken(refreshToken), user.id, jti, refreshExpires]
+        );
+
+        // audit_logs.p_audit_logs_tenant_rls WITH CHECK requires tenant/devotee + temple_id;
+        // platform login (temple_id IS NULL) is savepoint-guarded until migration 0010.
+        await tryInSavepoint(client, 'sp_auth_login_audit', async () => {
+          await writeAuditLog(
+            { user, headers: req.headers, ip: req.ip },
+            {
+              action: 'auth.login',
+              entityType: 'user_session',
+              entityId: jti,
+              templeId: isPlatform ? null : user.temple_id || null,
+              newValue: { email: user.email, role: user.role },
+            },
+            { client, rethrow: true }
+          );
+        });
       }
     );
 
+    const token = signToken(user, { jti }, '1h');
     res.json({
       token,
       refreshToken,
@@ -130,24 +188,44 @@ router.post('/refresh', authLimiter, async (req, res, next) => {
     const { refreshToken } = req.body;
     if (!refreshToken) return res.status(400).json({ error: 'Refresh token is required' });
     const tHash = hashRefreshToken(refreshToken);
-    const { rows } = await query(
-      `SELECT rt.*, u.email, u.role, u.temple_id, u.full_name, u.is_active
-       FROM refresh_tokens rt JOIN users u ON u.id = rt.user_id
-       WHERE rt.token_hash = $1 AND rt.revoked_at IS NULL AND rt.expires_at > NOW()`,
-      [tHash]
-    );
+    const pool = await getPgPool();
+
+    const { rows } = await pool.query('SELECT * FROM public.auth_lookup_refresh_token($1)', [tHash]);
     const row = rows[0];
     if (!row || !row.is_active) {
       return res.status(401).json({ error: 'Invalid or expired refresh token' });
     }
 
-    // Rotate refresh token
-    await query(`UPDATE refresh_tokens SET revoked_at = NOW() WHERE id = $1`, [row.id]);
+    const isPlatform = PLATFORM_ROLES.includes(row.role);
+    let orgId = null;
+    if (row.temple_id && !isPlatform) {
+      const tRes = await pool.query('SELECT * FROM public.auth_lookup_temple_status($1)', [row.temple_id]);
+      const temple = tRes.rows[0] || null;
+      orgId = temple?.organization_id ?? null;
+      const blockedReason = checkTempleAccessStatus(temple);
+      if (blockedReason) {
+        return res.status(403).json({ error: blockedReason });
+      }
+    }
+
     const newRefresh = crypto.randomBytes(40).toString('hex');
     const refreshExpires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-    await query(
-      `INSERT INTO refresh_tokens (token_hash, user_id, jti, expires_at) VALUES ($1, $2, $3, $4::timestamptz)`,
-      [hashRefreshToken(newRefresh), row.user_id, row.jti, refreshExpires]
+
+    await withTenantContext(
+      pool,
+      {
+        roleScope: resolveRoleScope(row.role),
+        orgId: isPlatform ? null : orgId,
+        templeId: isPlatform ? null : row.temple_id ?? null,
+        userId: row.user_id,
+      },
+      async (client) => {
+        await client.query(`UPDATE refresh_tokens SET revoked_at = NOW() WHERE id = $1`, [row.id]);
+        await client.query(
+          `INSERT INTO refresh_tokens (token_hash, user_id, jti, expires_at) VALUES ($1, $2, $3, $4::timestamptz)`,
+          [hashRefreshToken(newRefresh), row.user_id, row.jti, refreshExpires]
+        );
+      }
     );
 
     const token = signToken(
@@ -163,17 +241,37 @@ router.post('/refresh', authLimiter, async (req, res, next) => {
 
 router.post('/logout', requireAuth, async (req, res, next) => {
   try {
-    if (req.user?.jti) {
-      await query(`UPDATE user_sessions SET revoked_at = NOW() WHERE jti = $1`, [req.user.jti]);
-      await query(`UPDATE refresh_tokens SET revoked_at = NOW() WHERE jti = $1`, [req.user.jti]);
-    }
-    await writeAuditLog(req, {
-      action: req.user?.impersonated_by ? 'support.impersonation_ended' : 'auth.logout',
-      entityType: 'user_session',
-      entityId: req.user?.jti || String(req.user?.id || ''),
-      templeId: req.user?.temple_id || null,
-      newValue: { email: req.user?.email, role: req.user?.role },
-    });
+    const pool = await getPgPool();
+    const isPlatform = PLATFORM_ROLES.includes(req.user?.role);
+
+    await withTenantContext(
+      pool,
+      {
+        roleScope: resolveRoleScope(req.user?.role),
+        templeId: isPlatform ? null : req.user?.temple_id ?? null,
+        userId: req.user?.id ?? null,
+        supportGrantMode: Boolean(req.supportGrantMode || req.user?.impersonated_by || req.user?.support_grant_id),
+      },
+      async (client) => {
+        if (req.user?.jti) {
+          await client.query(`UPDATE user_sessions SET revoked_at = NOW() WHERE jti = $1`, [req.user.jti]);
+          await client.query(`UPDATE refresh_tokens SET revoked_at = NOW() WHERE jti = $1`, [req.user.jti]);
+        }
+        await tryInSavepoint(client, 'sp_auth_logout_audit', async () => {
+          await writeAuditLog(
+            req,
+            {
+              action: req.user?.impersonated_by ? 'support.impersonation_ended' : 'auth.logout',
+              entityType: 'user_session',
+              entityId: req.user?.jti || String(req.user?.id || ''),
+              templeId: isPlatform ? null : req.user?.temple_id || null,
+              newValue: { email: req.user?.email, role: req.user?.role },
+            },
+            { client, rethrow: true }
+          );
+        });
+      }
+    );
     res.json({ ok: true });
   } catch (err) {
     next(err);
@@ -186,17 +284,39 @@ router.post('/register', authLimiter, async (req, res, next) => {
     if (!full_name || !email || !password) {
       return res.status(400).json({ error: 'Name, email, and password are required' });
     }
-    const exists = await query('SELECT id FROM users WHERE email = $1', [email]);
+    const pool = await getPgPool();
+
+    const exists = await pool.query('SELECT id FROM public.auth_lookup_user_by_email($1)', [email]);
     if (exists.rows.length > 0) {
       return res.status(409).json({ error: 'Email already registered' });
     }
+
+    const templeId = 1;
+    const tRes = await pool.query('SELECT * FROM public.auth_lookup_temple_status($1)', [templeId]);
+    const temple = tRes.rows[0] || null;
+    if (!temple) {
+      return res.status(404).json({ error: 'Temple not found' });
+    }
+    const blockedReason = checkTempleAccessStatus(temple);
+    if (blockedReason) {
+      return res.status(403).json({ error: blockedReason });
+    }
+
     const hash = await bcrypt.hash(password, 10);
-    const { rows } = await query(
-      `INSERT INTO users (temple_id, full_name, email, phone, password_hash, role, preferred_language)
-       VALUES (1, $1, $2, $3, $4, 'devotee', $5) RETURNING id, temple_id, full_name, email, phone, role, preferred_language, must_change_password`,
-      [full_name, email, phone || null, hash, preferred_language]
+    const user = await withTenantContext(
+      pool,
+      { roleScope: 'devotee', orgId: temple.organization_id ?? null, templeId: temple.id, userId: null },
+      async (client) => {
+        const { rows } = await client.query(
+          `INSERT INTO users (temple_id, full_name, email, phone, password_hash, role, preferred_language)
+           VALUES ($1, $2, $3, $4, $5, 'devotee', $6)
+           RETURNING id, temple_id, full_name, email, phone, role, preferred_language, must_change_password`,
+          [temple.id, full_name, email, phone || null, hash, preferred_language]
+        );
+        return rows[0];
+      }
     );
-    const user = rows[0];
+
     const token = signToken(user);
     res.status(201).json({ token, user });
   } catch (err) {
@@ -210,8 +330,24 @@ router.post('/change-password', authLimiter, requireAuth, async (req, res, next)
     if (!new_password || new_password.length < 6) {
       return res.status(400).json({ error: 'New password must be at least 6 characters' });
     }
+    const pool = await getPgPool();
+    const isPlatform = PLATFORM_ROLES.includes(req.user?.role);
     const hash = await bcrypt.hash(new_password, 10);
-    await query('UPDATE users SET password_hash = $1, must_change_password = FALSE WHERE id = $2', [hash, req.user.id]);
+
+    await withTenantContext(
+      pool,
+      {
+        roleScope: resolveRoleScope(req.user?.role),
+        templeId: isPlatform ? null : req.user?.temple_id ?? null,
+        userId: req.user?.id ?? null,
+      },
+      async (client) => {
+        await client.query('UPDATE users SET password_hash = $1, must_change_password = FALSE WHERE id = $2', [
+          hash,
+          req.user.id,
+        ]);
+      }
+    );
     res.json({ ok: true });
   } catch (err) {
     next(err);
@@ -220,12 +356,25 @@ router.post('/change-password', authLimiter, requireAuth, async (req, res, next)
 
 router.get('/me', requireAuth, async (req, res, next) => {
   try {
-    const { rows } = await query(
-      'SELECT id, temple_id, full_name, email, phone, role, preferred_language, must_change_password FROM users WHERE id = $1',
-      [req.user.id]
+    const pool = await getPgPool();
+    const isPlatform = PLATFORM_ROLES.includes(req.user?.role);
+    const user = await withTenantContext(
+      pool,
+      {
+        roleScope: resolveRoleScope(req.user?.role),
+        templeId: isPlatform ? null : req.user?.temple_id ?? null,
+        userId: req.user?.id ?? null,
+      },
+      async (client) => {
+        const { rows } = await client.query(
+          'SELECT id, temple_id, full_name, email, phone, role, preferred_language, must_change_password FROM users WHERE id = $1',
+          [req.user.id]
+        );
+        return rows[0] || null;
+      }
     );
-    if (!rows[0]) return res.status(404).json({ error: 'User not found' });
-    res.json({ user: rows[0] });
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    res.json({ user });
   } catch (err) {
     next(err);
   }
