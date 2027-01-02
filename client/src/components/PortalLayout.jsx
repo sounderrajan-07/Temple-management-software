@@ -6,6 +6,7 @@ import { useDensity } from '../context/DensityContext';
 import { useKovilTheme } from '../context/KovilThemeContext';
 import { api } from '../api';
 import { SupportGrantBanner } from './ui';
+import PortalNavIcon from './kovil/PortalIcons';
 
 const TEMPLE_ADMIN_NAV = [
   { to: '/admin/overview', icon: 'dashboard', label: 'Overview', labelKey: 'nav.overview', group: 'daily', moduleKey: null },
@@ -20,7 +21,7 @@ const TEMPLE_ADMIN_NAV = [
   { to: '/admin/donations', icon: 'volunteer_activism', label: 'Donations', labelKey: 'nav.donations', group: 'finance', moduleKey: 'donations', permModule: 'Donations' },
   { to: '/admin/finance', icon: 'account_balance_wallet', label: 'Finance & Ledger', labelKey: 'nav.finance_ledger', group: 'finance', moduleKey: 'finance', permModule: 'Finance Ledger' },
   { to: '/admin/communications', icon: 'forum', label: 'Communication Hub', labelKey: 'nav.communications', group: 'communicate', moduleKey: 'communications', permModule: 'Communications' },
-  { to: '/admin/website-manage', icon: 'language', label: 'Website & Mobile', labelKey: 'nav.website_mobile', group: 'communicate', moduleKey: 'website' },
+  { to: '/admin/website-manage', icon: 'language', label: 'Public Website', labelKey: 'nav.website_mobile', group: 'communicate', moduleKey: 'website' },
   { to: '/admin/reports', icon: 'monitoring', label: 'Reports Centre', labelKey: 'nav.reports', group: 'finance', moduleKey: null, permModule: 'Finance Ledger' },
   { to: '/admin/support', icon: 'support_agent', label: 'Platform Support', labelKey: 'nav.support', group: 'communicate', moduleKey: null },
   { to: '/admin/roles', icon: 'admin_panel_settings', label: 'Roles & RBAC', labelKey: 'nav.roles_permissions', group: 'settings', moduleKey: 'priest_staff', permModule: 'Settings & RBAC' },
@@ -36,19 +37,38 @@ const NAV_GROUP_ORDER = [
 ];
 
 const SUPER_ADMIN_NAV = [
-  { to: '/super/overview', icon: 'dashboard', label: 'Platform Overview' },
-  { to: '/super/temples', icon: 'temple_hindu', label: 'Temples' },
-  { to: '/super/verification', icon: 'verified', label: 'Temple Verification' },
-  { to: '/super/plans', icon: 'workspace_premium', label: 'Subscription Plans' },
-  { to: '/super/subscriptions', icon: 'credit_score', label: 'Subscriptions' },
-  { to: '/super/revenue', icon: 'monitoring', label: 'Revenue' },
-  { to: '/super/users', icon: 'manage_accounts', label: 'Platform Users' },
-  { to: '/super/tickets', icon: 'confirmation_number', label: 'Tickets' },
-  { to: '/super/settings', icon: 'settings', label: 'Settings' },
-  { to: '/super/audit', icon: 'fact_check', label: 'Audit Logs' },
+  { to: '/super/overview', icon: 'dashboard', label: 'Super Admin Overview', labelKey: 'nav.super.overview' },
+  { to: '/super/temples', icon: 'temple_hindu', label: 'Temples', labelKey: 'nav.super.temples' },
+  { to: '/super/verification', icon: 'verified', label: 'Temple Verification', labelKey: 'nav.super.verification' },
+  { to: '/super/plans', icon: 'workspace_premium', label: 'Subscription Plans', labelKey: 'nav.super.plans' },
+  { to: '/super/subscriptions', icon: 'credit_score', label: 'Subscriptions', labelKey: 'nav.super.subscriptions' },
+  { to: '/super/revenue', icon: 'monitoring', label: 'Revenue', labelKey: 'nav.super.revenue' },
+  { to: '/super/users', icon: 'manage_accounts', label: 'Platform Users', labelKey: 'nav.super.users' },
+  { to: '/super/tickets', icon: 'confirmation_number', label: 'Tickets', labelKey: 'nav.super.tickets' },
+  { to: '/super/settings', icon: 'settings', label: 'Settings', labelKey: 'nav.super.settings' },
+  { to: '/super/audit', icon: 'fact_check', label: 'Audit Logs', labelKey: 'nav.super.audit' },
 ];
 
 const PLATFORM_ROLES = ['super_admin', 'platform_admin', 'support_executive', 'platform_finance', 'read_only_auditor'];
+
+const TEMPLEOS_FOOTER_LABEL = 'Powered by TempleOS';
+
+function TempleOsMark({ rail = false, labelled = false }) {
+  const glyphSize = rail ? 18 : 13;
+  return (
+    <span
+      className={`portal-templeos-mark ${rail ? 'portal-templeos-mark--rail' : ''}`}
+      role={labelled ? 'img' : undefined}
+      aria-label={labelled ? TEMPLEOS_FOOTER_LABEL : undefined}
+      title={labelled ? TEMPLEOS_FOOTER_LABEL : undefined}
+      aria-hidden={labelled ? undefined : 'true'}
+    >
+      <svg width={glyphSize} height={glyphSize} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M5 6.5h14M12 6.5v11.5M8.5 18h7" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </span>
+  );
+}
 
 export default function PortalLayout({ children, darshan }) {
   const location = useLocation();
@@ -373,9 +393,9 @@ export default function PortalLayout({ children, darshan }) {
   const enabledMods = templeCfg?.enabled_modules;
   const filteredAdminNav = TEMPLE_ADMIN_NAV.map((item) => {
     if (item.to === '/admin/overview') {
-      if (user?.role === 'counter_staff') return { ...item, to: '/admin/counter-home', label: 'Counter Home' };
-      if (user?.role === 'priest') return { ...item, to: '/admin/priest-home', label: 'Sanctum Home' };
-      if (user?.role === 'accountant') return { ...item, to: '/admin/accountant-home', label: 'Treasury Home', labelKey: null };
+      if (user?.role === 'counter_staff') return { ...item, to: '/admin/counter-home', label: 'Counter Home', labelKey: 'nav.counter_home' };
+      if (user?.role === 'priest') return { ...item, to: '/admin/priest-home', label: 'Sanctum Home', labelKey: 'nav.sanctum_home' };
+      if (user?.role === 'accountant') return { ...item, to: '/admin/accountant-home', label: 'Treasury Home', labelKey: 'nav.treasury_home' };
     }
     return item;
   }).filter((item) => {
@@ -396,6 +416,20 @@ export default function PortalLayout({ children, darshan }) {
   });
   const navItems = isSuper ? SUPER_ADMIN_NAV : filteredAdminNav;
 
+  const adminRoleKey =
+    user?.role === 'counter_staff'
+      ? 'role.counter_staff'
+      : user?.role === 'priest'
+      ? 'role.priest'
+      : user?.role === 'accountant'
+      ? 'role.accountant'
+      : 'role.temple_admin';
+  const superRoleKey = PLATFORM_ROLES.includes(user?.role) ? `role.${user.role}` : 'role.super_admin';
+  const roleSubtitle = t(isSuper ? superRoleKey : adminRoleKey);
+  const templeName = templeCfg?.name || 'Sri Kapaleeshwarar Temple';
+  const templeLogoUrl = !isSuper ? templeCfg?.branding?.logo_url || null : null;
+  const sidebarPrimaryLabel = isSuper ? t('portal.platform_console') : templeName;
+  const sidebarIdentityTitle = `${sidebarPrimaryLabel} — ${roleSubtitle}`;
   function routeForRole(role) {
     if (role === 'devotee') return '/website';
     if (role === 'counter_staff') return '/admin/counter-home';
@@ -642,24 +676,44 @@ export default function PortalLayout({ children, darshan }) {
       >
         <div className="overflow-y-auto flex-1">
           <div
-            className={`border-b border-white/10 ${
+            className={`border-b border-white/10 min-h-16 ${
               sidebarCollapsed
-                ? 'px-2 py-2 flex flex-col items-center gap-1.5'
-                : 'min-h-16 px-4 py-2 flex items-center justify-between gap-2'
+                ? 'px-3 py-2 flex items-center justify-between gap-1.5 lg:px-2 lg:py-2 lg:flex-col lg:justify-center'
+                : 'px-3 py-2 flex items-center justify-between gap-1.5'
             }`}
           >
-            <div className={`flex items-center gap-3 min-w-0 ${sidebarCollapsed ? 'justify-center' : ''}`}>
-              <div className="w-9 h-9 rounded-md portal-sidebar-logo flex items-center justify-center shrink-0 shadow-sm">
-                <span className="material-symbols-outlined text-[20px]" aria-hidden="true">temple_hindu</span>
-              </div>
-              {!sidebarCollapsed && (
-                <div className="min-w-0">
-                  <div className="font-display text-title-lg text-on-dark leading-none truncate">TempleOS</div>
-                  <div className="text-label-sm text-on-dark-muted font-label mt-0.5 truncate">
-                    {isSuper ? 'Super Admin' : t('portal.temple_admin')}
-                  </div>
+            <div
+              className={`flex items-center min-w-0 gap-2.5 ${
+                sidebarCollapsed ? 'flex-1 justify-start lg:flex-none lg:justify-center' : 'flex-1'
+              }`}
+              title={sidebarCollapsed ? sidebarIdentityTitle : undefined}
+            >
+              {templeLogoUrl ? (
+                <img
+                  src={templeLogoUrl}
+                  alt={sidebarCollapsed ? sidebarIdentityTitle : ''}
+                  aria-label={sidebarCollapsed ? sidebarIdentityTitle : undefined}
+                  title={sidebarCollapsed ? sidebarIdentityTitle : undefined}
+                  className="w-9 h-9 rounded-md object-cover shrink-0 shadow-sm border border-white/15 bg-white/10"
+                />
+              ) : (
+                <div
+                  role={sidebarCollapsed ? 'img' : undefined}
+                  aria-label={sidebarCollapsed ? sidebarIdentityTitle : undefined}
+                  title={sidebarCollapsed ? sidebarIdentityTitle : undefined}
+                  className="w-9 h-9 rounded-md portal-sidebar-logo flex items-center justify-center shrink-0 shadow-sm"
+                >
+                  <PortalNavIcon name={isSuper ? 'shield_person' : 'temple_hindu'} active size={20} />
                 </div>
               )}
+              <div className={`min-w-0 flex-1 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
+                <div className="font-display text-title-md text-on-dark leading-tight line-clamp-2 break-words">
+                  {sidebarPrimaryLabel}
+                </div>
+                <div className="text-label-sm text-on-dark-muted font-label mt-0.5 truncate">
+                  {roleSubtitle}
+                </div>
+              </div>
             </div>
             <button
               type="button"
@@ -677,33 +731,32 @@ export default function PortalLayout({ children, darshan }) {
           <nav className="p-2.5 flex flex-col gap-2 text-body-md">
             {isSuper ? (
               <div className="flex flex-col gap-0.5">
-                {navItems.map((item) => (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setSidebarOpen(false)}
-                    title={sidebarCollapsed ? item.label : undefined}
-                    className={({ isActive }) =>
-                      `relative flex items-center ${sidebarCollapsed ? 'lg:justify-center' : 'justify-between'} px-3 py-2 min-h-[44px] rounded-md transition-colors ${
-                        isActive
-                          ? 'portal-nav-active font-label'
-                          : 'text-on-dark-muted hover:bg-white/10 hover:text-on-dark'
-                      }`
-                    }
-                  >
-                    {({ isActive }) => (
-                      <span className="flex items-center gap-3 min-w-0">
-                        <span
-                          aria-hidden="true"
-                          className={`material-symbols-outlined text-[18px] shrink-0 ${isActive ? 'material-symbols-filled text-sacred-gold' : ''}`}
-                        >
-                          {item.icon}
+                {navItems.map((item) => {
+                  const label = item.labelKey ? t(item.labelKey) : item.label;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      onClick={() => setSidebarOpen(false)}
+                      title={sidebarCollapsed ? label : undefined}
+                      aria-label={sidebarCollapsed ? label : undefined}
+                      className={({ isActive }) =>
+                        `relative flex items-center ${sidebarCollapsed ? 'lg:justify-center' : 'justify-between'} px-3 py-2 min-h-[44px] rounded-md transition-colors ${
+                          isActive
+                            ? 'portal-nav-active font-label'
+                            : 'text-on-dark-muted hover:bg-white/10 hover:text-on-dark'
+                        }`
+                      }
+                    >
+                      {({ isActive }) => (
+                        <span className="flex items-center gap-3 min-w-0">
+                          <PortalNavIcon name={item.icon} active={isActive} size={sidebarCollapsed ? 22 : 20} />
+                          {!sidebarCollapsed && <span className="leading-snug break-words">{label}</span>}
                         </span>
-                        {!sidebarCollapsed && <span className="leading-snug break-words">{item.label}</span>}
-                      </span>
-                    )}
-                  </NavLink>
-                ))}
+                      )}
+                    </NavLink>
+                  );
+                })}
               </div>
             ) : (
               NAV_GROUP_ORDER.map((grp, gIdx) => {
@@ -735,12 +788,7 @@ export default function PortalLayout({ children, darshan }) {
                         >
                           {({ isActive }) => (
                             <span className="flex items-center gap-3 min-w-0">
-                              <span
-                                aria-hidden="true"
-                                className={`material-symbols-outlined text-[19px] shrink-0 ${isActive ? 'material-symbols-filled text-sacred-gold' : ''}`}
-                              >
-                                {item.icon}
-                              </span>
+                              <PortalNavIcon name={item.icon} active={isActive} size={sidebarCollapsed ? 22 : 20} />
                               <span className={`${sidebarCollapsed ? 'lg:hidden' : ''} leading-snug break-words`}>
                                 {label}
                               </span>
@@ -765,37 +813,37 @@ export default function PortalLayout({ children, darshan }) {
                 <button
                   type="button"
                   onClick={() => navigate('/admin/overview')}
-                  className={`text-left px-2.5 py-2 min-h-[44px] rounded-md flex items-center gap-2 transition-colors ${
+                  className={`text-left px-2.5 py-2 min-h-[44px] rounded-md flex items-center gap-2.5 transition-colors ${
                     !isSuper ? 'portal-active-switcher font-semibold' : 'text-on-dark-muted hover:bg-white/10 hover:text-on-dark'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">temple_hindu</span>
+                  <PortalNavIcon name="temple_hindu" active={!isSuper} size={18} />
                   {t('portal.temple_admin')}
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate('/super/overview')}
-                  className={`text-left px-2.5 py-2 min-h-[44px] rounded-md flex items-center gap-2 transition-colors ${
+                  className={`text-left px-2.5 py-2 min-h-[44px] rounded-md flex items-center gap-2.5 transition-colors ${
                     isSuper ? 'portal-active-switcher font-semibold' : 'text-on-dark-muted hover:bg-white/10 hover:text-on-dark'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">shield_person</span>
+                  <PortalNavIcon name="shield_person" active={isSuper} size={18} />
                   {t('portal.super_admin')}
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate('/website')}
-                  className="text-left px-2.5 py-2 min-h-[44px] rounded-md flex items-center gap-2 text-on-dark-muted hover:bg-white/10 hover:text-on-dark transition-colors"
+                  className="text-left px-2.5 py-2 min-h-[44px] rounded-md flex items-center gap-2.5 text-on-dark-muted hover:bg-white/10 hover:text-on-dark transition-colors"
                 >
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">public</span>
+                  <PortalNavIcon name="public" size={18} />
                   {t('portal.public_website')}
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate('/bookings')}
-                  className="text-left px-2.5 py-2 min-h-[44px] rounded-md flex items-center gap-2 text-on-dark-muted hover:bg-white/10 hover:text-on-dark transition-colors"
+                  className="text-left px-2.5 py-2 min-h-[44px] rounded-md flex items-center gap-2.5 text-on-dark-muted hover:bg-white/10 hover:text-on-dark transition-colors"
                 >
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">smartphone</span>
+                  <PortalNavIcon name="smartphone" size={18} />
                   {t('portal.devotee_mobile')}
                 </button>
               </div>
@@ -823,21 +871,45 @@ export default function PortalLayout({ children, darshan }) {
           </div>
         </div>
 
-        {!sidebarCollapsed ? (
-          <div className="portal-sidebar-footer px-4 pt-3.5 pb-5">
-            <div className="text-label-sm font-label text-on-dark-muted">Timezone &amp; Currency</div>
-            <div className="text-label-md font-label text-on-dark mt-0.5 tabular-nums">IST (UTC+5:30) • ₹ INR</div>
+        <div className={`portal-sidebar-footer px-4 py-4 flex items-center ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
+          <div className="flex items-center gap-2 min-w-0">
+            <TempleOsMark />
+            <span className="portal-sidebar-powered text-label-sm font-label font-semibold truncate">
+              Powered by TempleOS
+            </span>
           </div>
-        ) : (
-          <div className="portal-sidebar-footer px-2 pt-3 pb-5 flex justify-center">
+        </div>
+        {sidebarCollapsed && (
+          <div className="portal-sidebar-footer hidden lg:flex px-2 pt-3 pb-5 flex-col items-center gap-1.5">
+            <TempleOsMark rail labelled />
             <button
               type="button"
-              onClick={() => navigate(isSuper ? '/super/settings' : '/admin/settings')}
-              title="Settings"
-              aria-label="Settings"
+              onClick={() =>
+                navigate(
+                  isSuper
+                    ? '/admin/overview'
+                    : PLATFORM_ROLES.includes(user?.role)
+                    ? '/super/overview'
+                    : '/website'
+                )
+              }
+              title={
+                isSuper
+                  ? `Switch to ${t('portal.temple_admin')}`
+                  : PLATFORM_ROLES.includes(user?.role)
+                  ? `Switch to ${t('portal.super_admin')}`
+                  : `Open ${t('portal.public_website')}`
+              }
+              aria-label={
+                isSuper
+                  ? `Switch to ${t('portal.temple_admin')}`
+                  : PLATFORM_ROLES.includes(user?.role)
+                  ? `Switch to ${t('portal.super_admin')}`
+                  : `Open ${t('portal.public_website')}`
+              }
               className="w-11 h-11 rounded-md text-on-dark-muted hover:bg-white/10 hover:text-on-dark flex items-center justify-center transition-colors"
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+              <PortalNavIcon name="portal_switch" size={20} />
             </button>
           </div>
         )}
@@ -845,37 +917,48 @@ export default function PortalLayout({ children, darshan }) {
 
       {/* Main Workspace */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="portal-header min-h-16 px-2 sm:px-5 lg:px-6 py-2 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-20">
-          {/* Zone 1: Quiet Left Brand (1 line, concise) */}
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink">
+        <header className="portal-header min-h-16 px-1.5 sm:px-5 lg:px-6 py-2 flex items-center justify-between gap-1 sm:gap-4 sticky top-0 z-20">
+          {/* Zone 1: Compact mobile temple identity (<lg); desktop header has no duplicate page title */}
+          <div className="flex lg:hidden items-center gap-1 sm:gap-2.5 min-w-0 flex-1 md:flex-initial">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden w-11 h-11 inline-flex items-center justify-center rounded-full text-text-primary hover:bg-surface-container shrink-0 transition-colors"
+              className="w-11 h-11 inline-flex items-center justify-center rounded-full text-text-primary hover:bg-surface-container shrink-0 transition-colors"
               aria-label={t('header.open_menu')}
               title={t('header.open_menu')}
             >
               <span className="material-symbols-outlined text-[22px]" aria-hidden="true">menu</span>
             </button>
-            <img
-              src={!isSuper && templeCfg?.branding?.logo_url ? templeCfg.branding.logo_url : '/images/asset_1.png'}
-              alt=""
-              className="hidden sm:block w-8 h-8 rounded-full object-cover shrink-0"
-            />
-            <span className="hidden sm:block font-display text-title-md text-text-primary truncate leading-tight max-w-[180px] lg:max-w-[220px] xl:max-w-[260px]">
-              {isSuper ? 'Global Trust Network' : templeCfg?.name || 'Sri Kapaleeshwarar Temple'}
-            </span>
+            <div className="flex items-center gap-1 sm:gap-2 min-w-0">
+              {templeLogoUrl ? (
+                <img
+                  src={templeLogoUrl}
+                  alt=""
+                  className="w-5 h-5 sm:w-7 sm:h-7 rounded-full object-cover shrink-0 border border-border"
+                />
+              ) : (
+                <span className="w-5 h-5 sm:w-7 sm:h-7 rounded-full portal-sidebar-logo flex items-center justify-center shrink-0" aria-hidden="true">
+                  <PortalNavIcon name={isSuper ? 'shield_person' : 'temple_hindu'} active size={14} />
+                </span>
+              )}
+              <span
+                title={isSuper ? t('portal.platform_console') : templeName}
+                className="font-display text-[13px] sm:text-title-md text-text-primary truncate leading-tight min-w-0"
+              >
+                {isSuper ? t('portal.platform_console') : templeName}
+              </span>
+            </div>
           </div>
 
-          {/* Zone 2: Center Soft Pill Search (md+) */}
-          <div className="flex-1 min-w-0 flex justify-center">
+          {/* Zone 2: Pill Search — left-aligned at desktop, centered in the middle band on tablets */}
+          <div className="hidden md:flex flex-1 min-w-0 items-center justify-center lg:justify-start">
             {!isSuper && user && (
               <button
                 type="button"
                 onClick={openSearchWithFocus}
                 aria-label="Global Search (Ctrl+K)"
                 title="Global Search (Ctrl+K)"
-                className="hidden md:flex items-center w-full max-w-xl h-11 px-4 gap-2.5 rounded-full bg-surface-container-low hover:bg-surface-container border border-border/80 text-body-md text-muted hover:text-ink transition-colors text-left"
+                className="hidden md:flex items-center flex-1 max-w-xl h-11 px-4 gap-2.5 rounded-full bg-surface-container-low hover:bg-surface-container border border-border/80 text-body-md text-muted hover:text-ink transition-colors text-left"
               >
                 <span className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">search</span>
                 <span className="flex-1 min-w-0 truncate">{t('header.search_placeholder')}</span>
@@ -887,7 +970,7 @@ export default function PortalLayout({ children, darshan }) {
           </div>
 
           {/* Zone 3: Calm Right Icon Utilities + Circular Avatar */}
-          <div ref={headerMenusRef} className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
+          <div ref={headerMenusRef} className="flex items-center gap-0 sm:gap-1.5 shrink-0">
             {!isSuper && user && (
               <button
                 type="button"
