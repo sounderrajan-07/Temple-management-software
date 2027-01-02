@@ -48,7 +48,7 @@
   border-radius: 10px;
   color: var(--muted);
   text-decoration: none;
-  font-size: 0.61rem;
+  font-size: 0.65rem;
   font-weight: 500;
   line-height: 1.2;
   text-align: center;
@@ -58,7 +58,7 @@
 
 @media (max-width: 359px) {
   .kovil-shell .sidebar-link {
-    font-size: 0.54rem;
+    font-size: 0.59rem;
   }
 }
 
@@ -150,7 +150,7 @@
     gap: 4px;
     min-height: 64px;
     padding: 8px 2px;
-    font-size: 0.65rem;
+    font-size: 0.7rem;
   }
 
   .kovil-shell .sidebar-link-icon {

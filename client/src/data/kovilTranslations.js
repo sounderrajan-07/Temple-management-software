@@ -467,7 +467,7 @@ export const KOVIL_TRANSLATIONS = {
 
     'nav.home': 'முகப்பு',
     'nav.sevas': 'சேவைகள்',
-    'nav.bookings': 'என் பதிவுகள்',
+    'nav.bookings': 'பதிவுகள்',
     'nav.donate': 'நன்கொடை',
     'nav.profile': 'சுயவிவரம்',
 
