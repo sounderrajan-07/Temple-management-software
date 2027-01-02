@@ -40,18 +40,26 @@ export default function KovilLayout({
   const mainRef = useRef(null);
   const didMountRef = useRef(false);
 
+  // Remember whatever data-theme attribute (value or absence) existed before
+  // mount and restore it verbatim on unmount.
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const root = document.documentElement;
+    const hadThemeAttr = root.hasAttribute('data-theme');
+    const prevTheme = root.getAttribute('data-theme');
+    return () => {
+      if (hadThemeAttr && prevTheme !== null) {
+        root.setAttribute('data-theme', prevTheme);
+      } else {
+        root.removeAttribute('data-theme');
+      }
+    };
+  }, []);
+
   // Scope Sandal / Temple Night strictly while KovilLayout is mounted.
   useEffect(() => {
     applyThemeToDocument(theme);
   }, [theme, applyThemeToDocument]);
-
-  useEffect(() => {
-    return () => {
-      if (typeof document !== 'undefined') {
-        document.documentElement.setAttribute('data-theme', 'sacred-ivory');
-      }
-    };
-  }, []);
 
   // Scroll to top & move focus to main landmark on route pathname change.
   useEffect(() => {

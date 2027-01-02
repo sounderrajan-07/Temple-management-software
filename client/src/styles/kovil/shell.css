@@ -1,0 +1,344 @@
+/* Kovil Seva Design System — Scoped Shell, Typography, Header & Footer */
+
+/* ---- Shell Root & Typography ---- */
+.kovil-shell {
+  --font-display: 'Fraunces Variable', 'Fraunces', 'Noto Serif Tamil', Georgia, serif;
+  --font-body: 'Anek Tamil Variable', 'Anek Tamil', 'Noto Serif Tamil', system-ui, sans-serif;
+  --sidebar-w: 0px;
+  --bottom-nav-h: 64px;
+  --header-h: 64px;
+
+  min-height: 100vh;
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--dot-color) 1.15px, transparent 1.15px);
+  background-size: 26px 26px;
+  color: var(--ink);
+  font-family: var(--font-body);
+  line-height: 1.55;
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+}
+
+@media (min-width: 768px) {
+  .kovil-shell {
+    --sidebar-w: 92px;
+    --header-h: 72px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell {
+    --sidebar-w: 220px;
+    --header-h: 76px;
+  }
+}
+
+.kovil-shell .font-display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+}
+
+.kovil-shell .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Mandatory Tamil Typography Rules ---- */
+html[lang='ta'] .kovil-shell,
+html[lang='ta'] .kovil-shell * {
+  letter-spacing: 0 !important;
+}
+
+html[lang='ta'] .kovil-shell {
+  overflow-wrap: break-word;
+  line-height: 1.62;
+}
+
+html[lang='ta'] .kovil-shell .font-display {
+  line-height: 1.28;
+}
+
+/* ---- Keyboard Focus Ring ---- */
+.kovil-shell :is(a, button, input, select, textarea, summary, [tabindex], .switch):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.kovil-shell :is(.maroon-panel, .site-footer) :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid #fff8e7;
+  outline-offset: 2px;
+}
+
+.kovil-shell #kovil-main:focus,
+.kovil-shell [data-focus-target]:focus {
+  outline: none;
+}
+
+/* ---- Skip Link ---- */
+.kovil-shell .skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 100;
+  min-height: 44px;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  background-color: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  text-decoration: none;
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-160%);
+  transition: transform 180ms ease;
+}
+
+.kovil-shell .skip-link:focus {
+  transform: translateY(0);
+}
+
+
+/* ---- Main Column Beside Fixed Rail / Above Mobile Bottom Bar ---- */
+.kovil-shell .kovil-body {
+  margin-left: 0;
+  padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px));
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .kovil-body {
+    margin-left: var(--sidebar-w);
+    padding-bottom: 0;
+  }
+}
+
+/* ---- Sticky Translucent Top Header (No Nav Links) ---- */
+.kovil-shell .app-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: var(--header-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 12px;
+  background-color: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .app-header {
+    padding: 0 28px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .app-header {
+    padding: 0 40px;
+  }
+}
+
+.kovil-shell .app-header-brand {
+  display: flex;
+  align-items: center;
+  min-width: 44px;
+  flex: 1 1 auto;
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .app-header-brand {
+    visibility: hidden;
+  }
+}
+
+.kovil-shell .app-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.kovil-shell .app-header .app-header-cta {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .app-header .app-header-cta {
+    display: inline-flex;
+  }
+}
+
+/* ---- Main Content Container ---- */
+.kovil-shell .kovil-main {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+
+.kovil-shell .page-shell {
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding: 1rem;
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .page-shell {
+    padding: 1.75rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .page-shell {
+    padding: 2.5rem;
+  }
+}
+
+/* ---- Desktop-Only Maroon Footer ---- */
+.kovil-shell .site-footer {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .site-footer {
+    display: block;
+    background: linear-gradient(145deg, #7a0c1e 0%, #560714 55%, #40050e 100%);
+    color: #fff8e7;
+    border-top: 4px solid #ffb400;
+    margin-top: auto;
+  }
+}
+
+.kovil-shell .site-footer-inner {
+  max-width: 1240px;
+  margin-inline: auto;
+  padding: 36px 40px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.kovil-shell .site-footer a {
+  color: #ffe8c2;
+  text-decoration: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kovil-shell .site-footer a:hover {
+  color: #ffb400;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* ---- Brand Mark ---- */
+.kovil-shell .kovil-brand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--ink);
+  text-decoration: none;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.kovil-shell .kovil-brand-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 14px 6px 14px 6px;
+  background: linear-gradient(145deg, #7a0c1e 0%, #560714 100%);
+  border: 1.5px solid #ffb400;
+  color: #ffb400;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+html[data-theme='night'] .kovil-shell .kovil-brand-badge {
+  background: linear-gradient(145deg, #3a1a12 0%, #24100a 100%);
+}
+
+.kovil-shell .kovil-brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.18;
+}
+
+.kovil-shell .kovil-brand-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.96rem;
+  color: var(--ink);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+
+.kovil-shell .kovil-brand-sub {
+  font-size: 0.72rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kovil-shell .kovil-brand-wordmark-desktop {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .kovil-brand-wordmark-desktop {
+    display: flex;
+  }
+}
+
+
+/* ---- Reduced Motion (Strictly Scoped) ---- */
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme='sandal'],
+  html[data-theme='night'] {
+    scroll-behavior: auto;
+  }
+
+  .kovil-shell,
+  .kovil-shell *,
+  .kovil-shell *::before,
+  .kovil-shell *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .kovil-shell .skeleton {
+    animation: none !important;
+  }
+
+  .kovil-shell details[open] .faq-plus {
+    transform: none !important;
+  }
+
+  .kovil-shell .temple-card:hover,
+  .kovil-shell .btn:hover {
+    transform: none !important;
+  }
+}

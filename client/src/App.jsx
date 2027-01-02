@@ -47,6 +47,9 @@ const AuditLogsPage = lazy(() => import('./pages/super-admin/AuditLogsPage'));
 const PublicWebsitePage = lazy(() => import('./pages/public/PublicWebsitePage'));
 const DevoteeMobilePage = lazy(() => import('./pages/public/DevoteeMobilePage'));
 const NotFoundPage = lazy(() => import('./pages/public/NotFoundPage'));
+const KovilPreviewPage = import.meta.env.DEV
+  ? lazy(() => import('./pages/public/KovilPreviewPage'))
+  : null;
 
 function RouteLoadingFallback() {
   return (
@@ -95,6 +98,9 @@ function AppRoutes() {
       <Route path="/website" element={<PublicWebsitePage />} />
       <Route path="/website/:slug" element={<PublicWebsitePage />} />
       <Route path="/mobile" element={<DevoteeMobilePage />} />
+      {import.meta.env.DEV && KovilPreviewPage && (
+        <Route path="/__kovil-preview" element={<KovilPreviewPage />} />
+      )}
 
       {/* Temple Admin Portal */}
       <Route path="/admin/overview" element={<PortalLayout darshan={darshan}><OverviewPage onDarshanUpdated={setDarshan} /></PortalLayout>} />

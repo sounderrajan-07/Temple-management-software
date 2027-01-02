@@ -1,0 +1,90 @@
+/* Kovil Seva Design System — Scoped Theme Tokens (Sandal & Temple Night) */
+
+/* ---- Theme A: Sandal (Light) ---- */
+html[data-theme='sandal'] {
+  color-scheme: light;
+  scroll-behavior: smooth;
+  scroll-padding-top: 92px;
+
+  --bg: #fff8e7;
+  --surface: #fffcf6;
+  --surface-2: #f8edd9;
+  --ink: #2a1810;
+  --muted: #6b4a3a;
+  --primary: #7a0c1e;
+  --primary-hover: #650a19;
+  --on-primary: #fff8e7;
+  --accent: #ffb400;
+  --accent-hover: #ffc22e;
+  --accent-ink: #2a1810;
+  --accent-soft: #fff1cc;
+  --border: #e7d4b8;
+  --border-strong: #a67f4b;
+  --focus: #0b4aa2;
+  --success: #1f5c3a;
+  --success-bg: #e7f3ea;
+  --on-success: #fff8e7;
+  --warning: #7a4d00;
+  --warning-bg: #fff1cc;
+  --danger: #9b1c1c;
+  --danger-bg: #fdecea;
+  --on-danger: #fff8e7;
+
+  --shadow-card: 0 2px 6px rgba(42, 24, 16, 0.05), 0 10px 24px -16px rgba(122, 12, 30, 0.16);
+  --shadow-card-hover: 0 6px 18px -6px rgba(42, 24, 16, 0.12), 0 16px 32px -18px rgba(122, 12, 30, 0.24);
+  --dot-color: rgba(122, 12, 30, 0.07);
+  --backdrop-color: rgba(42, 24, 16, 0.56);
+}
+
+/* ---- Theme B: Temple Night (Dark) ---- */
+html[data-theme='night'] {
+  color-scheme: dark;
+  scroll-behavior: smooth;
+  scroll-padding-top: 92px;
+
+  --bg: #160d0a;
+  --surface: #241610;
+  --surface-2: #2f1d15;
+  --ink: #fff8e7;
+  --muted: #e4cdb4;
+  --primary: #ffb400;
+  --primary-hover: #ffc633;
+  --on-primary: #2a1810;
+  --accent: #ffb400;
+  --accent-hover: #ffc633;
+  --accent-ink: #2a1810;
+  --accent-soft: #3a2712;
+  --border: #5a3a2c;
+  --border-strong: #966b55;
+  --focus: #ffe08a;
+  --success: #8ed6ae;
+  --success-bg: #16301f;
+  --on-success: #102418;
+  --warning: #ffd36b;
+  --warning-bg: #3a2712;
+  --danger: #ff9b8a;
+  --danger-bg: #3a1714;
+  --on-danger: #2a1810;
+
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.32), 0 12px 26px -16px rgba(0, 0, 0, 0.55);
+  --shadow-card-hover: 0 8px 22px -6px rgba(0, 0, 0, 0.48), 0 18px 34px -16px rgba(255, 180, 0, 0.14);
+  --dot-color: rgba(255, 180, 0, 0.065);
+  --backdrop-color: rgba(8, 4, 3, 0.72);
+}
+
+/* ---- Scoped Page Surface & Selection ---- */
+html[data-theme='sandal'] body,
+html[data-theme='night'] body {
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--dot-color) 1.15px, transparent 1.15px);
+  background-size: 26px 26px;
+  color: var(--ink);
+  font-family: 'Anek Tamil Variable', 'Anek Tamil', 'Noto Serif Tamil', system-ui, sans-serif;
+  caret-color: var(--primary);
+}
+
+html[data-theme='sandal'] ::selection,
+html[data-theme='night'] ::selection {
+  background-color: #ffb400;
+  color: #2a1810;
+}

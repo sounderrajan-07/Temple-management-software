@@ -1,0 +1,46 @@
+/* Kovil Seva Design System — Scoped Print Rules */
+
+/* ---- Print Styles (Strictly Scoped to .kovil-shell / .kovil-ticket) ---- */
+@media print {
+  html[data-theme='sandal'] body,
+  html[data-theme='night'] body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #1a1210 !important;
+  }
+
+  .kovil-shell {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #1a1210 !important;
+    min-height: auto !important;
+  }
+
+  .kovil-shell .app-sidebar,
+  .kovil-shell .app-header,
+  .kovil-shell .site-footer,
+  .kovil-shell .skip-link,
+  .kovil-shell .no-print {
+    display: none !important;
+  }
+
+  .kovil-shell .kovil-body {
+    margin-left: 0 !important;
+  }
+
+  .kovil-shell .page-shell {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  .kovil-shell .kovil-ticket,
+  .kovil-shell .kovil-ticket-print {
+    background: #ffffff !important;
+    color: #1a1210 !important;
+    border: 1.5px solid #7a0c1e !important;
+    border-radius: 10px !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
