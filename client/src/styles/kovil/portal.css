@@ -377,22 +377,135 @@ html[data-theme='night'] .kovil-portal .portal-sidebar {
   border-top: 1px solid rgba(255, 180, 0, 0.18);
 }
 
+/* ---- Sidebar Identity & TempleOS Footer Branding ---- */
+.kovil-portal .portal-templeos-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background-color: #ffb400;
+  color: #2a1810;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(255, 248, 231, 0.32);
+}
+
+.kovil-portal .portal-templeos-mark--rail {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+
+.kovil-portal .portal-sidebar-powered {
+  color: #f4d69b;
+}
+
 .kovil-portal .portal-nav-active {
   background-color: rgba(255, 248, 231, 0.14);
   color: #fff8e7;
   font-weight: 600;
 }
 
-.kovil-portal .portal-nav-active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 3px;
-  height: 24px;
-  border-radius: 0 3px 3px 0;
-  background-color: #ffb400;
+/* ---- Solid-Fill Layered Sidebar SVG Icons ---- */
+.kovil-portal .portal-nav-icon {
+  --portal-icon-cutout: #6d1624;
+  overflow: visible;
+  transform: scale(1);
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+html[data-theme='night'] .kovil-portal .portal-nav-icon {
+  --portal-icon-cutout: #2c1914;
+}
+
+.kovil-portal .portal-nav-icon .portal-icon-fill {
+  fill: #ffb400;
+  opacity: 0;
+  transition: opacity 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.kovil-portal .portal-nav-icon .portal-icon-highlight {
+  stroke: #fff3c4;
+  opacity: 0;
+  transition: opacity 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.kovil-portal .portal-nav-icon .portal-icon-stroke {
+  stroke: currentColor;
+  transition: stroke 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.kovil-portal .portal-nav-icon .portal-icon-cutout {
+  stroke: var(--portal-icon-cutout);
+  fill: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.kovil-portal .portal-nav-icon .portal-icon-cutout-fill {
+  fill: var(--portal-icon-cutout);
+  stroke: none;
+}
+
+.kovil-portal a:hover .portal-nav-icon:not(.is-active) .portal-icon-fill,
+.kovil-portal button:hover .portal-nav-icon:not(.is-active) .portal-icon-fill {
+  opacity: 0.16;
+}
+
+.kovil-portal .portal-nav-icon.is-active {
+  transform: scale(1.05);
+}
+
+.kovil-portal .portal-nav-icon.is-active .portal-icon-fill {
+  opacity: 1;
+}
+
+.kovil-portal .portal-nav-icon.is-active .portal-icon-highlight {
+  opacity: 0.35;
+}
+
+.kovil-portal .portal-nav-icon.is-active .portal-icon-stroke {
+  stroke: #ffb400;
+}
+
+.kovil-portal .portal-nav-icon.is-active .portal-icon-cutout {
+  opacity: 1;
+}
+
+.kovil-portal .portal-sidebar-logo .portal-nav-icon .portal-icon-fill,
+.kovil-portal .portal-active-switcher .portal-nav-icon .portal-icon-fill {
+  fill: #2a1810;
+  opacity: 0.16;
+}
+
+.kovil-portal .portal-sidebar-logo .portal-nav-icon .portal-icon-highlight,
+.kovil-portal .portal-active-switcher .portal-nav-icon .portal-icon-highlight {
+  stroke: #fff8e7;
+  opacity: 0.55;
+}
+
+.kovil-portal .portal-sidebar-logo .portal-nav-icon .portal-icon-stroke,
+.kovil-portal .portal-active-switcher .portal-nav-icon .portal-icon-stroke {
+  stroke: #2a1810;
+}
+
+.kovil-portal .portal-sidebar-logo .portal-nav-icon .portal-icon-cutout,
+.kovil-portal .portal-active-switcher .portal-nav-icon .portal-icon-cutout {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kovil-portal .portal-nav-icon,
+  .kovil-portal .portal-nav-icon .portal-icon-fill,
+  .kovil-portal .portal-nav-icon .portal-icon-highlight,
+  .kovil-portal .portal-nav-icon .portal-icon-stroke,
+  .kovil-portal .portal-nav-icon .portal-icon-cutout,
+  .kovil-portal .portal-nav-icon .portal-icon-cutout-fill {
+    transition: none !important;
+    transform: none !important;
+  }
 }
 
 /* ---- Sticky Translucent Header ---- */
@@ -489,6 +602,34 @@ html[data-theme='night'] .kovil-portal .bg-charcoal.text-white {
   color: #fff8e7 !important;
 }
 
+/* ---- Layout-Matched Loading Skeletons (Sandal & Temple Night) ---- */
+.kovil-portal .skeleton-shimmer {
+  background: linear-gradient(90deg, #efe0c6 25%, #f7ecda 50%, #efe0c6 75%);
+  background-size: 200% 100%;
+  animation: portalSkeletonShimmer 1.4s ease-in-out infinite;
+}
+
+html[data-theme='night'] .kovil-portal .skeleton-shimmer {
+  background: linear-gradient(90deg, #352219 25%, #442c21 50%, #352219 75%);
+  background-size: 200% 100%;
+}
+
+.kovil-portal .skeleton-shimmer-hero {
+  background: linear-gradient(90deg, rgba(255, 248, 231, 0.16) 25%, rgba(255, 248, 231, 0.34) 50%, rgba(255, 248, 231, 0.16) 75%);
+  background-size: 200% 100%;
+  animation: portalSkeletonShimmer 1.4s ease-in-out infinite;
+}
+
+html[data-theme='night'] .kovil-portal .skeleton-shimmer-hero {
+  background: linear-gradient(90deg, rgba(42, 24, 16, 0.14) 25%, rgba(42, 24, 16, 0.3) 50%, rgba(42, 24, 16, 0.14) 75%);
+  background-size: 200% 100%;
+}
+
+@keyframes portalSkeletonShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
 /* ---- Reduced Motion ---- */
 @media (prefers-reduced-motion: reduce) {
   .kovil-portal,
@@ -501,7 +642,8 @@ html[data-theme='night'] .kovil-portal .bg-charcoal.text-white {
     scroll-behavior: auto !important;
   }
 
-  .kovil-portal .skeleton-shimmer {
+  .kovil-portal .skeleton-shimmer,
+  .kovil-portal .skeleton-shimmer-hero {
     animation: none !important;
   }
 
