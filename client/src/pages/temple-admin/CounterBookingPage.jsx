@@ -356,8 +356,8 @@ export default function CounterBookingPage() {
             <button
               type="button"
               onClick={() => setModeTab('pos')}
-              className={`min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-pill text-label-md font-label font-semibold transition-colors ${
-                modeTab === 'pos' ? 'bg-primary text-on-dark' : 'text-muted hover:text-ink'
+              className={`min-h-[44px] px-3.5 py-1.5 rounded-pill text-label-md font-label font-semibold transition-colors ${
+                modeTab === 'pos' ? 'bg-primary text-on-primary' : 'text-muted hover:text-ink'
               }`}
             >
               Fast POS
@@ -365,8 +365,8 @@ export default function CounterBookingPage() {
             <button
               type="button"
               onClick={() => setModeTab('dayclose')}
-              className={`min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-pill text-label-md font-label font-semibold transition-colors ${
-                modeTab === 'dayclose' ? 'bg-primary text-on-dark' : 'text-muted hover:text-ink'
+              className={`min-h-[44px] px-3.5 py-1.5 rounded-pill text-label-md font-label font-semibold transition-colors ${
+                modeTab === 'dayclose' ? 'bg-primary text-on-primary' : 'text-muted hover:text-ink'
               }`}
             >
               Shift Close
@@ -380,7 +380,7 @@ export default function CounterBookingPage() {
               value={scanCode}
               onChange={(e) => setScanCode(e.target.value)}
               placeholder="Scan / Code (BK-…)"
-              className="min-h-[44px] sm:min-h-[38px] w-44 sm:w-48 px-3 py-1 rounded-pill border border-border bg-surface font-mono text-label-md text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="min-h-[44px] w-44 sm:w-48 px-3 py-1 rounded-pill border border-border bg-surface font-mono text-label-md text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
             />
             <Button type="submit" variant="outline" size="sm" icon="qr_code_scanner">
               Lookup
@@ -404,7 +404,7 @@ export default function CounterBookingPage() {
               key={b.id}
               type="button"
               onClick={() => resumeBill(b)}
-              className="min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded-full bg-surface-container-lowest border border-outline text-label-sm font-label hover:bg-primary-container"
+              className="min-h-[44px] px-3 py-1 rounded-full bg-surface-container-lowest border border-outline text-label-sm font-label hover:bg-primary-container"
             >
               Resume: {b.label}
             </button>
@@ -419,7 +419,7 @@ export default function CounterBookingPage() {
             receipt.booking.status === 'pending' || receipt.booking.status === 'waitlist'
               ? 'bg-status-review-bg border-status-review/30'
               : 'bg-status-confirmed-bg border-status-confirmed/30'
-          } ${printMode === 'thermal' ? 'print:max-w-[80mm] print:text-xs' : 'print:w-full'}`}
+          } ${printMode === 'thermal' ? 'thermal-receipt-print print:max-w-[80mm] print:text-xs' : 'a4-receipt-print print:w-full'}`}
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -471,7 +471,7 @@ export default function CounterBookingPage() {
                 )}`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-DEFAULT bg-status-confirmed text-white font-label text-label-md font-semibold"
+                className="inline-flex items-center min-h-[44px] gap-1.5 px-3.5 py-1.5 rounded-DEFAULT bg-status-confirmed text-on-status-confirmed font-label text-label-md font-semibold"
               >
                 <span className="material-symbols-outlined text-[16px]">chat</span>
                 WhatsApp
@@ -487,7 +487,7 @@ export default function CounterBookingPage() {
       {modeTab === 'pos' ? (
         <form id="counter-pos-form" onSubmit={handleConfirmBooking} className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 print:hidden">
           {/* Step 1: Recent / Repeat Devotees + Quick Add */}
-          <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-4 sm:p-5 shadow-card flex flex-col gap-3">
+          <section className="portal-card p-4 sm:p-5 flex flex-col gap-3">
             <h2 className="font-title text-title-lg text-on-surface">{t('counter.step1')}</h2>
 
             {/* 1-Tap Repeat Devotee Chips */}
@@ -500,7 +500,7 @@ export default function CounterBookingPage() {
                     setSelectedDevotee(d);
                     setErrors((prev) => ({ ...prev, full_name: undefined, phone: undefined }));
                   }}
-                  className={`px-2.5 py-1.5 rounded-full text-label-sm font-label border transition-colors ${
+                  className={`min-h-[44px] px-3 py-1.5 rounded-full text-label-sm font-label border transition-colors ${
                     selectedDevotee.id === d.id
                       ? 'bg-primary text-on-primary border-primary'
                       : 'bg-surface-container-low border-outline-variant text-on-surface hover:bg-primary-container/50'
@@ -545,7 +545,7 @@ export default function CounterBookingPage() {
                   type="text"
                   value={selectedDevotee.full_name}
                   onChange={(e) => setSelectedDevotee({ ...selectedDevotee, id: null, full_name: e.target.value })}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                   required
                 />
               </FormField>
@@ -554,7 +554,7 @@ export default function CounterBookingPage() {
                   type="tel"
                   value={selectedDevotee.phone}
                   onChange={(e) => setSelectedDevotee({ ...selectedDevotee, phone: e.target.value })}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                   required
                 />
               </FormField>
@@ -564,7 +564,7 @@ export default function CounterBookingPage() {
                     type="text"
                     value={selectedDevotee.gotra || ''}
                     onChange={(e) => setSelectedDevotee({ ...selectedDevotee, gotra: e.target.value })}
-                    className="w-full min-h-[44px] sm:min-h-[40px] px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md"
+                    className="w-full min-h-[44px] px-2.5 py-1.5 rounded-DEFAULT border border-outline bg-surface text-ink text-label-md"
                   />
                 </FormField>
                 <FormField label={t('counter.nakshatra')}>
@@ -572,7 +572,7 @@ export default function CounterBookingPage() {
                     type="text"
                     value={selectedDevotee.nakshatra || ''}
                     onChange={(e) => setSelectedDevotee({ ...selectedDevotee, nakshatra: e.target.value })}
-                    className="w-full min-h-[44px] sm:min-h-[40px] px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md"
+                    className="w-full min-h-[44px] px-2.5 py-1.5 rounded-DEFAULT border border-outline bg-surface text-ink text-label-md"
                   />
                 </FormField>
                 <FormField label="Rashi">
@@ -580,7 +580,7 @@ export default function CounterBookingPage() {
                     type="text"
                     value={selectedDevotee.rashi || ''}
                     onChange={(e) => setSelectedDevotee({ ...selectedDevotee, rashi: e.target.value })}
-                    className="w-full min-h-[44px] sm:min-h-[40px] px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md"
+                    className="w-full min-h-[44px] px-2.5 py-1.5 rounded-DEFAULT border border-outline bg-surface text-ink text-label-md"
                   />
                 </FormField>
               </div>
@@ -588,7 +588,7 @@ export default function CounterBookingPage() {
           </section>
 
           {/* Step 2: Favourites + Service Grid + Live Slot Capacity */}
-          <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-4 sm:p-5 shadow-card flex flex-col gap-3">
+          <section className="portal-card p-4 sm:p-5 flex flex-col gap-3">
             <h2 className="font-title text-title-lg text-on-surface">{t('counter.step2')}</h2>
             <input
               ref={serviceSearchRef}
@@ -623,7 +623,7 @@ export default function CounterBookingPage() {
                       type="button"
                       onClick={() => toggleFav(s.id)}
                       aria-label={isFav ? `Remove ${s.name} from favourites` : `Add ${s.name} to favourites`}
-                      className={`p-1 rounded shrink-0 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 ${isFav ? 'text-tertiary' : active ? 'text-on-primary/70' : 'text-on-surface-variant'}`}
+                      className={`p-1 rounded shrink-0 min-h-[44px] min-w-[44px] inline-flex items-center justify-center ${isFav ? (active ? 'text-on-primary' : 'text-accent-text') : active ? 'text-on-primary/80' : 'text-on-surface-variant'}`}
                       title="Toggle favourite"
                     >
                       <span className="material-symbols-outlined text-[18px]">{isFav ? 'star' : 'star_border'}</span>
@@ -635,7 +635,7 @@ export default function CounterBookingPage() {
                         const slots = Array.isArray(s.schedule_slots) ? s.schedule_slots : ['07:00 AM'];
                         setTimeSlot(slots[0] || '07:00 AM');
                       }}
-                      className="flex-1 text-left flex justify-between items-center gap-2 min-w-0"
+                      className="flex-1 min-h-[44px] text-left flex justify-between items-center gap-2 min-w-0"
                     >
                       <div className="min-w-0">
                         <div className="font-label text-label-md font-semibold truncate">{s.name}</div>
@@ -650,7 +650,7 @@ export default function CounterBookingPage() {
               })}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-outline-variant">
+            <div className="grid grid-cols-1 gap-3 pt-2 border-t border-outline-variant">
               <IstDateInput
                 label={t('counter.date')}
                 value={bookingDate}
@@ -687,7 +687,7 @@ export default function CounterBookingPage() {
                   <button
                     type="button"
                     onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                    className="px-3 py-2 bg-surface-container-low hover:bg-surface-container font-bold"
+                    className="min-h-[44px] min-w-[44px] px-3 py-2 bg-surface-container-low hover:bg-surface-container font-bold"
                   >
                     −
                   </button>
@@ -695,7 +695,7 @@ export default function CounterBookingPage() {
                   <button
                     type="button"
                     onClick={() => setQuantity((q) => q + 1)}
-                    className="px-3 py-2 bg-surface-container-low hover:bg-surface-container font-bold"
+                    className="min-h-[44px] min-w-[44px] px-3 py-2 bg-surface-container-low hover:bg-surface-container font-bold"
                   >
                     +
                   </button>
@@ -707,14 +707,14 @@ export default function CounterBookingPage() {
                   placeholder="Optional names..."
                   value={familyNote}
                   onChange={(e) => setFamilyNote(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline text-label-md"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink text-label-md"
                 />
               </FormField>
             </div>
           </section>
 
           {/* Step 3: Payment (incl Split & Discount) + Confirm */}
-          <section className="md:col-span-2 xl:col-span-1 bg-surface-container-lowest border border-outline-variant rounded-md p-4 sm:p-5 shadow-card flex flex-col justify-between gap-4">
+          <section className="md:col-span-2 xl:col-span-1 portal-card p-4 sm:p-5 flex flex-col justify-between gap-4">
             <div className="flex flex-col gap-3">
               <h2 className="font-title text-title-lg text-on-surface">{t('counter.step3')}</h2>
 
@@ -746,7 +746,7 @@ export default function CounterBookingPage() {
                         min="0"
                         value={splitAmounts[k]}
                         onChange={(e) => setSplitAmounts({ ...splitAmounts, [k]: Number(e.target.value) })}
-                        className="w-full min-h-[44px] sm:min-h-[36px] px-2 py-1 rounded border border-outline bg-surface-container-lowest tabular-nums text-label-md"
+                        className="w-full min-h-[44px] px-2 py-1 rounded border border-outline bg-surface-container-lowest tabular-nums text-label-md"
                       />
                     </FormField>
                   ))}
@@ -762,7 +762,7 @@ export default function CounterBookingPage() {
                       value={discountAmount}
                       onChange={(e) => setDiscountAmount(Number(e.target.value))}
                       disabled
-                      className="w-full min-h-[44px] sm:min-h-[40px] px-2.5 py-1.5 rounded-DEFAULT border border-outline tabular-nums cursor-not-allowed bg-surface-container-low"
+                      className="w-full min-h-[44px] px-2.5 py-1.5 rounded-DEFAULT border border-outline tabular-nums cursor-not-allowed bg-surface-container-low"
                     />
                   </FormField>
                   <FormField label="Reason">
@@ -772,7 +772,7 @@ export default function CounterBookingPage() {
                       value={discountReason}
                       onChange={(e) => setDiscountReason(e.target.value)}
                       disabled
-                      className="w-full min-h-[44px] sm:min-h-[40px] px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md cursor-not-allowed bg-surface-container-low"
+                      className="w-full min-h-[44px] px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md cursor-not-allowed bg-surface-container-low"
                     />
                   </FormField>
                 </div>
@@ -814,7 +814,7 @@ export default function CounterBookingPage() {
       ) : (
         /* Shift Close & Exception Approval Screen */
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          <section className="xl:col-span-8 bg-surface border border-border rounded-md p-5 sm:p-6 shadow-card">
+          <section className="xl:col-span-8 portal-card p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border mb-5">
               <div>
                 <p className="font-serif text-subheading-accent text-accent-text">Daily drawer reconciliation</p>
@@ -828,7 +828,7 @@ export default function CounterBookingPage() {
                 aria-label="Shift close date"
                 value={dayCloseDate}
                 onChange={(e) => setDayCloseDate(e.target.value)}
-                className="min-h-[44px] sm:min-h-[40px] px-3 py-1.5 rounded-sm border border-border bg-surface tabular-nums text-ink"
+                className="min-h-[44px] px-3 py-1.5 rounded-sm border border-border bg-surface tabular-nums text-ink"
               />
             </div>
 
@@ -848,9 +848,9 @@ export default function CounterBookingPage() {
                     <div className="text-label-sm text-muted">Expected Card</div>
                     <div className="tabular-nums text-title-lg font-bold text-ink mt-1">{formatINR(dayCloseData.expectedCard)}</div>
                   </div>
-                  <div className="p-3.5 rounded-md bg-primary text-on-dark border border-primary">
-                    <div className="text-label-sm text-on-dark-muted">Total Expected</div>
-                    <div className="tabular-nums text-title-lg font-bold text-on-dark mt-1">{formatINR(dayCloseData.totalExpected)}</div>
+                  <div className="p-3.5 rounded-md bg-primary text-on-primary border border-primary">
+                    <div className="text-label-sm text-on-primary/85">Total Expected</div>
+                    <div className="tabular-nums text-title-lg font-bold text-on-primary mt-1">{formatINR(dayCloseData.totalExpected)}</div>
                   </div>
                 </div>
 
@@ -986,7 +986,7 @@ export default function CounterBookingPage() {
           </section>
 
           {/* Exception approval queue */}
-          <aside className="xl:col-span-4 bg-surface border border-border rounded-md p-5 shadow-card flex flex-col gap-4">
+          <aside className="xl:col-span-4 portal-card p-5 flex flex-col gap-4">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="font-serif text-subheading-accent text-accent-text">Maker ≠ checker</p>

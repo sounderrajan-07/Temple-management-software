@@ -202,7 +202,7 @@ export default function BookingCalendarPage() {
               key={v.id}
               type="button"
               onClick={() => setViewMode(v.id)}
-              className={`min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-[6px] text-label-md font-label font-semibold ${
+              className={`min-h-[44px] px-3 py-1.5 rounded-[6px] text-label-md font-label font-semibold ${
                 viewMode === v.id ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
               }`}
             >
@@ -213,27 +213,27 @@ export default function BookingCalendarPage() {
       </div>
 
       {/* Filters Bar */}
-      <section className="bg-surface border border-border rounded-md p-3.5 shadow-card flex flex-wrap items-center gap-2.5">
+      <section className="portal-card p-3.5 flex flex-wrap items-center gap-2.5">
         <input
           type="text"
           aria-label="Search bookings by code, devotee, or phone"
           placeholder="Search code, devotee, phone…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          className="min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-sm border border-outline bg-surface text-label-md w-full sm:w-64"
+          className="min-h-[44px] px-3 py-1.5 rounded-sm border border-outline bg-surface text-label-md w-full sm:w-64"
         />
         <input
           type="date"
           aria-label="Filter by date"
           value={dateFilter}
           onChange={(e) => setDateFilter(e.target.value)}
-          className="min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-sm border border-outline bg-surface text-label-md tabular-nums"
+          className="min-h-[44px] px-2.5 py-1.5 rounded-sm border border-outline bg-surface text-label-md tabular-nums"
         />
         <select
           aria-label="Filter by booking status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-DEFAULT border border-outline bg-surface-container-lowest text-label-md"
+          className="min-h-[44px] px-2.5 py-1.5 rounded-DEFAULT border border-outline bg-surface-container-lowest text-label-md"
         >
           <option value="all">All Statuses</option>
           <option value="confirmed">Confirmed</option>
@@ -247,7 +247,7 @@ export default function BookingCalendarPage() {
           aria-label="Filter by pooja or seva"
           value={serviceFilter}
           onChange={(e) => setServiceFilter(e.target.value)}
-          className="min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-DEFAULT border border-outline bg-surface-container-lowest text-label-md"
+          className="min-h-[44px] px-2.5 py-1.5 rounded-DEFAULT border border-outline bg-surface-container-lowest text-label-md"
         >
           <option value="all">All Poojas</option>
           {services.map((s) => (
@@ -258,7 +258,7 @@ export default function BookingCalendarPage() {
           aria-label="Filter by priest"
           value={priestFilter}
           onChange={(e) => setPriestFilter(e.target.value)}
-          className="min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-DEFAULT border border-outline bg-surface-container-lowest text-label-md"
+          className="min-h-[44px] px-2.5 py-1.5 rounded-DEFAULT border border-outline bg-surface-container-lowest text-label-md"
         >
           <option value="all">All Priests</option>
           {priests.map((p) => (
@@ -269,7 +269,7 @@ export default function BookingCalendarPage() {
           aria-label="Filter by payment mode"
           value={paymentFilter}
           onChange={(e) => setPaymentFilter(e.target.value)}
-          className="min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-DEFAULT border border-outline bg-surface-container-lowest text-label-md"
+          className="min-h-[44px] px-2.5 py-1.5 rounded-DEFAULT border border-outline bg-surface-container-lowest text-label-md"
         >
           <option value="all">All Modes</option>
           <option value="UPI">UPI</option>
@@ -281,7 +281,7 @@ export default function BookingCalendarPage() {
           aria-label="Filter by booking channel"
           value={channelFilter}
           onChange={(e) => setChannelFilter(e.target.value)}
-          className="min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-DEFAULT border border-outline bg-surface-container-lowest text-label-md"
+          className="min-h-[44px] px-2.5 py-1.5 rounded-DEFAULT border border-outline bg-surface-container-lowest text-label-md"
         >
           <option value="all">All Channels</option>
           <option value="counter">Counter</option>
@@ -310,7 +310,7 @@ export default function BookingCalendarPage() {
       )}
 
       {viewMode === 'calendar' ? (
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card flex flex-col gap-4">
+        <section className="portal-card p-5 flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-title text-title-lg">Schedule Calendar</h2>
             <div className="flex gap-1">
@@ -319,7 +319,7 @@ export default function BookingCalendarPage() {
                   key={g}
                   type="button"
                   onClick={() => setCalGranularity(g)}
-                  className={`min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded text-label-sm capitalize ${
+                  className={`min-h-[44px] px-3 py-1 rounded text-label-sm capitalize ${
                     calGranularity === g ? 'bg-primary text-on-primary' : 'bg-surface-container-low text-on-surface-variant'
                   }`}
                 >
@@ -363,7 +363,7 @@ export default function BookingCalendarPage() {
           )}
         </section>
       ) : (
-        <section className="w-full max-w-full min-w-0 bg-surface-container-lowest border border-outline-variant rounded-md shadow-card overflow-hidden">
+        <section className="w-full max-w-full min-w-0 portal-card overflow-hidden">
           {filteredBookings.length === 0 ? (
             <div className="p-4">
               <EmptyState
@@ -381,10 +381,10 @@ export default function BookingCalendarPage() {
               tabIndex={0}
               className="overflow-x-auto w-full max-w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
             >
-              <table className="w-full min-w-[980px] text-left text-body-md">
+              <table className="w-full min-w-[780px] text-left text-body-md">
                 <thead className="bg-surface-container text-label-md text-on-surface-variant border-b border-outline-variant">
                   <tr>
-                    <th className="px-4 py-3 w-8">
+                    <th className="px-3 py-3 w-8">
                       <input
                         type="checkbox"
                         aria-label="Select all bookings matching filters"
@@ -392,19 +392,19 @@ export default function BookingCalendarPage() {
                         onChange={(e) => setSelectedIds(e.target.checked ? filteredBookings.map((b) => b.id) : [])}
                       />
                     </th>
-                    <th className="px-4 py-3 whitespace-nowrap">Code</th>
-                    <th className="px-4 py-3 min-w-[220px]">Pooja / Devotee</th>
-                    <th className="px-4 py-3 whitespace-nowrap">Date &amp; Slot</th>
-                    <th className="px-4 py-3 whitespace-nowrap">Priest</th>
-                    <th className="px-4 py-3 whitespace-nowrap">Amount</th>
-                    <th className="px-4 py-3 whitespace-nowrap">Status</th>
-                    <th className="px-4 py-3 text-right whitespace-nowrap">Actions</th>
+                    <th className="px-3 py-3 whitespace-nowrap">Code</th>
+                    <th className="px-3 py-3 min-w-[170px]">Pooja / Devotee</th>
+                    <th className="px-3 py-3 whitespace-nowrap">Date &amp; Slot</th>
+                    <th className="px-3 py-3 whitespace-nowrap">Priest</th>
+                    <th className="px-3 py-3 whitespace-nowrap">Amount</th>
+                    <th className="px-3 py-3 whitespace-nowrap">Status</th>
+                    <th className="px-3 py-3 text-right whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-outline-variant">
                   {filteredBookings.map((b) => (
                     <tr key={b.id} className="hover:bg-primary-container/20">
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-3">
                         <input
                           type="checkbox"
                           aria-label={`Select booking ${b.booking_code}`}
@@ -416,28 +416,28 @@ export default function BookingCalendarPage() {
                           }
                         />
                       </td>
-                      <td className="px-4 py-3 font-mono text-label-sm font-semibold text-primary whitespace-nowrap">
+                      <td className="px-3 py-3 font-mono text-label-sm font-semibold text-primary whitespace-nowrap">
                         {b.booking_code}
                       </td>
-                      <td className="px-4 py-3 min-w-[220px]">
+                      <td className="px-3 py-3 min-w-[170px]">
                         <div className="font-medium text-on-surface">{b.service_name}</div>
                         <div className="text-label-sm text-on-surface-variant">{b.devotee_name} • {b.devotee_phone}</div>
                       </td>
-                      <td className="px-4 py-3 tabular-nums text-label-md whitespace-nowrap">
+                      <td className="px-3 py-3 tabular-nums text-label-md whitespace-nowrap">
                         {new Date(b.booking_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })} • {b.time_slot}
                       </td>
-                      <td className="px-4 py-3 text-label-md whitespace-nowrap">{b.priest_name}</td>
-                      <td className="px-4 py-3 tabular-nums font-semibold whitespace-nowrap">
+                      <td className="px-3 py-3 text-label-md whitespace-nowrap">{b.priest_name}</td>
+                      <td className="px-3 py-3 tabular-nums font-semibold whitespace-nowrap">
                         {formatINR(b.amount)} <span className="text-label-sm font-normal text-on-surface-variant">({b.payment_mode})</span>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-3">
                         <StatusBadge status={b.status} />
                       </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        <div className="inline-flex gap-1.5">
+                      <td className="px-3 py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex flex-wrap justify-end gap-1.5">
                           {b.status === 'pending' && (
                             <Button size="sm" variant="primary" onClick={() => updateStatus(b.id, 'confirmed')}>
-                              Confirm Offline-Paid
+                              Confirm Paid
                             </Button>
                           )}
                           <Button size="sm" variant="outline" onClick={() => openDrawer(b)}>
@@ -490,7 +490,7 @@ export default function BookingCalendarPage() {
                     type="text"
                     value={priestDraft}
                     onChange={(e) => setPriestDraft(e.target.value)}
-                    className="flex-1 min-h-[44px] sm:min-h-[38px] px-3 py-1 rounded-DEFAULT border border-outline"
+                    className="flex-1 min-h-[44px] px-3 py-1 rounded-DEFAULT border border-outline bg-surface text-ink"
                   />
                   <Button size="sm" variant="outline" onClick={handleAssignPriest}>Save</Button>
                 </div>
@@ -505,14 +505,14 @@ export default function BookingCalendarPage() {
                   aria-label="Reschedule date"
                   value={rescheduleForm.booking_date}
                   onChange={(e) => setRescheduleForm({ ...rescheduleForm, booking_date: e.target.value })}
-                  className="min-h-[44px] sm:min-h-[38px] px-2.5 py-1 rounded-DEFAULT border border-outline tabular-nums"
+                  className="min-h-[44px] px-2.5 py-1 rounded-DEFAULT border border-outline bg-surface text-ink tabular-nums"
                 />
                 <input
                   type="text"
                   aria-label="Reschedule time slot"
                   value={rescheduleForm.time_slot}
                   onChange={(e) => setRescheduleForm({ ...rescheduleForm, time_slot: e.target.value })}
-                  className="min-h-[44px] sm:min-h-[38px] px-2.5 py-1 rounded-DEFAULT border border-outline"
+                  className="min-h-[44px] px-2.5 py-1 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </div>
               <Button type="submit" size="sm" variant="outline">Reschedule Booking</Button>
@@ -530,7 +530,7 @@ export default function BookingCalendarPage() {
               min="0"
               value={refundForm.refund_amount}
               onChange={(e) => setRefundForm({ ...refundForm, refund_amount: Number(e.target.value) })}
-              className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
+              className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink tabular-nums"
             />
           </FormField>
           <FormField label="Cancellation Reason">
@@ -539,7 +539,7 @@ export default function BookingCalendarPage() {
               value={refundForm.refund_reason}
               onChange={(e) => setRefundForm({ ...refundForm, refund_reason: e.target.value })}
               placeholder="Devotee requested cancellation"
-              className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+              className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
             />
           </FormField>
           <div className="flex justify-end gap-2 mt-2">

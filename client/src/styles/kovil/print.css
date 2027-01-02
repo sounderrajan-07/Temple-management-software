@@ -43,4 +43,54 @@
     break-inside: avoid;
     page-break-inside: avoid;
   }
+
+  /* ---- Night-mode-safe Counter 80mm Thermal & A4 Receipts ---- */
+  .kovil-portal .thermal-receipt-print,
+  .kovil-portal .a4-receipt-print {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #111111 !important;
+    border: 1px dashed #111111 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    padding: 4mm !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .kovil-portal .thermal-receipt-print {
+    width: 80mm !important;
+    max-width: 80mm !important;
+    font-size: 11px !important;
+    line-height: 1.35 !important;
+  }
+
+  .kovil-portal .a4-receipt-print {
+    width: 100% !important;
+    max-width: none !important;
+    border-style: solid !important;
+    border-color: #1a1210 !important;
+  }
+
+  .kovil-portal .thermal-receipt-print *,
+  .kovil-portal .a4-receipt-print * {
+    color: #111111 !important;
+    background: transparent !important;
+    border-color: #111111 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  .kovil-portal .portal-no-print,
+  html[data-theme='sandal'] [aria-live='polite'].fixed,
+  html[data-theme='night'] [aria-live='polite'].fixed {
+    display: none !important;
+  }
+
+  .kovil-portal .portal-card {
+    background: #ffffff !important;
+    border-color: #d1c7b8 !important;
+    box-shadow: none !important;
+  }
 }

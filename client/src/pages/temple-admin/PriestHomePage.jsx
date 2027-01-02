@@ -77,7 +77,7 @@ export default function PriestHomePage() {
               type="button"
               aria-pressed={range === 'today'}
               onClick={() => setRange('today')}
-              className={`inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-sm text-label-md font-label ${range === 'today' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'}`}
+              className={`inline-flex items-center justify-center min-h-[44px] px-3 py-1.5 rounded-sm text-label-md font-label ${range === 'today' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'}`}
             >
               {lang === 'ta' ? 'இன்று' : 'Today'}
             </button>
@@ -85,7 +85,7 @@ export default function PriestHomePage() {
               type="button"
               aria-pressed={range === 'week'}
               onClick={() => setRange('week')}
-              className={`inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-sm text-label-md font-label ${range === 'week' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'}`}
+              className={`inline-flex items-center justify-center min-h-[44px] px-3 py-1.5 rounded-sm text-label-md font-label ${range === 'week' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'}`}
             >
               {lang === 'ta' ? 'இந்த வாரம்' : 'Week View'}
             </button>
@@ -97,13 +97,13 @@ export default function PriestHomePage() {
       </div>
 
       {showLeave && (
-        <form onSubmit={submitLeave} className="p-4 rounded-md bg-surface-container-lowest border border-outline-variant grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+        <form onSubmit={submitLeave} className="portal-card p-4 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
           <FormField label="Date" required>
             <input
               type="date"
               value={leaveForm.shift_date}
               onChange={(e) => setLeaveForm({ ...leaveForm, shift_date: e.target.value })}
-              className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded border border-outline tabular-nums"
+              className="w-full min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink tabular-nums"
               required
             />
           </FormField>
@@ -111,7 +111,7 @@ export default function PriestHomePage() {
             <select
               value={leaveForm.substitute_name}
               onChange={(e) => setLeaveForm({ ...leaveForm, substitute_name: e.target.value })}
-              className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded border border-outline bg-surface-container-lowest"
+              className="w-full min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink"
             >
               <option value="">Auto-assign</option>
               {substitutePriests.map((p) => (
@@ -125,7 +125,7 @@ export default function PriestHomePage() {
               placeholder="Reason"
               value={leaveForm.reason}
               onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })}
-              className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded border border-outline"
+              className="w-full min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink"
               required
             />
           </FormField>
@@ -153,7 +153,7 @@ export default function PriestHomePage() {
             const checklist = p.prep_checklist || {};
             const sStatus = p.sanctum_status || 'queued';
             return (
-              <div key={p.id} className="rounded-md border border-outline-variant bg-surface-container-lowest p-5 shadow-card flex flex-col gap-4">
+              <div key={p.id} className="portal-card p-5 flex flex-col gap-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <div className="text-label-sm text-primary-text font-semibold flex flex-wrap items-center gap-x-1.5">
@@ -192,7 +192,7 @@ export default function PriestHomePage() {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {PREP_ITEMS.map((item) => (
-                      <label key={item.key} className="flex items-center gap-2 min-h-[44px] sm:min-h-[36px] p-2 rounded bg-surface-container-low border border-outline-variant cursor-pointer text-label-md">
+                      <label key={item.key} className="flex items-center gap-2 min-h-[44px] p-2.5 rounded bg-surface-container-low border border-outline-variant cursor-pointer text-label-md">
                         <input
                           type="checkbox"
                           checked={Boolean(checklist[item.key])}
@@ -230,7 +230,7 @@ export default function PriestHomePage() {
 
       {/* Open Sankalpa Queries */}
       {openQueries.length > 0 && (
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+        <section className="portal-card p-5">
           <h2 className="font-title text-title-lg mb-3">Open Sankalpa Queries ({openQueries.length})</h2>
           <div className="flex flex-col gap-2">
             {openQueries.map((q) => (

@@ -120,7 +120,7 @@ export default function CounterHomePage() {
   return (
     <div className="flex flex-col gap-6 animate-page-enter">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div>
           <p className="font-serif text-subheading-accent text-accent-text">Fast counter seva</p>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -143,8 +143,8 @@ export default function CounterHomePage() {
             type="button"
             aria-pressed={trainingMode}
             onClick={() => setTrainingMode((v) => !v)}
-            className={`inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-pill border text-label-md font-label transition-colors ${
-              trainingMode ? 'bg-primary text-on-dark border-primary' : 'bg-surface border-border text-ink hover:bg-canvas'
+            className={`inline-flex items-center justify-center min-h-[44px] px-3.5 py-1.5 rounded-pill border text-label-md font-label transition-colors ${
+              trainingMode ? 'bg-primary text-on-primary border-primary' : 'bg-surface border-border text-ink hover:bg-canvas'
             }`}
           >
             {trainingMode ? 'Training Timer ON' : 'Training Timer OFF'}
@@ -153,20 +153,20 @@ export default function CounterHomePage() {
             type="button"
             aria-pressed={crowdMode}
             onClick={() => setCrowdMode((v) => !v)}
-            className={`inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-pill border text-label-md font-label transition-colors ${
+            className={`inline-flex items-center justify-center min-h-[44px] px-3.5 py-1.5 rounded-pill border text-label-md font-label transition-colors ${
               crowdMode ? 'bg-status-pending-bg text-status-pending border-status-pending/40' : 'bg-surface border-border text-ink hover:bg-canvas'
             }`}
           >
             {crowdMode ? 'Festival Crowd Mode ON' : 'Festival Crowd Mode'}
           </button>
-          <Link to="/admin/counter" className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-pill border border-border bg-surface text-ink text-label-md font-label hover:bg-canvas transition-colors">
+          <Link to="/admin/counter" className="inline-flex items-center justify-center min-h-[44px] px-3.5 py-1.5 rounded-pill border border-border bg-surface text-ink text-label-md font-label hover:bg-canvas transition-colors">
             Full POS &amp; Shift Close
           </Link>
         </div>
       </div>
 
       {/* Shift KPIs */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-stagger">
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-stagger print:hidden">
         <KpiCard label="Shift Bookings Today" value={<AnimatedNumber value={shiftSummary.todayBookings} />} icon="point_of_sale" />
         <KpiCard label="Shift Collection" value={<AnimatedNumber value={shiftSummary.todayRevenue} formatter={formatINR} />} icon="payments" accent="success" />
         <KpiCard label="Live Queue Wait" value={`${darshan?.queue_wait_mins ?? 15} mins`} subtext={darshan?.darshan_status} icon="groups" />
@@ -194,7 +194,7 @@ export default function CounterHomePage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Turbo Booking / Crowd Mode */}
-        <section className="lg:col-span-7 bg-surface border border-border rounded-md p-5 shadow-card flex flex-col gap-4">
+        <section className="lg:col-span-7 portal-card p-5 flex flex-col gap-4 print:hidden">
           {crowdMode ? (
             <>
               <div className="flex items-center justify-between">
@@ -229,7 +229,7 @@ export default function CounterHomePage() {
                     placeholder="Devotee Name *"
                     value={devoteeName}
                     onChange={(e) => { startTimerIfNeeded(); setDevoteeName(e.target.value); }}
-                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2.5 rounded-sm border border-border bg-surface text-ink"
+                    className="w-full min-h-[44px] px-3 py-2.5 rounded-sm border border-border bg-surface text-ink"
                     required
                   />
                 </FormField>
@@ -239,7 +239,7 @@ export default function CounterHomePage() {
                     placeholder="WhatsApp Phone"
                     value={devoteePhone}
                     onChange={(e) => { startTimerIfNeeded(); setDevoteePhone(e.target.value); }}
-                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2.5 rounded-sm border border-border bg-surface text-ink"
+                    className="w-full min-h-[44px] px-3 py-2.5 rounded-sm border border-border bg-surface text-ink"
                   />
                 </FormField>
                 <FormField label="Gotra">
@@ -248,7 +248,7 @@ export default function CounterHomePage() {
                     placeholder="Gotra"
                     value={gotra}
                     onChange={(e) => setGotra(e.target.value)}
-                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-sm border border-border bg-surface text-ink"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-sm border border-border bg-surface text-ink"
                   />
                 </FormField>
                 <FormField label="Nakshatra">
@@ -257,7 +257,7 @@ export default function CounterHomePage() {
                     placeholder="Nakshatra"
                     value={nakshatra}
                     onChange={(e) => setNakshatra(e.target.value)}
-                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-sm border border-border bg-surface text-ink"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-sm border border-border bg-surface text-ink"
                   />
                 </FormField>
               </div>
@@ -266,7 +266,7 @@ export default function CounterHomePage() {
                 <select
                   value={serviceId}
                   onChange={(e) => { startTimerIfNeeded(); setServiceId(e.target.value); }}
-                  className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2.5 rounded-sm border border-border bg-surface text-ink"
+                  className="w-full min-h-[44px] px-3 py-2.5 rounded-sm border border-border bg-surface text-ink"
                 >
                   {services.map((s) => (
                     <option key={s.id} value={s.id}>{s.name} — {formatINR(s.price)}</option>
@@ -281,8 +281,8 @@ export default function CounterHomePage() {
                     type="button"
                     aria-pressed={paymentMode === m}
                     onClick={() => setPaymentMode(m)}
-                    className={`inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3.5 py-2 rounded-pill border text-label-md font-label transition-colors whitespace-nowrap ${
-                      paymentMode === m ? 'bg-primary text-on-dark border-primary' : 'bg-surface border-border text-ink hover:bg-canvas'
+                    className={`inline-flex items-center justify-center min-h-[44px] px-3.5 py-2 rounded-pill border text-label-md font-label transition-colors whitespace-nowrap ${
+                      paymentMode === m ? 'bg-primary text-on-primary border-primary' : 'bg-surface border-border text-ink hover:bg-canvas'
                     }`}
                   >
                     {m}
@@ -302,7 +302,7 @@ export default function CounterHomePage() {
                           type="number"
                           value={splitPay[k]}
                           onChange={(e) => setSplitPay({ ...splitPay, [k]: Number(e.target.value) })}
-                          className="w-full min-h-[44px] sm:min-h-[36px] px-2 py-1 rounded border border-border tabular-nums"
+                          className="w-full min-h-[44px] px-2 py-1 rounded border border-border bg-surface text-ink tabular-nums"
                         />
                       </div>
                     );
@@ -318,10 +318,10 @@ export default function CounterHomePage() {
         </section>
 
         {/* Thermal + WhatsApp Receipt Card */}
-        <section className="lg:col-span-5 bg-surface border border-border rounded-md p-5 shadow-card">
-          <h2 className="font-title text-title-lg mb-3">Thermal &amp; WhatsApp Receipt Card</h2>
+        <section className="lg:col-span-5 portal-card p-5">
+          <h2 className="font-title text-title-lg mb-3 print:hidden">Thermal &amp; WhatsApp Receipt Card</h2>
           {receipt ? (
-            <div className="p-4 rounded-md border-2 border-dashed border-border bg-warm-ivory text-body-md flex flex-col gap-2 animate-celebrate">
+            <div className="thermal-receipt-print p-4 rounded-md border-2 border-dashed border-border bg-warm-ivory text-body-md flex flex-col gap-2 animate-celebrate print:max-w-[80mm] print:text-xs">
               <div className="text-center font-display text-title-lg font-sans">Sri Kapaleeshwarar Temple</div>
               <div className="text-center text-label-sm border-b border-border pb-2">
                 {receipt.status === 'pending'
@@ -342,7 +342,7 @@ export default function CounterHomePage() {
                   Saved in {lastTimingSec}s
                 </div>
               )}
-              <div className="flex flex-wrap gap-2 pt-3 border-t border-border font-sans">
+              <div className="flex flex-wrap gap-2 pt-3 border-t border-border font-sans print:hidden">
                 <Button variant="outline" size="sm" icon="print" onClick={() => window.print()}>Print</Button>
                 <a
                   href={`https://wa.me/?text=${encodeURIComponent(
@@ -354,7 +354,7 @@ export default function CounterHomePage() {
                   )}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-pill bg-status-confirmed text-white text-label-md font-label"
+                  className="inline-flex items-center justify-center min-h-[44px] px-3.5 py-1.5 rounded-pill bg-status-confirmed text-on-status-confirmed text-label-md font-label font-semibold"
                 >
                   WhatsApp Receipt
                 </a>

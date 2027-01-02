@@ -416,6 +416,14 @@ html[data-theme='night'] .kovil-portal .portal-sidebar {
   border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
 }
 
+.kovil-portal .portal-festival-countdown {
+  color: #ffb400;
+}
+
+html[data-theme='night'] .kovil-portal .portal-festival-countdown {
+  color: #2a1810;
+}
+
 .kovil-portal .theme-surface-card {
   background-color: var(--surface);
   border-color: var(--border);
@@ -438,6 +446,10 @@ html[data-theme='night'] .kovil-portal .portal-sidebar {
 }
 
 /* ---- Focus Rings (3px Accessible Indicator) ---- */
+html[data-theme='night'] .kovil-portal :is(input, select, textarea):not([type='checkbox']):not([type='radio']):not([type='range']) {
+  color-scheme: dark;
+}
+
 .kovil-portal :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;

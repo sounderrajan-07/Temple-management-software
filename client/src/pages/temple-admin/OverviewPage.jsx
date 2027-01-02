@@ -235,7 +235,7 @@ export default function OverviewPage({ onDarshanUpdated }) {
       />
 
       {/* Morning Briefing Card ("What needs me now" in 10s) */}
-      <section className="rounded-md border border-border bg-surface-sandstone/60 p-5 shadow-card flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <section className="portal-card p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="min-w-0 flex-1 max-w-3xl">
           <h2 className="font-display text-title-md text-text-primary">
             {lang === 'ta' ? 'இன்றைய காலை சுருக்கம்' : 'Morning Temple Briefing'}
@@ -251,7 +251,7 @@ export default function OverviewPage({ onDarshanUpdated }) {
                 <Link
                   key={u.key}
                   to={u.to}
-                  className="px-2.5 py-1 rounded-pill bg-status-pending-bg text-status-pending text-label-sm font-label font-semibold border border-status-pending/30 hover:border-primary transition-colors tabular-nums"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-pill bg-status-pending-bg text-status-pending text-label-sm font-label font-semibold border border-status-pending/30 hover:border-primary transition-colors tabular-nums"
                 >
                   {(ACTION_QUEUE_LABELS[u.key]?.label || u.key)}: {u.count}
                 </Link>
@@ -260,10 +260,10 @@ export default function OverviewPage({ onDarshanUpdated }) {
           )}
         </div>
         {nextFest && (
-          <div className="px-5 py-3.5 rounded-md bg-primary text-on-dark text-center shrink-0 min-w-[164px]">
-            <div className="text-label-sm text-on-dark-muted">Next Festival</div>
+          <div className="px-5 py-3.5 rounded-[18px_8px_18px_8px] bg-primary text-on-primary text-center shrink-0 min-w-[164px]">
+            <div className="text-label-sm text-on-primary/85">Next Festival</div>
             <div className="font-display text-title-md mt-0.5 leading-snug">{nextFest.title}</div>
-            <div className="font-display text-title-lg font-bold tabular-nums text-accent mt-1">{festCountdownLabel}</div>
+            <div className="font-display text-title-lg font-bold tabular-nums portal-festival-countdown mt-1">{festCountdownLabel}</div>
           </div>
         )}
       </section>
@@ -278,7 +278,7 @@ export default function OverviewPage({ onDarshanUpdated }) {
             <KpiCard label="Live Collections Today" value={formatINR(kpis.todayIncome)} subtext={`Bookings: ${kpis.todayBookings}`} icon="payments" accent="success" />
           </div>
 
-          <section className="md:col-span-6 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+          <section className="md:col-span-6 portal-card p-5">
             <div className="flex items-center justify-between mb-3">
               <h2 className="font-title text-title-lg">Crowd, Queue &amp; Advisory Control</h2>
               <StatusBadge status="live" />
@@ -288,7 +288,7 @@ export default function OverviewPage({ onDarshanUpdated }) {
                 aria-label="Darshan status"
                 value={darshanForm.darshan_status}
                 onChange={(e) => setDarshanForm({ ...darshanForm, darshan_status: e.target.value })}
-                className="px-3 py-2 rounded border border-outline bg-surface-container-lowest"
+                className="min-h-[44px] px-3 py-2 rounded border border-outline bg-surface-container-lowest"
               >
                 <option value="Sarva Darshan Open">Sarva Darshan Open</option>
                 <option value="Festival Crowd">Festival Crowd</option>
@@ -315,7 +315,7 @@ export default function OverviewPage({ onDarshanUpdated }) {
                 placeholder="Festival advisory note…"
                 value={darshanForm.advisory_note}
                 onChange={(e) => setDarshanForm({ ...darshanForm, advisory_note: e.target.value })}
-                className="px-3 py-2 rounded border border-outline"
+                className="min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink"
               />
               <Button type="submit" variant="primary" size="md" icon="publish" disabled={publishingDarshan}>
                 {publishingDarshan ? 'Publishing…' : 'Publish Live Advisory'}
@@ -323,7 +323,7 @@ export default function OverviewPage({ onDarshanUpdated }) {
             </form>
           </section>
 
-          <section className="md:col-span-6 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card flex flex-col gap-3">
+          <section className="md:col-span-6 portal-card p-5 flex flex-col gap-3">
             <h2 className="font-title text-title-lg">Broadcast Poster Generator (Devotee Preview)</h2>
             <form onSubmit={handleSendPosterBroadcast} className="flex flex-col gap-2.5">
               <input
@@ -331,7 +331,7 @@ export default function OverviewPage({ onDarshanUpdated }) {
                 aria-label="Broadcast poster title"
                 value={posterForm.title}
                 onChange={(e) => setPosterForm({ ...posterForm, title: e.target.value })}
-                className="px-3 py-2 rounded border border-outline font-medium"
+                className="min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink font-medium"
                 required
               />
               <textarea
@@ -339,7 +339,7 @@ export default function OverviewPage({ onDarshanUpdated }) {
                 aria-label="Broadcast poster message"
                 value={posterForm.body}
                 onChange={(e) => setPosterForm({ ...posterForm, body: e.target.value })}
-                className="px-3 py-2 rounded border border-outline"
+                className="px-3 py-2 rounded border border-outline bg-surface text-ink"
                 required
               />
               <div className="p-3.5 rounded-md border-2 border-tertiary bg-gradient-to-br from-primary to-primary/90 text-on-primary">
@@ -503,7 +503,7 @@ export default function OverviewPage({ onDarshanUpdated }) {
           </div>
 
           {/* Action Required Queue */}
-          <section className="bg-surface border border-border rounded-md shadow-card p-5">
+          <section className="portal-card p-5">
             <div className="flex items-center justify-between gap-2 mb-3.5">
               <h2 className="font-display text-title-lg text-text-primary flex items-center gap-2">
                 <span className="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">assignment_late</span>
@@ -518,7 +518,7 @@ export default function OverviewPage({ onDarshanUpdated }) {
                   <Link
                     key={item.key}
                     to={item.to}
-                    className={`p-3.5 rounded-md border flex items-center justify-between gap-3 transition-colors ${
+                    className={`min-h-[44px] p-3.5 rounded-md border flex items-center justify-between gap-3 transition-colors ${
                       hasItems
                         ? 'bg-status-pending-bg/45 border-status-pending/30 hover:bg-status-pending-bg/70'
                         : 'bg-surface-sandstone/40 border-border hover:bg-surface-sandstone/70'
@@ -530,7 +530,7 @@ export default function OverviewPage({ onDarshanUpdated }) {
                       </span>
                       <span className="text-label-sm font-label font-medium text-text-primary leading-snug">{meta.label}</span>
                     </div>
-                    <span className={`px-2 py-0.5 rounded-pill tabular-nums text-label-sm font-bold shrink-0 ${hasItems ? 'bg-status-pending text-white' : 'bg-surface text-text-secondary border border-border'}`}>
+                    <span className={`px-2 py-0.5 rounded-pill tabular-nums text-label-sm font-bold shrink-0 ${hasItems ? 'bg-status-pending text-on-status-pending' : 'bg-surface text-text-secondary border border-border'}`}>
                       {item.count}
                     </span>
                   </Link>
@@ -541,7 +541,7 @@ export default function OverviewPage({ onDarshanUpdated }) {
 
           {/* Schedule Timeline & Live Darshan Control */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <section className="lg:col-span-7 bg-surface border border-border rounded-md shadow-card overflow-hidden">
+            <section className="lg:col-span-7 portal-card overflow-hidden">
               <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-3">
                 <h2 className="font-display text-title-lg text-text-primary">Today &amp; Tomorrow Schedule Timeline</h2>
                 <Link to="/admin/bookings" className="min-h-[44px] inline-flex items-center text-label-md font-label text-primary hover:underline shrink-0">
@@ -580,7 +580,7 @@ export default function OverviewPage({ onDarshanUpdated }) {
             </section>
 
             <div className="lg:col-span-5 flex flex-col gap-6">
-              <section id="darshan-control" className="scroll-mt-24 bg-surface border border-border rounded-md shadow-card p-5">
+              <section id="darshan-control" className="scroll-mt-24 portal-card p-5">
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <h2 className="font-display text-title-lg text-text-primary">Live Darshan Control</h2>
                   <StatusBadge status="live" />
@@ -592,7 +592,7 @@ export default function OverviewPage({ onDarshanUpdated }) {
                         id="overview-darshan-status"
                         value={darshanForm.darshan_status}
                         onChange={(e) => setDarshanForm({ ...darshanForm, darshan_status: e.target.value })}
-                        className="w-full min-h-[40px] px-3 py-1.5 rounded-sm border border-outline bg-surface text-body-md"
+                        className="w-full min-h-[44px] px-3 py-1.5 rounded-sm border border-outline bg-surface text-body-md"
                       >
                         <option value="Sarva Darshan Open">Sarva Darshan Open</option>
                         <option value="Aarti / Deeparadhana">Aarti / Deeparadhana</option>
@@ -607,7 +607,7 @@ export default function OverviewPage({ onDarshanUpdated }) {
                         min="0"
                         value={darshanForm.queue_wait_mins}
                         onChange={(e) => setDarshanForm({ ...darshanForm, queue_wait_mins: e.target.value })}
-                        className="w-full min-h-[40px] px-3 py-1.5 rounded-sm border border-outline bg-surface text-body-md tabular-nums"
+                        className="w-full min-h-[44px] px-3 py-1.5 rounded-sm border border-outline bg-surface text-body-md tabular-nums"
                       />
                     </FormField>
                   </div>
@@ -617,7 +617,7 @@ export default function OverviewPage({ onDarshanUpdated }) {
                       type="text"
                       value={darshanForm.advisory_note}
                       onChange={(e) => setDarshanForm({ ...darshanForm, advisory_note: e.target.value })}
-                      className="w-full min-h-[40px] px-3 py-1.5 rounded-sm border border-outline bg-surface text-body-md"
+                      className="w-full min-h-[44px] px-3 py-1.5 rounded-sm border border-outline bg-surface text-body-md"
                     />
                   </FormField>
                   <Button type="submit" variant="primary" size="md" icon="publish" disabled={publishingDarshan}>
@@ -626,7 +626,7 @@ export default function OverviewPage({ onDarshanUpdated }) {
                 </form>
               </section>
 
-              <section className="bg-surface border border-border rounded-md shadow-card p-5">
+              <section className="portal-card p-5">
                 <div className="flex items-center justify-between mb-3 gap-2">
                   <h2 className="font-display text-title-lg text-text-primary">{t('overview.upcoming_festivals')}</h2>
                   <Link to="/admin/festivals" className="min-h-[44px] inline-flex items-center text-label-md font-label text-primary hover:underline shrink-0">
@@ -656,7 +656,7 @@ export default function OverviewPage({ onDarshanUpdated }) {
           </div>
 
           {/* Recent Trust Ledger */}
-          <section className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-card overflow-hidden">
+          <section className="portal-card overflow-hidden">
             <div className="px-5 py-4 border-b border-outline-variant flex items-center justify-between">
               <h2 className="font-title text-title-lg text-on-surface">{t('overview.recent_ledger')}</h2>
               <Link to="/admin/finance" className="min-h-[44px] inline-flex items-center text-label-md font-label text-primary hover:underline">
