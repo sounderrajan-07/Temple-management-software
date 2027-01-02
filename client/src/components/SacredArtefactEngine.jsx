@@ -25,7 +25,7 @@ function QrSvg({ code }) {
     return out;
   }, [code]);
   return (
-    <svg viewBox="0 0 110 110" className="w-24 h-24 bg-white p-1.5 rounded border border-outline-variant mx-auto">
+    <svg viewBox="0 0 110 110" className="w-28 h-28 bg-white p-2 rounded border border-outline mx-auto">
       {cells.map((cell, i) => (
         <rect key={i} x={cell.c * 10} y={cell.r * 10} width="8.5" height="8.5" rx="1.5" fill="#1F1A17" />
       ))}
@@ -54,8 +54,8 @@ export default function SacredArtefactEngine({ festival, templeName = 'Sri Kapal
   })();
 
   return (
-    <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="portal-card p-5 flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <div>
           <h2 className="font-title text-title-lg">Sacred Artefact Generator (5-in-1 Bilingual Engine)</h2>
           <p className="text-label-sm text-on-surface-variant">
@@ -65,17 +65,17 @@ export default function SacredArtefactEngine({ festival, templeName = 'Sri Kapal
       </div>
 
       {/* 5 Artefact Selector Pills */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 print:hidden">
         {ARTEFACT_TYPES.map((a) => (
           <button
             key={a.id}
             type="button"
             onClick={() => setType(a.id)}
-            className={`px-3 py-1.5 rounded-DEFAULT border text-label-md font-label inline-flex items-center gap-1.5 ${
-              type === a.id ? 'bg-primary text-on-primary border-primary' : 'bg-surface-container-low border-outline-variant'
+            className={`min-h-[44px] px-3.5 py-2 rounded-DEFAULT border text-label-md font-label inline-flex items-center gap-1.5 ${
+              type === a.id ? 'bg-primary text-on-primary border-primary' : 'bg-surface border-outline-variant text-ink hover:bg-surface-container-low'
             }`}
           >
-            <span className="material-symbols-outlined text-[16px]">{a.icon}</span>
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">{a.icon}</span>
             <span>{lang === 'ta' ? a.ta : a.en}</span>
           </button>
         ))}
@@ -83,25 +83,25 @@ export default function SacredArtefactEngine({ festival, templeName = 'Sri Kapal
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Inputs */}
-        <div className="lg:col-span-5 flex flex-col gap-3 p-4 rounded-md bg-surface-container-low border border-outline-variant">
+        <div className="lg:col-span-5 flex flex-col gap-3 p-4 rounded-md bg-surface-container-low border border-outline-variant print:hidden">
           <div>
-            <label className="block text-label-sm text-on-surface-variant mb-1">Devotee / Sponsor Name</label>
-            <input aria-label="Devotee / Sponsor Name" type="text" value={devoteeName} onChange={(e) => setDevoteeName(e.target.value)} className="w-full px-3 py-2 rounded border border-outline bg-surface-container-lowest" />
+            <label htmlFor="artefact-devotee-name" className="block text-label-sm text-on-surface-variant mb-1">Devotee / Sponsor Name</label>
+            <input id="artefact-devotee-name" aria-label="Devotee / Sponsor Name" type="text" value={devoteeName} onChange={(e) => setDevoteeName(e.target.value)} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink" />
           </div>
           <div>
-            <label className="block text-label-sm text-on-surface-variant mb-1">Reference / Pass Code</label>
-            <input aria-label="Reference / Pass Code" type="text" value={code} onChange={(e) => setCode(e.target.value)} className="w-full px-3 py-2 rounded border border-outline font-mono bg-surface-container-lowest" />
+            <label htmlFor="artefact-ref-code" className="block text-label-sm text-on-surface-variant mb-1">Reference / Pass Code</label>
+            <input id="artefact-ref-code" aria-label="Reference / Pass Code" type="text" value={code} onChange={(e) => setCode(e.target.value)} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline font-mono bg-surface text-ink" />
           </div>
           <div>
-            <label className="block text-label-sm text-on-surface-variant mb-1">Amount (INR)</label>
-            <input aria-label="Amount (INR)" type="number" value={amount} onChange={(e) => setAmount(Number(e.target.value))} className="w-full px-3 py-2 rounded border border-outline font-mono bg-surface-container-lowest" />
+            <label htmlFor="artefact-amount" className="block text-label-sm text-on-surface-variant mb-1">Amount (INR)</label>
+            <input id="artefact-amount" aria-label="Amount (INR)" type="number" value={amount} onChange={(e) => setAmount(Number(e.target.value))} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline font-mono tabular-nums bg-surface text-ink" />
           </div>
           <div className="flex flex-wrap gap-2 pt-2">
             <a
               href={`https://wa.me/?text=${encodeURIComponent(whatsappText)}`}
               target="_blank"
               rel="noreferrer"
-              className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-DEFAULT bg-status-confirmed text-white font-label text-label-md"
+              className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-DEFAULT bg-status-confirmed text-on-status-confirmed font-label text-label-md font-semibold"
             >
               Share to WhatsApp
             </a>
@@ -113,7 +113,7 @@ export default function SacredArtefactEngine({ festival, templeName = 'Sri Kapal
 
         {/* Live Bilingual Artefact Preview */}
         <div className="lg:col-span-7">
-          <div className="rounded-lg overflow-hidden border-2 border-tertiary bg-warm-ivory text-charcoal shadow-md max-w-md mx-auto">
+          <div className="a4-receipt-print rounded-lg overflow-hidden border-2 border-tertiary bg-warm-ivory text-ink shadow-md max-w-md mx-auto">
             <div className="bg-primary text-on-primary px-5 py-3 text-center">
               <div className="text-[11px] uppercase tracking-wider opacity-85">{templeName} • திருக்கோவில்</div>
               <div className="font-display text-title-lg mt-0.5">{festTitle}</div>

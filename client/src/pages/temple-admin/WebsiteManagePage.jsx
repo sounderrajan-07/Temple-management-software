@@ -85,7 +85,7 @@ export default function WebsiteManagePage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card flex flex-col gap-4">
+        <section className="lg:col-span-7 portal-card p-5 flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-title text-title-lg">Homepage Content &amp; Sections</h2>
             <StatusBadge status={wm.published ? 'confirmed' : 'draft'} label={wm.published ? 'Published' : 'Unpublished'} />
@@ -95,7 +95,7 @@ export default function WebsiteManagePage() {
               rows={3}
               value={prof.history_about || ''}
               onChange={(e) => setSettings({ ...settings, profile: { ...prof, history_about: e.target.value } })}
-              className="w-full px-3 py-2 rounded border border-outline"
+              className="w-full px-3 py-2 rounded border border-outline bg-surface text-ink"
             />
           </FormField>
           <FormField label="Darshan Timings Banner">
@@ -103,7 +103,7 @@ export default function WebsiteManagePage() {
               type="text"
               value={tim.darshan_sessions || ''}
               onChange={(e) => setSettings({ ...settings, timings: { ...tim, darshan_sessions: e.target.value } })}
-              className="w-full min-h-[44px] px-3 py-2 rounded border border-outline"
+              className="w-full min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink"
             />
           </FormField>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
@@ -130,7 +130,7 @@ export default function WebsiteManagePage() {
           </div>
         </section>
 
-        <section className="lg:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+        <section className="lg:col-span-5 portal-card p-5">
           <h2 className="font-title text-title-lg mb-3">
             Website Enquiry Inbox (<span className="tabular-nums">{messages.length}</span>)
           </h2>
@@ -156,7 +156,7 @@ export default function WebsiteManagePage() {
       </div>
 
       {/* Media Library Manager */}
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card flex flex-col gap-4">
+      <section className="portal-card p-5 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-title text-title-lg">Temple Media Library (Hero, Deity, Festival, Annadhanam &amp; Posters)</h2>
@@ -216,7 +216,7 @@ export default function WebsiteManagePage() {
 
       <Drawer open={previewOpen} onClose={() => setPreviewOpen(false)} title="Public Website Preview">
         <div className="flex flex-col gap-4 p-4 rounded-md bg-surface border border-outline-variant">
-          <div className={`p-4 rounded ${previewNeedsDarkText ? 'text-charcoal' : 'text-on-dark'}`} style={{ backgroundColor: previewBg }}>
+          <div className={`p-4 rounded ring-1 ring-outline/60 ${previewNeedsDarkText ? 'text-charcoal' : 'text-white'}`} style={{ backgroundColor: previewBg }}>
             <div className="font-display text-headline-md">{prof.name}</div>
             <div className="text-label-md opacity-90">{prof.name_local}</div>
           </div>

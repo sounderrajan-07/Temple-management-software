@@ -96,6 +96,16 @@ function parseSimpleCsv(text) {
   });
 }
 
+function swatchTextClass(hex) {
+  const clean = String(hex || '').replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return 'text-white';
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+  return yiq >= 135 ? 'text-[#2a1810]' : 'text-white';
+}
+
 export default function TempleCustomizationTab({ templeId, onSaved }) {
   const [sec, setSec] = useState('branding');
   const [cfg, setCfg] = useState(null);
@@ -263,7 +273,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
             <button
               key={s.id}
               onClick={() => setSec(s.id)}
-              className={`px-3 py-1.5 rounded-DEFAULT text-label-md transition ${
+              className={`min-h-[44px] px-3.5 py-2 rounded-DEFAULT text-label-md transition ${
                 sec === s.id
                   ? 'bg-primary text-on-primary'
                   : 'bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container-low'
@@ -282,32 +292,32 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
 
       {/* 1. Branding */}
       {sec === 'branding' && (
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-5">
+        <div className="portal-card p-6 flex flex-col gap-5">
           <div className="flex items-center justify-between">
             <h3 className="font-title text-title-lg">Branding &amp; Domain</h3>
-            <button onClick={() => resetSection('branding')} className="text-label-md text-secondary hover:underline">
+            <button onClick={() => resetSection('branding')} className="min-h-[44px] inline-flex items-center px-2 text-label-md text-accent-text hover:underline">
               Reset to plan default
             </button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-label-md text-on-surface-variant mb-1">Logo Upload (or URL)</label>
-              <input aria-label="Logo Upload (or URL)" type="file" accept="image/*" onChange={(e) => handleFileDataUrl('logo_url', e)} className="text-body-md mb-2" />
+              <input aria-label="Logo Upload (or URL)" type="file" accept="image/*" onChange={(e) => handleFileDataUrl('logo_url', e)} className="w-full text-body-md text-on-surface-variant mb-2 file:mr-3 file:min-h-[44px] file:px-3 file:py-2 file:rounded-DEFAULT file:border file:border-outline file:bg-surface-container-low file:text-ink file:text-label-md file:font-semibold hover:file:bg-surface-container file:cursor-pointer" />
               <input
                 type="text"
                 value={cfg.branding.logo_url || ''}
                 onChange={(e) => setCfg({ ...cfg, branding: { ...cfg.branding, logo_url: e.target.value } })}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               />
             </div>
             <div>
               <label className="block text-label-md text-on-surface-variant mb-1">Favicon Upload (or URL)</label>
-              <input aria-label="Favicon Upload (or URL)" type="file" accept="image/*" onChange={(e) => handleFileDataUrl('favicon_url', e)} className="text-body-md mb-2" />
+              <input aria-label="Favicon Upload (or URL)" type="file" accept="image/*" onChange={(e) => handleFileDataUrl('favicon_url', e)} className="w-full text-body-md text-on-surface-variant mb-2 file:mr-3 file:min-h-[44px] file:px-3 file:py-2 file:rounded-DEFAULT file:border file:border-outline file:bg-surface-container-low file:text-ink file:text-label-md file:font-semibold hover:file:bg-surface-container file:cursor-pointer" />
               <input
                 type="text"
                 value={cfg.branding.favicon_url || ''}
                 onChange={(e) => setCfg({ ...cfg, branding: { ...cfg.branding, favicon_url: e.target.value } })}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               />
             </div>
             <div>
@@ -317,7 +327,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
                   type="color"
                   value={cfg.branding.primary_color || '#E8751A'}
                   onChange={(e) => setCfg({ ...cfg, branding: { ...cfg.branding, primary_color: e.target.value } })}
-                  className="w-12 h-10 rounded border border-outline"
+                  className="w-12 h-11 rounded border border-outline ring-1 ring-outline/60 ring-offset-2 ring-offset-surface cursor-pointer"
                 />
                 <span className="font-mono text-label-md">{cfg.branding.primary_color}</span>
               </div>
@@ -329,7 +339,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
                   type="color"
                   value={cfg.branding.secondary_color || '#7A1F2B'}
                   onChange={(e) => setCfg({ ...cfg, branding: { ...cfg.branding, secondary_color: e.target.value } })}
-                  className="w-12 h-10 rounded border border-outline"
+                  className="w-12 h-11 rounded border border-outline ring-1 ring-outline/60 ring-offset-2 ring-offset-surface cursor-pointer"
                 />
                 <span className="font-mono text-label-md">{cfg.branding.secondary_color}</span>
               </div>
@@ -339,7 +349,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
               <select aria-label="Website Theme"
                 value={cfg.branding.theme || 'sacred-ivory'}
                 onChange={(e) => setCfg({ ...cfg, branding: { ...cfg.branding, theme: e.target.value } })}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               >
                 <option value="sacred-ivory">Sacred Ivory (Default)</option>
                 <option value="sandalwood-classic">Sandalwood Classic</option>
@@ -352,7 +362,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
                 type="text"
                 value={cfg.slug}
                 onChange={(e) => setCfg({ ...cfg, slug: e.target.value })}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono"
               />
               <div className="text-label-sm text-on-surface-variant mt-1">
                 Note: Changing slug updates /website/{cfg.slug}; configure a 301 redirect if replacing an existing live link.
@@ -365,7 +375,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
                 placeholder="e.g. temple.kapaleeshwarar.org"
                 value={cfg.branding.custom_domain || ''}
                 onChange={(e) => setCfg({ ...cfg, branding: { ...cfg.branding, custom_domain: e.target.value } })}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               />
             </div>
             <div>
@@ -373,7 +383,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
               <select aria-label="Custom Domain Status"
                 value={cfg.branding.custom_domain_status || 'not_configured'}
                 onChange={(e) => setCfg({ ...cfg, branding: { ...cfg.branding, custom_domain_status: e.target.value } })}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               >
                 <option value="not_configured">Not Configured</option>
                 <option value="pending_dns">Pending DNS Verification</option>
@@ -392,17 +402,17 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
               </div>
             </div>
             <div className="flex gap-2">
-              <span className="px-3 py-1 rounded text-white text-label-sm" style={{ backgroundColor: cfg.branding.primary_color }}>
+              <span className={`px-3 py-1 rounded text-label-sm font-semibold ring-1 ring-outline/70 ring-offset-1 ring-offset-surface ${swatchTextClass(cfg.branding.primary_color)}`} style={{ backgroundColor: cfg.branding.primary_color }}>
                 Primary
               </span>
-              <span className="px-3 py-1 rounded text-white text-label-sm" style={{ backgroundColor: cfg.branding.secondary_color }}>
+              <span className={`px-3 py-1 rounded text-label-sm font-semibold ring-1 ring-outline/70 ring-offset-1 ring-offset-surface ${swatchTextClass(cfg.branding.secondary_color)}`} style={{ backgroundColor: cfg.branding.secondary_color }}>
                 Secondary
               </span>
             </div>
           </div>
 
           <div className="flex justify-end">
-            <button onClick={() => savePayload({ slug: cfg.slug, branding: cfg.branding }, 'Branding saved.')} className="px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
+            <button onClick={() => savePayload({ slug: cfg.slug, branding: cfg.branding }, 'Branding saved.')} className="min-h-[44px] px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
               Save Branding
             </button>
           </div>
@@ -411,7 +421,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
 
       {/* 2. Modules & Feature Flags */}
       {sec === 'modules' && (
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-4">
+        <div className="portal-card p-6 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="font-title text-title-lg">Modules &amp; Feature Flags</h3>
@@ -419,7 +429,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
                 Disabled modules are hidden from Temple Admin sidebar AND blocked with HTTP 403 in the API.
               </p>
             </div>
-            <button onClick={() => resetSection('modules')} className="text-label-md text-secondary hover:underline">
+            <button onClick={() => resetSection('modules')} className="min-h-[44px] inline-flex items-center px-2 text-label-md text-accent-text hover:underline">
               Reset to plan default
             </button>
           </div>
@@ -440,7 +450,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
             ))}
           </div>
           <div className="flex justify-end">
-            <button onClick={() => savePayload({ enabled_modules: cfg.enabled_modules }, 'Modules updated.')} className="px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
+            <button onClick={() => savePayload({ enabled_modules: cfg.enabled_modules }, 'Modules updated.')} className="min-h-[44px] px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
               Save Modules
             </button>
           </div>
@@ -449,7 +459,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
 
       {/* 3. Limits & Quotas */}
       {sec === 'limits' && (
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-4">
+        <div className="portal-card p-6 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="font-title text-title-lg">Limits &amp; Quotas ({cfg.planName} Plan)</h3>
@@ -457,7 +467,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
                 Warning badge appears at 80% usage; hard stop is enforced in API when usage reaches limit.
               </p>
             </div>
-            <button onClick={() => resetSection('limits')} className="text-label-md text-secondary hover:underline">
+            <button onClick={() => resetSection('limits')} className="min-h-[44px] inline-flex items-center px-2 text-label-md text-accent-text hover:underline">
               Reset to plan default
             </button>
           </div>
@@ -495,7 +505,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
                           limit_overrides: { ...cfg.limit_overrides, [q.key]: e.target.value === '' ? '' : Number(e.target.value) },
                         })
                       }
-                      className="w-full px-3 py-1.5 rounded-DEFAULT border border-outline font-mono text-body-md"
+                      className="w-full min-h-[44px] px-3 py-1.5 rounded-DEFAULT border border-outline bg-surface text-ink font-mono text-body-md"
                     />
                   </div>
                 </div>
@@ -503,7 +513,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
             })}
           </div>
           <div className="flex justify-end">
-            <button onClick={() => savePayload({ limit_overrides: cfg.limit_overrides }, 'Limit overrides saved.')} className="px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
+            <button onClick={() => savePayload({ limit_overrides: cfg.limit_overrides }, 'Limit overrides saved.')} className="min-h-[44px] px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
               Save Limits
             </button>
           </div>
@@ -512,10 +522,10 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
 
       {/* 4. Localization */}
       {sec === 'localization' && (
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-4">
+        <div className="portal-card p-6 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <h3 className="font-title text-title-lg">Localization</h3>
-            <button onClick={() => resetSection('localization')} className="text-label-md text-secondary hover:underline">
+            <button onClick={() => resetSection('localization')} className="min-h-[44px] inline-flex items-center px-2 text-label-md text-accent-text hover:underline">
               Reset to plan default
             </button>
           </div>
@@ -525,7 +535,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
               <select aria-label="Default Language"
                 value={cfg.branding.language || 'en'}
                 onChange={(e) => setCfg({ ...cfg, branding: { ...cfg.branding, language: e.target.value } })}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               >
                 <option value="en">English (en)</option>
                 <option value="ta">Tamil (ta)</option>
@@ -539,7 +549,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
               <select aria-label="Currency"
                 value={cfg.branding.currency || 'INR'}
                 onChange={(e) => setCfg({ ...cfg, branding: { ...cfg.branding, currency: e.target.value } })}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               >
                 <option value="INR">INR (₹)</option>
                 <option value="USD">USD ($)</option>
@@ -553,7 +563,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
                 type="text"
                 value={cfg.branding.timezone || 'Asia/Kolkata'}
                 onChange={(e) => setCfg({ ...cfg, branding: { ...cfg.branding, timezone: e.target.value } })}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               />
             </div>
             <div>
@@ -561,7 +571,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
               <select aria-label="Date Format"
                 value={cfg.branding.date_format || 'DD/MM/YYYY'}
                 onChange={(e) => setCfg({ ...cfg, branding: { ...cfg.branding, date_format: e.target.value } })}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               >
                 <option value="DD/MM/YYYY">DD/MM/YYYY</option>
                 <option value="MM/DD/YYYY">MM/DD/YYYY</option>
@@ -573,7 +583,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
               <select aria-label="Time Format"
                 value={cfg.branding.time_format || '12h'}
                 onChange={(e) => setCfg({ ...cfg, branding: { ...cfg.branding, time_format: e.target.value } })}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               >
                 <option value="12h">12-Hour (AM/PM)</option>
                 <option value="24h">24-Hour</option>
@@ -584,7 +594,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
               <select aria-label="Financial Year Start Month"
                 value={cfg.branding.fy_start_month || 4}
                 onChange={(e) => setCfg({ ...cfg, branding: { ...cfg.branding, fy_start_month: Number(e.target.value) } })}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               >
                 <option value={4}>April (India FY)</option>
                 <option value={1}>January (Calendar Year)</option>
@@ -592,7 +602,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
             </div>
           </div>
           <div className="flex justify-end">
-            <button onClick={() => savePayload({ branding: cfg.branding }, 'Localization saved.')} className="px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
+            <button onClick={() => savePayload({ branding: cfg.branding }, 'Localization saved.')} className="min-h-[44px] px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
               Save Localization
             </button>
           </div>
@@ -601,10 +611,10 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
 
       {/* 5. Receipt & Tax */}
       {sec === 'receipt_tax' && (
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-4">
+        <div className="portal-card p-6 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <h3 className="font-title text-title-lg">Receipt &amp; Tax Settings</h3>
-            <button onClick={() => resetSection('receipt_tax')} className="text-label-md text-secondary hover:underline">
+            <button onClick={() => resetSection('receipt_tax')} className="min-h-[44px] inline-flex items-center px-2 text-label-md text-accent-text hover:underline">
               Reset to plan default
             </button>
           </div>
@@ -615,7 +625,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
                 type="text"
                 value={cfg.receipt_tax_settings.receipt_prefix || 'TMP'}
                 onChange={(e) => setCfg({ ...cfg, receipt_tax_settings: { ...cfg.receipt_tax_settings, receipt_prefix: e.target.value } })}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono"
               />
             </div>
             <div>
@@ -624,7 +634,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
                 type="number"
                 value={cfg.receipt_tax_settings.next_receipt_number || 1001}
                 onChange={(e) => setCfg({ ...cfg, receipt_tax_settings: { ...cfg.receipt_tax_settings, next_receipt_number: Number(e.target.value) } })}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono"
               />
             </div>
             <label className="flex items-center gap-2 text-body-md">
@@ -641,7 +651,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
               placeholder="80G Registration Number"
               value={cfg.receipt_tax_settings.reg_80g_number || ''}
               onChange={(e) => setCfg({ ...cfg, receipt_tax_settings: { ...cfg.receipt_tax_settings, reg_80g_number: e.target.value } })}
-              className="px-3 py-2 rounded-DEFAULT border border-outline"
+              className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
             />
             <label className="flex items-center gap-2 text-body-md">
               <input
@@ -658,14 +668,14 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
                 placeholder="GSTIN"
                 value={cfg.receipt_tax_settings.gstin || ''}
                 onChange={(e) => setCfg({ ...cfg, receipt_tax_settings: { ...cfg.receipt_tax_settings, gstin: e.target.value } })}
-                className="px-3 py-2 rounded-DEFAULT border border-outline"
+                className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               />
               <input
                 type="number"
                 placeholder="Default Tax %"
                 value={cfg.receipt_tax_settings.default_tax_pct || 0}
                 onChange={(e) => setCfg({ ...cfg, receipt_tax_settings: { ...cfg.receipt_tax_settings, default_tax_pct: Number(e.target.value) } })}
-                className="px-3 py-2 rounded-DEFAULT border border-outline"
+                className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               />
             </div>
             <label className="flex items-center gap-2 text-body-md sm:col-span-2">
@@ -709,7 +719,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
                 placeholder="Add category..."
                 value={newCat}
                 onChange={(e) => setNewCat(e.target.value)}
-                className="px-3 py-1.5 rounded-DEFAULT border border-outline"
+                className="min-h-[44px] px-3 py-1.5 rounded-DEFAULT border border-outline bg-surface text-ink"
               />
               <button
                 type="button"
@@ -724,7 +734,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
                   });
                   setNewCat('');
                 }}
-                className="px-3 py-1.5 rounded-DEFAULT border border-outline text-label-md"
+                className="min-h-[44px] px-3.5 py-1.5 rounded-DEFAULT border border-outline bg-surface text-ink text-label-md"
               >
                 Add
               </button>
@@ -732,7 +742,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
           </div>
 
           <div className="flex justify-end">
-            <button onClick={() => savePayload({ receipt_tax_settings: cfg.receipt_tax_settings }, 'Receipt & tax settings saved.')} className="px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
+            <button onClick={() => savePayload({ receipt_tax_settings: cfg.receipt_tax_settings }, 'Receipt & tax settings saved.')} className="min-h-[44px] px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
               Save Receipt &amp; Tax
             </button>
           </div>
@@ -741,10 +751,10 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
 
       {/* 6. Payment Setup */}
       {sec === 'payment' && (
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-4">
+        <div className="portal-card p-6 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <h3 className="font-title text-title-lg">Payment Setup</h3>
-            <button onClick={() => resetSection('payment')} className="text-label-md text-secondary hover:underline">
+            <button onClick={() => resetSection('payment')} className="min-h-[44px] inline-flex items-center px-2 text-label-md text-accent-text hover:underline">
               Reset to plan default
             </button>
           </div>
@@ -754,7 +764,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
               <select aria-label="Payment Provider"
                 value={cfg.payment_settings.provider || 'manual'}
                 onChange={(e) => setCfg({ ...cfg, payment_settings: { ...cfg.payment_settings, provider: e.target.value } })}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               >
                 <option value="razorpay">Razorpay</option>
                 <option value="stripe">Stripe</option>
@@ -767,7 +777,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
               <select aria-label="Mode"
                 value={cfg.payment_settings.mode || 'test'}
                 onChange={(e) => setCfg({ ...cfg, payment_settings: { ...cfg.payment_settings, mode: e.target.value } })}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               >
                 <option value="test">Test / Sandbox</option>
                 <option value="live">Live Production</option>
@@ -779,7 +789,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
                 type="text"
                 value={cfg.payment_settings.key_id || ''}
                 onChange={(e) => setCfg({ ...cfg, payment_settings: { ...cfg.payment_settings, key_id: e.target.value } })}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono"
               />
             </div>
             <div>
@@ -791,7 +801,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
                 placeholder="Enter new secret key to rotate/set (never displayed)"
                 value={newSecretKey}
                 onChange={(e) => setNewSecretKey(e.target.value)}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono"
               />
             </div>
             <div>
@@ -801,7 +811,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
                 placeholder="e.g. temple@icici"
                 value={cfg.payment_settings.upi_id || ''}
                 onChange={(e) => setCfg({ ...cfg, payment_settings: { ...cfg.payment_settings, upi_id: e.target.value } })}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono"
               />
             </div>
             <label className="flex items-center gap-2 text-body-md pt-6">
@@ -823,7 +833,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
                 );
                 setNewSecretKey('');
               }}
-              className="px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label"
+              className="min-h-[44px] px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label"
             >
               Save Payment Setup
             </button>
@@ -833,10 +843,10 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
 
       {/* 7. Communication Settings */}
       {sec === 'communication' && (
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-4">
+        <div className="portal-card p-6 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <h3 className="font-title text-title-lg">Communication Settings &amp; Templates</h3>
-            <button onClick={() => resetSection('communication')} className="text-label-md text-secondary hover:underline">
+            <button onClick={() => resetSection('communication')} className="min-h-[44px] inline-flex items-center px-2 text-label-md text-accent-text hover:underline">
               Reset to plan default
             </button>
           </div>
@@ -846,21 +856,21 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
               placeholder="Sender Name"
               value={cfg.communication_settings.sender_name || ''}
               onChange={(e) => setCfg({ ...cfg, communication_settings: { ...cfg.communication_settings, sender_name: e.target.value } })}
-              className="px-3 py-2 rounded-DEFAULT border border-outline"
+              className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
             />
             <input
               type="email"
               placeholder="Sender Email"
               value={cfg.communication_settings.sender_email || ''}
               onChange={(e) => setCfg({ ...cfg, communication_settings: { ...cfg.communication_settings, sender_email: e.target.value } })}
-              className="px-3 py-2 rounded-DEFAULT border border-outline"
+              className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
             />
             <input
               type="text"
               placeholder="WhatsApp Business Number"
               value={cfg.communication_settings.whatsapp_number || ''}
               onChange={(e) => setCfg({ ...cfg, communication_settings: { ...cfg.communication_settings, whatsapp_number: e.target.value } })}
-              className="px-3 py-2 rounded-DEFAULT border border-outline"
+              className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
             />
           </div>
           <div className="text-label-sm text-on-surface-variant font-mono">
@@ -881,12 +891,12 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
                     },
                   })
                 }
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               />
             </div>
           ))}
           <div className="flex justify-end">
-            <button onClick={() => savePayload({ communication_settings: cfg.communication_settings }, 'Communication settings saved.')} className="px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
+            <button onClick={() => savePayload({ communication_settings: cfg.communication_settings }, 'Communication settings saved.')} className="min-h-[44px] px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
               Save Communication Settings
             </button>
           </div>
@@ -897,22 +907,22 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
       {sec === 'data_tools' && (
         <div className="flex flex-col gap-5">
           {/* CSV Import */}
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-3">
+          <div className="portal-card p-6 flex flex-col gap-3">
             <h3 className="font-title text-title-lg">Import Devotees / Services from CSV</h3>
             <div className="flex flex-wrap items-center gap-3">
-              <select value={csvEntity} onChange={(e) => setCsvEntity(e.target.value)} className="px-3 py-2 rounded-DEFAULT border border-outline">
+              <select value={csvEntity} onChange={(e) => setCsvEntity(e.target.value)} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink">
                 <option value="devotees">Devotees</option>
                 <option value="services">Poojas &amp; Services</option>
               </select>
-              <button type="button" onClick={downloadCsvTemplate} className="px-3.5 py-2 rounded-DEFAULT border border-outline text-label-md">
+              <button type="button" onClick={downloadCsvTemplate} className="min-h-[44px] px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface text-ink text-label-md">
                 Download Template
               </button>
-              <input type="file" accept=".csv" onChange={handleCsvFile} className="text-body-md" />
+              <input type="file" accept=".csv" onChange={handleCsvFile} className="w-full text-body-md text-on-surface-variant file:mr-3 file:min-h-[44px] file:px-3 file:py-2 file:rounded-DEFAULT file:border file:border-outline file:bg-surface-container-low file:text-ink file:text-label-md file:font-semibold hover:file:bg-surface-container file:cursor-pointer" />
             </div>
             {csvRows.length > 0 && (
               <div className="p-3 rounded bg-surface-container-low border border-outline-variant text-body-md">
                 <div>Previewing <strong>{csvRows.length}</strong> rows ready to import into {csvEntity}.</div>
-                <button type="button" onClick={runCsvImport} className="mt-2 px-4 py-1.5 rounded-DEFAULT bg-primary text-on-primary text-label-md">
+                <button type="button" onClick={runCsvImport} className="mt-2 min-h-[44px] px-4 py-1.5 rounded-DEFAULT bg-primary text-on-primary text-label-md">
                   Run Import
                 </button>
               </div>
@@ -928,16 +938,16 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
           </div>
 
           {/* Export & Reset */}
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
+          <div className="portal-card p-6 flex flex-wrap items-center justify-between gap-4">
             <div>
               <h3 className="font-title text-title-lg">Export &amp; Sample Data</h3>
               <p className="text-body-md text-on-surface-variant">Download all temple records as a ZIP of CSVs, or reset demo data.</p>
             </div>
             <div className="flex gap-2">
-              <button type="button" onClick={handleExportZip} className="px-4 py-2 rounded-DEFAULT border border-outline font-label text-label-md">
+              <button type="button" onClick={handleExportZip} className="min-h-[44px] px-4 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-label text-label-md">
                 Export Temple Data (.zip)
               </button>
-              <button type="button" onClick={handleResetDemo} className="px-4 py-2 rounded-DEFAULT border border-status-pending text-status-pending font-label text-label-md">
+              <button type="button" onClick={handleResetDemo} className="min-h-[44px] px-4 py-2 rounded-DEFAULT border border-status-pending bg-surface text-status-pending font-label text-label-md">
                 Reset Demo Data
               </button>
             </div>
@@ -949,7 +959,7 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
               {cfg.status === 'archived' ? 'Restore Archived Temple' : 'Archive Temple (Soft Delete)'}
             </h3>
             {cfg.status === 'archived' ? (
-              <button type="button" onClick={handleRestore} className="w-fit px-4 py-2 rounded-DEFAULT bg-status-confirmed text-white font-label text-label-md">
+              <button type="button" onClick={handleRestore} className="w-fit min-h-[44px] px-4 py-2 rounded-DEFAULT bg-status-confirmed text-on-status-confirmed font-label text-label-md font-semibold">
                 Restore Temple
               </button>
             ) : (
@@ -963,17 +973,17 @@ export default function TempleCustomizationTab({ templeId, onSaved }) {
                     placeholder={`Type "${cfg.templeName}"`}
                     value={archiveConfirm}
                     onChange={(e) => setArchiveConfirm(e.target.value)}
-                    className="px-3 py-2 rounded-DEFAULT border border-outline"
+                    className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                   />
                   <input
                     type="text"
                     placeholder="Archive reason (required)"
                     value={archiveReason}
                     onChange={(e) => setArchiveReason(e.target.value)}
-                    className="px-3 py-2 rounded-DEFAULT border border-outline"
+                    className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                   />
                 </div>
-                <button type="button" onClick={handleArchive} className="w-fit px-4 py-2 rounded-DEFAULT bg-error text-white font-label text-label-md">
+                <button type="button" onClick={handleArchive} className="w-fit min-h-[44px] px-4 py-2 rounded-DEFAULT bg-error text-on-error font-label text-label-md font-semibold">
                   Archive Temple
                 </button>
               </>

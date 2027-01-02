@@ -57,30 +57,30 @@ export default function TempleSupportPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <form onSubmit={handleRaise} className="lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm flex flex-col gap-3">
+        <form onSubmit={handleRaise} className="lg:col-span-4 portal-card p-5 flex flex-col gap-3">
           <h2 className="font-title text-title-lg">Raise a Support Ticket</h2>
           <FormField label="Subject" required>
-            <input type="text" placeholder="Subject *" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline" required />
+            <input type="text" placeholder="Subject *" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink" required />
           </FormField>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2">
             <FormField label="Category" className="min-w-0">
-              <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline">
+              <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink">
                 {['General', 'Technical', 'Billing', 'Customization'].map((c) => <option key={c}>{c}</option>)}
               </select>
             </FormField>
             <FormField label="Priority" className="min-w-0">
-              <select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline">
+              <select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} className="w-full min-w-0 min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink">
                 {['low', 'medium', 'high', 'urgent'].map((p) => <option key={p} value={p}>{p}</option>)}
               </select>
             </FormField>
           </div>
           <FormField label="Describe your issue" required>
-            <textarea rows={3} placeholder="Describe your issue *" value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className="w-full px-3 py-2 rounded-DEFAULT border border-outline" required />
+            <textarea rows={3} placeholder="Describe your issue *" value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className="w-full px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink" required />
           </FormField>
           <Button type="submit" variant="primary" size="md">Submit Ticket</Button>
         </form>
 
-        <section className="lg:col-span-8 bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
+        <section className="lg:col-span-8 portal-card overflow-hidden">
           <div className="grid grid-cols-1 md:grid-cols-12">
             <div className="md:col-span-5 border-b md:border-b-0 md:border-r border-outline-variant divide-y divide-outline-variant">
               {tickets.length ? tickets.map((t) => (
@@ -120,7 +120,7 @@ export default function TempleSupportPage() {
                     ))}
                   </div>
                   <form onSubmit={handleReply} className="flex gap-2 pt-2">
-                    <input type="text" aria-label="Reply message" placeholder="Reply..." value={replyText} onChange={(e) => setReplyText(e.target.value)} className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline" required />
+                    <input type="text" aria-label="Reply message" placeholder="Reply..." value={replyText} onChange={(e) => setReplyText(e.target.value)} className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink" required />
                     <Button type="submit" variant="primary" size="md" className="shrink-0">Send</Button>
                   </form>
                 </div>

@@ -48,7 +48,7 @@ export default function RolesPage() {
         </p>
       </div>
 
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
+      <section className="portal-card overflow-hidden">
         <div className="px-5 py-4 border-b border-outline-variant">
           <h2 className="font-title text-title-lg">Module Permissions</h2>
         </div>
@@ -99,7 +99,7 @@ export default function RolesPage() {
         )}
       </section>
 
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
+      <section className="portal-card overflow-hidden">
         <div className="px-5 py-4 border-b border-outline-variant">
           <h2 className="font-title text-title-lg">Assigned Users &amp; Multi-Role Access</h2>
         </div>
@@ -125,7 +125,7 @@ export default function RolesPage() {
                         value={u.role}
                         onChange={(e) => changeUserRole(u.id, e.target.value)}
                         aria-label={`Role for ${u.full_name}`}
-                        className="w-full min-h-[44px] sm:min-h-[36px] px-2.5 py-1 rounded-DEFAULT border border-outline bg-surface-container-lowest text-label-md"
+                        className="w-full min-h-[44px] px-2.5 py-1.5 rounded-DEFAULT border border-outline bg-surface text-ink text-label-md"
                       >
                         {['super_admin', 'temple_admin', 'priest', 'accountant', 'counter_staff', 'devotee'].map((r) => (
                           <option key={r} value={r}>

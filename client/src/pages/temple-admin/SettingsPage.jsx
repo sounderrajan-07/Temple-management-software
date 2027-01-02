@@ -212,7 +212,7 @@ export default function SettingsPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Settings Rail */}
-        <aside className="lg:col-span-3 bg-surface-container-lowest border border-outline-variant rounded-md shadow-card p-2 flex flex-col gap-1">
+        <aside className="lg:col-span-3 portal-card p-2 flex flex-col gap-1">
           {visibleSections.map((sec) => (
             <button
               key={sec.id}
@@ -236,7 +236,7 @@ export default function SettingsPage() {
         </aside>
 
         {/* Right Section Form */}
-        <section className="lg:col-span-9 bg-surface-container-lowest border border-outline-variant rounded-md shadow-card p-5 sm:p-6 flex flex-col gap-5">
+        <section className="lg:col-span-9 portal-card p-5 sm:p-6 flex flex-col gap-5">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-outline-variant">
             <h2 className="font-title text-title-lg text-on-surface">
               {SECTIONS.find((s) => s.id === activeSection)?.label}
@@ -255,7 +255,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.profile.name}
                   onChange={(e) => updateSectionField('profile', 'name', e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </FormField>
               <FormField label="Temple Name (Tamil / Local)">
@@ -263,7 +263,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.profile.name_local}
                   onChange={(e) => updateSectionField('profile', 'name_local', e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </FormField>
               <FormField label="Main Deity">
@@ -271,7 +271,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.profile.deity}
                   onChange={(e) => updateSectionField('profile', 'deity', e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </FormField>
               <FormField label="Category">
@@ -279,7 +279,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.profile.category}
                   onChange={(e) => updateSectionField('profile', 'category', e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </FormField>
               <FormField label="Phone">
@@ -287,7 +287,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.profile.phone}
                   onChange={(e) => updateSectionField('profile', 'phone', e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </FormField>
               <FormField label="Email">
@@ -295,7 +295,7 @@ export default function SettingsPage() {
                   type="email"
                   value={draft.profile.email}
                   onChange={(e) => updateSectionField('profile', 'email', e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </FormField>
               <FormField label="Address" className="sm:col-span-2">
@@ -303,7 +303,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.profile.address}
                   onChange={(e) => updateSectionField('profile', 'address', e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </FormField>
               <FormField label="Trust Name">
@@ -311,7 +311,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.profile.trust_name}
                   onChange={(e) => updateSectionField('profile', 'trust_name', e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </FormField>
               <FormField label="Registration / HRCE Number">
@@ -319,7 +319,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.profile.hrce_number || draft.profile.reg_number}
                   onChange={(e) => updateSectionField('profile', 'hrce_number', e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono"
                 />
               </FormField>
               <FormField label="Trustee Name">
@@ -327,7 +327,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.profile.trustee_name}
                   onChange={(e) => updateSectionField('profile', 'trustee_name', e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </FormField>
               <FormField label="Map Pin / Coordinates">
@@ -336,7 +336,7 @@ export default function SettingsPage() {
                   placeholder="13.0338, 80.2699"
                   value={draft.profile.map_pin}
                   onChange={(e) => updateSectionField('profile', 'map_pin', e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink tabular-nums"
                 />
               </FormField>
               <FormField label="History / About (feeds public website)" className="sm:col-span-2">
@@ -344,7 +344,7 @@ export default function SettingsPage() {
                   rows={3}
                   value={draft.profile.history_about}
                   onChange={(e) => updateSectionField('profile', 'history_about', e.target.value)}
-                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </FormField>
             </div>
@@ -357,7 +357,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.timings.opening_time}
                   onChange={(e) => updateSectionField('timings', 'opening_time', e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </FormField>
               <FormField label="Daily Closing Time">
@@ -365,7 +365,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.timings.closing_time}
                   onChange={(e) => updateSectionField('timings', 'closing_time', e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </FormField>
               <FormField label="Darshan Sessions" className="sm:col-span-2">
@@ -373,7 +373,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.timings.darshan_sessions}
                   onChange={(e) => updateSectionField('timings', 'darshan_sessions', e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </FormField>
               <FormField label="Break Times">
@@ -381,7 +381,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.timings.break_times}
                   onChange={(e) => updateSectionField('timings', 'break_times', e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </FormField>
               <FormField label="Default Queue Wait (mins)">
@@ -389,7 +389,7 @@ export default function SettingsPage() {
                   type="number"
                   value={draft.timings.default_queue_wait_mins}
                   onChange={(e) => updateSectionField('timings', 'default_queue_wait_mins', Number(e.target.value))}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink tabular-nums"
                 />
               </FormField>
             </div>
@@ -404,7 +404,7 @@ export default function SettingsPage() {
                   max="365"
                   value={draft.booking_rules.advance_window_days}
                   onChange={(e) => updateSectionField('booking_rules', 'advance_window_days', Number(e.target.value))}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink tabular-nums"
                 />
               </FormField>
               <FormField label="Same-Day Cutoff (hours before slot)">
@@ -413,7 +413,7 @@ export default function SettingsPage() {
                   min="0"
                   value={draft.booking_rules.same_day_cutoff_hours}
                   onChange={(e) => updateSectionField('booking_rules', 'same_day_cutoff_hours', Number(e.target.value))}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink tabular-nums"
                 />
               </FormField>
               <FormField label="Default Slot Duration (mins)">
@@ -421,7 +421,7 @@ export default function SettingsPage() {
                   type="number"
                   value={draft.booking_rules.default_slot_duration_mins}
                   onChange={(e) => updateSectionField('booking_rules', 'default_slot_duration_mins', Number(e.target.value))}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink tabular-nums"
                 />
               </FormField>
               <FormField label="Booking Code Format">
@@ -429,7 +429,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.booking_rules.booking_code_format}
                   onChange={(e) => updateSectionField('booking_rules', 'booking_code_format', e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono"
                 />
               </FormField>
               <FormField label="Cancellation Window (hours)">
@@ -437,7 +437,7 @@ export default function SettingsPage() {
                   type="number"
                   value={draft.booking_rules.cancellation_window_hours}
                   onChange={(e) => updateSectionField('booking_rules', 'cancellation_window_hours', Number(e.target.value))}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink tabular-nums"
                 />
               </FormField>
               <FormField label="Refund Policy">
@@ -481,7 +481,7 @@ export default function SettingsPage() {
                   placeholder="templetrust@icici"
                   value={draft.payments.upi_id}
                   onChange={(e) => updateSectionField('payments', 'upi_id', e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono"
                 />
               </FormField>
               <FormField label="Gateway Provider">
@@ -510,7 +510,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.payments.key_id}
                   onChange={(e) => updateSectionField('payments', 'key_id', e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono"
                 />
               </FormField>
               <FormField label="New API Secret (stored encrypted, never displayed)" className="sm:col-span-2">
@@ -519,7 +519,7 @@ export default function SettingsPage() {
                   placeholder={draft.payments.has_secret ? '•••••••••••• (leave blank to keep existing)' : 'Enter secret key'}
                   value={draft.payments.new_secret || ''}
                   onChange={(e) => updateSectionField('payments', 'new_secret', e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono"
                 />
               </FormField>
               <label className="flex items-center gap-2.5 p-2.5 min-h-[44px] rounded-DEFAULT border border-outline-variant bg-surface-container-low cursor-pointer">
@@ -550,7 +550,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.receipts_tax.receipt_prefix}
                   onChange={(e) => updateSectionField('receipts_tax', 'receipt_prefix', e.target.value.toUpperCase())}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline font-mono uppercase"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono uppercase"
                 />
               </FormField>
               <FormField label="Next Receipt Number">
@@ -558,7 +558,7 @@ export default function SettingsPage() {
                   type="number"
                   value={draft.receipts_tax.next_receipt_number}
                   onChange={(e) => updateSectionField('receipts_tax', 'next_receipt_number', Number(e.target.value))}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono"
                 />
               </FormField>
               <FormField label="Receipt Template Language">
@@ -577,7 +577,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.receipts_tax.reg_80g_number}
                   onChange={(e) => updateSectionField('receipts_tax', 'reg_80g_number', e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono"
                 />
               </FormField>
               <FormField label="GSTIN (if GST enabled)">
@@ -585,7 +585,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.receipts_tax.gstin}
                   onChange={(e) => updateSectionField('receipts_tax', 'gstin', e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono"
                 />
               </FormField>
               <FormField label="Default GST %">
@@ -593,7 +593,7 @@ export default function SettingsPage() {
                   type="number"
                   value={draft.receipts_tax.default_tax_pct}
                   onChange={(e) => updateSectionField('receipts_tax', 'default_tax_pct', Number(e.target.value))}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink tabular-nums"
                 />
               </FormField>
               <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -624,7 +624,7 @@ export default function SettingsPage() {
                       e.target.value.split(',').map((s) => s.trim()).filter(Boolean)
                     )
                   }
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </FormField>
             </div>
@@ -638,7 +638,7 @@ export default function SettingsPage() {
                     type="text"
                     value={draft.notifications.sender_name}
                     onChange={(e) => updateSectionField('notifications', 'sender_name', e.target.value)}
-                    className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                   />
                 </FormField>
                 <FormField label="WhatsApp / SMS Sender Number">
@@ -646,7 +646,7 @@ export default function SettingsPage() {
                     type="text"
                     value={draft.notifications.sender_number}
                     onChange={(e) => updateSectionField('notifications', 'sender_number', e.target.value)}
-                    className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink tabular-nums"
                   />
                 </FormField>
               </div>
@@ -706,7 +706,7 @@ export default function SettingsPage() {
                       aria-label="Notification template event"
                       value={tplEvent}
                       onChange={(e) => setTplEvent(e.target.value)}
-                      className="min-h-[44px] sm:min-h-[36px] px-2.5 py-1 rounded-DEFAULT border border-outline bg-surface-container-lowest text-label-md"
+                      className="min-h-[44px] px-2.5 py-1.5 rounded-DEFAULT border border-outline bg-surface text-ink text-label-md"
                     >
                       <option value="booking_confirm">Booking Confirm</option>
                       <option value="booking_reminder">Booking Reminder</option>
@@ -716,7 +716,7 @@ export default function SettingsPage() {
                       aria-label="Notification template language"
                       value={tplLang}
                       onChange={(e) => setTplLang(e.target.value)}
-                      className="min-h-[44px] sm:min-h-[36px] px-2.5 py-1 rounded-DEFAULT border border-outline bg-surface-container-lowest text-label-md"
+                      className="min-h-[44px] px-2.5 py-1.5 rounded-DEFAULT border border-outline bg-surface text-ink text-label-md"
                     >
                       <option value="en">English</option>
                       <option value="ta">Tamil (தமிழ்)</option>
@@ -749,7 +749,7 @@ export default function SettingsPage() {
                     aria-label="Test phone number"
                     value={testPhone}
                     onChange={(e) => setTestPhone(e.target.value)}
-                    className="min-w-0 min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded-DEFAULT border border-outline bg-surface-container-lowest tabular-nums text-label-md"
+                    className="min-w-0 min-h-[44px] px-3 py-1.5 rounded-DEFAULT border border-outline bg-surface text-ink tabular-nums text-label-md"
                   />
                   <Button variant="outline" size="sm" icon="send" onClick={handleTestSend}>
                     Test Send
@@ -766,7 +766,7 @@ export default function SettingsPage() {
                   type="color"
                   value={draft.website_mobile.theme_color || '#7A1F2B'}
                   onChange={(e) => updateSectionField('website_mobile', 'theme_color', e.target.value)}
-                  className="h-11 w-24 rounded-DEFAULT border border-outline cursor-pointer"
+                  className="h-11 w-24 rounded-DEFAULT border border-outline ring-1 ring-outline/60 ring-offset-2 ring-offset-surface cursor-pointer"
                 />
               </FormField>
               <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -886,7 +886,7 @@ export default function SettingsPage() {
                   type="text"
                   value={draft.localization.timezone}
                   onChange={(e) => updateSectionField('localization', 'timezone', e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink tabular-nums"
                 />
               </FormField>
               <FormField label="Date Format">
