@@ -1,0 +1,389 @@
+/* Kovil Seva Design System — Scoped My Bookings, Donate/Donor Wall & Profile */
+
+/* ---- Underline / Pill Tabs (My Bookings Upcoming / Past) ---- */
+.kovil-shell .account-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 14px;
+  background-color: var(--surface-2);
+  border: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+
+.kovil-shell .account-tab {
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.kovil-shell .account-tab[aria-selected='true'] {
+  background-color: var(--surface);
+  color: var(--primary);
+  box-shadow: 0 1px 3px rgba(42, 24, 16, 0.08);
+}
+
+.kovil-shell .account-tab-count {
+  min-width: 24px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 9999px;
+  background-color: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kovil-shell .account-tab[aria-selected='true'] .account-tab-count {
+  background-color: var(--accent-soft);
+  color: var(--primary);
+}
+
+/* ---- Two-Column App Layouts ---- */
+.kovil-shell .account-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .account-grid {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+
+.kovil-shell .account-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.kovil-shell .account-section-title {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+  margin: 0;
+}
+
+.kovil-shell .account-section-lead {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+/* ---- Booking & Donation History Cards ---- */
+.kovil-shell .account-record-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.kovil-shell .account-record-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px 14px;
+}
+
+.kovil-shell .account-record-title {
+  font-family: var(--font-display);
+  font-size: 1.18rem;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 0;
+  line-height: 1.28;
+}
+
+.kovil-shell .account-record-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.84rem;
+  color: var(--muted);
+  margin: 4px 0 0;
+  word-break: break-all;
+}
+
+.kovil-shell .account-record-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+@media (min-width: 640px) {
+  .kovil-shell .account-record-meta {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.kovil-shell .account-record-meta.donation-meta {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.kovil-shell .switch[role='switch']:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.kovil-shell .account-meta-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.kovil-shell .account-meta-val {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.kovil-shell .account-record-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.kovil-shell .account-summary-stat {
+  font-family: var(--font-display);
+  font-size: 1.85rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+  margin: 4px 0;
+}
+
+.kovil-shell .account-queue-token {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+/* ---- Donation Form & Donor Wall ---- */
+.kovil-shell .donate-presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 480px) {
+  .kovil-shell .donate-presets {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.kovil-shell .donate-preset-btn {
+  min-height: 46px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 0.96rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.kovil-shell .donate-preset-btn:hover {
+  border-color: var(--primary);
+}
+
+.kovil-shell .donate-preset-btn[aria-pressed='true'] {
+  background-color: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.kovil-shell .donate-methods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kovil-shell .donate-method-chip {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kovil-shell .donate-method-chip[aria-pressed='true'] {
+  background-color: var(--accent-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.kovil-shell .account-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 0;
+}
+
+.kovil-shell .account-switch-row + .account-switch-row {
+  border-top: 1px solid var(--border);
+}
+
+.kovil-shell .account-switch-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kovil-shell .account-switch-label {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.kovil-shell .account-switch-desc {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.kovil-shell .donor-wall-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 640px) {
+  .kovil-shell .donor-wall-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.kovil-shell .donor-wall-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.kovil-shell .donor-wall-amount {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---- Profile & Settings ---- */
+.kovil-shell .profile-legend {
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 600;
+  color: var(--ink);
+  padding: 0 6px;
+}
+
+.kovil-shell .profile-form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 640px) {
+  .kovil-shell .profile-form-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kovil-shell .profile-form-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.kovil-shell .profile-family-item {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background-color: var(--surface-2);
+}
+
+.kovil-shell .profile-summary-dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kovil-shell .profile-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+
+.kovil-shell .profile-summary-row dt {
+  color: var(--muted);
+}
+
+.kovil-shell .profile-summary-row dd {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.kovil-shell .profile-readonly-box {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  background-color: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+@media (min-width: 640px) {
+  .kovil-shell .profile-readonly-box {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

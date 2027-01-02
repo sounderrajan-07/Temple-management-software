@@ -48,6 +48,9 @@ const KovilHomePage = lazy(() => import('./pages/public/KovilHomePage'));
 const KovilSevasPage = lazy(() => import('./pages/public/KovilSevasPage'));
 const KovilBookingFlowPage = lazy(() => import('./pages/public/KovilBookingFlowPage'));
 const KovilTicketPage = lazy(() => import('./pages/public/KovilTicketPage'));
+const KovilMyBookingsPage = lazy(() => import('./pages/public/KovilMyBookingsPage'));
+const KovilDonatePage = lazy(() => import('./pages/public/KovilDonatePage'));
+const KovilProfilePage = lazy(() => import('./pages/public/KovilProfilePage'));
 const PublicWebsitePage = lazy(() => import('./pages/public/PublicWebsitePage'));
 const DevoteeMobilePage = lazy(() => import('./pages/public/DevoteeMobilePage'));
 const NotFoundPage = lazy(() => import('./pages/public/NotFoundPage'));
@@ -106,6 +109,9 @@ function AppRoutes() {
       <Route path="/poojas" element={<KovilSevasPage />} />
       <Route path="/book/:serviceId" element={<KovilBookingFlowPage />} />
       <Route path="/booking/:bookingCode" element={<KovilTicketPage />} />
+      <Route path="/bookings" element={<KovilMyBookingsPage />} />
+      <Route path="/donate" element={<KovilDonatePage />} />
+      <Route path="/profile" element={<KovilProfilePage />} />
       <Route path="/website-legacy" element={<PublicWebsitePage />} />
       <Route path="/website-legacy/:slug" element={<PublicWebsitePage />} />
       <Route path="/mobile" element={<DevoteeMobilePage />} />

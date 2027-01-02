@@ -345,7 +345,7 @@ export default function KovilTicketPage() {
                 <Icon name="calendar" size={18} />
                 <span>{tk('ticket.add_calendar')}</span>
               </button>
-              <Link to="/mobile?tab=pass" className="btn btn-secondary btn-pill">
+              <Link to={`/bookings${effectiveQuery}`} className="btn btn-secondary btn-pill">
                 <Icon name="ticket" size={18} />
                 <span>{tk('ticket.my_bookings')}</span>
               </Link>

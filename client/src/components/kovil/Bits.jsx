@@ -149,6 +149,7 @@ export function ConfirmDialog({
   loading = false,
   onConfirm,
   onCancel,
+  children = null,
 }) {
   const { lang } = useI18n();
   const tk = createKovilTranslator(lang);
@@ -217,6 +218,7 @@ export function ConfirmDialog({
             {body}
           </p>
         )}
+        {children}
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
           <button
             ref={cancelBtnRef}
