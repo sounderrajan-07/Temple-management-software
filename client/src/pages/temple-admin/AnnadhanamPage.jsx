@@ -52,7 +52,7 @@ export default function AnnadhanamPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <section className="lg:col-span-8 flex flex-col gap-6">
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-card overflow-hidden">
+          <div className="portal-card overflow-hidden">
             <div className="px-5 py-3.5 border-b border-outline-variant font-title text-title-lg">Daily Meal Register</div>
             {data.logs.length ? (
               <DataTable
@@ -76,7 +76,7 @@ export default function AnnadhanamPage() {
             )}
           </div>
 
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-card overflow-hidden">
+          <div className="portal-card overflow-hidden">
             <div className="px-5 py-3.5 border-b border-outline-variant font-title text-title-lg">Recent Annadhanam Sponsors</div>
             {data.sponsors.length ? (
               <DataTable
@@ -99,21 +99,21 @@ export default function AnnadhanamPage() {
           </div>
         </section>
 
-        <section className="lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+        <section className="lg:col-span-4 portal-card p-5">
           <h2 className="font-title text-title-lg mb-4">Log Annadhanam Session</h2>
           <form onSubmit={handleAdd} className="flex flex-col gap-3">
             <IstDateInput label="Date" value={form.service_date} onChange={(e) => setForm({ ...form, service_date: e.target.value })} required />
             <FormField label="Session" required>
-              <input type="text" value={form.session_name} onChange={(e) => setForm({ ...form, session_name: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline" required />
+              <input type="text" value={form.session_name} onChange={(e) => setForm({ ...form, session_name: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink" required />
             </FormField>
             <FormField label="Meal Count" required>
-              <input type="number" min="1" value={form.meal_count} onChange={(e) => setForm({ ...form, meal_count: Number(e.target.value) })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline tabular-nums" required />
+              <input type="number" min="1" value={form.meal_count} onChange={(e) => setForm({ ...form, meal_count: Number(e.target.value) })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink tabular-nums" required />
             </FormField>
             <FormField label="Sponsor Name">
-              <input type="text" value={form.sponsor_name} onChange={(e) => setForm({ ...form, sponsor_name: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline" />
+              <input type="text" value={form.sponsor_name} onChange={(e) => setForm({ ...form, sponsor_name: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink" />
             </FormField>
             <FormField label="Inventory Consumed">
-              <input type="text" placeholder="Rice 25kg, Dal 8kg..." value={form.inventory_used} onChange={(e) => setForm({ ...form, inventory_used: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline" />
+              <input type="text" placeholder="Rice 25kg, Dal 8kg..." value={form.inventory_used} onChange={(e) => setForm({ ...form, inventory_used: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink" />
             </FormField>
             <Button type="submit" variant="primary" size="md">Save Annadhanam Log</Button>
           </form>

@@ -63,7 +63,7 @@ export default function ServicesPage() {
             type="button"
             aria-pressed={category === cat}
             onClick={() => setCategory(cat)}
-            className={`inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-full text-label-md transition whitespace-nowrap ${
+            className={`inline-flex items-center justify-center min-h-[44px] px-3.5 py-1.5 rounded-full text-label-md transition whitespace-nowrap ${
               category === cat
                 ? 'bg-primary text-on-primary'
                 : 'bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container-low'
@@ -76,7 +76,7 @@ export default function ServicesPage() {
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Services Table */}
-        <section className="xl:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md shadow-card overflow-hidden">
+        <section className="xl:col-span-7 portal-card overflow-hidden">
           <div className="px-5 py-4 border-b border-outline-variant flex items-center justify-between">
             <h2 className="font-title text-title-lg text-on-surface">Active Sevas ({services.length})</h2>
           </div>
@@ -130,7 +130,7 @@ export default function ServicesPage() {
                           aria-pressed={Boolean(s.is_active)}
                           aria-label={`Toggle ${s.name} active status`}
                           onClick={() => toggleActive(s)}
-                          className={`inline-flex items-center justify-center min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded-full text-label-sm whitespace-nowrap ${
+                          className={`inline-flex items-center justify-center min-h-[44px] px-3 py-1.5 rounded-full text-label-sm whitespace-nowrap ${
                             s.is_active
                               ? 'bg-status-confirmed-bg text-status-confirmed'
                               : 'bg-status-neutral-bg text-status-neutral'
@@ -148,7 +148,7 @@ export default function ServicesPage() {
         </section>
 
         {/* Add Service Drawer */}
-        <section className="xl:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm p-5">
+        <section className="xl:col-span-5 portal-card p-5">
           <h2 className="font-display text-title-lg text-on-surface mb-4">Add New Service</h2>
           <form onSubmit={handleCreate} className="flex flex-col gap-3.5">
             <div>
@@ -160,7 +160,7 @@ export default function ServicesPage() {
                 placeholder="e.g. Sahasranama Archana"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="w-full min-h-[44px] sm:min-h-[40px] px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 required
               />
             </div>
@@ -171,7 +171,7 @@ export default function ServicesPage() {
                   id="service-category"
                   value={form.category}
                   onChange={(e) => setForm({ ...form, category: e.target.value })}
-                  className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 >
                   {CATEGORIES.filter((c) => c !== 'All').map((c) => (
                     <option key={c} value={c}>
@@ -187,7 +187,7 @@ export default function ServicesPage() {
                   type="text"
                   value={form.deity}
                   onChange={(e) => setForm({ ...form, deity: e.target.value })}
-                  className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </div>
             </div>
@@ -200,7 +200,7 @@ export default function ServicesPage() {
                   min="5"
                   value={form.duration_mins}
                   onChange={(e) => setForm({ ...form, duration_mins: e.target.value })}
-                  className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest tabular-nums"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink tabular-nums"
                 />
               </div>
               <div>
@@ -211,7 +211,7 @@ export default function ServicesPage() {
                   min="0"
                   value={form.price}
                   onChange={(e) => setForm({ ...form, price: e.target.value })}
-                  className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest tabular-nums"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink tabular-nums"
                   required
                 />
               </div>
@@ -223,7 +223,7 @@ export default function ServicesPage() {
                 rows={2}
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                className="w-full px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 placeholder="Ritual details & prasadam included"
               />
             </div>

@@ -105,7 +105,7 @@ export default function AccountantHomePage() {
   return (
     <div className="flex flex-col gap-6 animate-page-enter">
       {/* Header & Template Morning Briefing */}
-      <section className="rounded-md bg-surface border border-primary/25 p-5 shadow-card">
+      <section className="portal-card p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-3xl">
             <p className="font-serif text-subheading-accent text-accent-text">
@@ -118,8 +118,8 @@ export default function AccountantHomePage() {
               {lang === 'ta' ? home.briefing.ta : home.briefing.en}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Link to="/admin/finance" className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] px-3.5 py-2 rounded-pill border border-border bg-surface text-ink text-label-md font-label hover:bg-canvas transition-colors">
+          <div className="flex flex-wrap gap-2 print:hidden">
+            <Link to="/admin/finance" className="inline-flex items-center justify-center min-h-[44px] px-3.5 py-2 rounded-pill border border-border bg-surface text-ink text-label-md font-label hover:bg-canvas transition-colors">
               Full Trust Ledger
             </Link>
             <Button variant="primary" size="md" icon="auto_fix_high" onClick={runAutoReconcile} className="rounded-pill">
@@ -139,10 +139,10 @@ export default function AccountantHomePage() {
 
       {/* Daily Collection Story + Rule-Based Anomaly Alerts */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-6 bg-surface border border-border rounded-md p-5 shadow-card">
+        <section className="lg:col-span-6 portal-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h2 className="font-title text-title-lg">Daily Collection Story (Drill-Through)</h2>
-            <Link to="/admin/bookings?date=today" className="inline-flex items-center min-h-[44px] sm:min-h-[36px] text-label-sm text-primary-text hover:underline">Drill to Bookings →</Link>
+            <Link to="/admin/bookings?date=today" className="inline-flex items-center min-h-[44px] text-label-sm text-primary-text hover:underline">Drill to Bookings →</Link>
           </div>
           {home.dailyStory.length === 0 ? (
             <EmptyState
@@ -166,7 +166,7 @@ export default function AccountantHomePage() {
           )}
         </section>
 
-        <section className="lg:col-span-6 bg-surface border border-border rounded-md p-5 shadow-card">
+        <section className="lg:col-span-6 portal-card p-5">
           <h2 className="font-title text-title-lg mb-3">Rule-Based Anomaly Alerts ({home.anomalies.length})</h2>
           {home.anomalies.length === 0 ? (
             <div role="status" className="p-3 rounded bg-status-confirmed-bg/40 text-status-confirmed text-body-md">
@@ -190,7 +190,7 @@ export default function AccountantHomePage() {
 
       {/* Reconciliation Inbox + Approval Queue */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-7 bg-surface border border-border rounded-md p-5 shadow-card">
+        <section className="lg:col-span-7 portal-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h2 className="font-title text-title-lg">Reconciliation Inbox ({inbox.unmatched.length} Unmatched)</h2>
             <Button variant="outline" size="sm" onClick={runAutoReconcile}>Exact Auto-Match</Button>
@@ -231,7 +231,7 @@ export default function AccountantHomePage() {
           )}
         </section>
 
-        <section className="lg:col-span-5 bg-surface border border-border rounded-md p-5 shadow-card flex flex-col gap-4">
+        <section className="lg:col-span-5 portal-card p-5 flex flex-col gap-4">
           <div>
             <h2 className="font-title text-title-lg mb-2">Approval Queue ({home.approvalQueue.length})</h2>
             {home.approvalQueue.length === 0 ? (
@@ -264,7 +264,7 @@ export default function AccountantHomePage() {
                 aria-label="Period lock month"
                 value={lockMonth}
                 onChange={(e) => setLockMonth(e.target.value)}
-                className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-sm border border-border bg-surface text-ink tabular-nums"
+                className="min-h-[44px] px-3 py-1.5 rounded-sm border border-border bg-surface text-ink tabular-nums"
               />
               <Button variant="outline" size="sm" icon="lock" onClick={lockPeriod}>Lock Period</Button>
             </div>
@@ -284,13 +284,13 @@ export default function AccountantHomePage() {
 
       {/* One-Click Trustee Report Pack */}
       {pack && (
-        <section className="bg-surface border border-border rounded-md p-5 shadow-card flex flex-col gap-4">
+        <section className="a4-receipt-print portal-card p-5 flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-title text-title-lg">One-Click Trustee Report Pack ({pack.month})</h2>
               <p className="text-label-sm text-muted">Monthly Statement, 80G Summary, Festival P&amp;L &amp; Budget vs Actual — reconciled to Trust Ledger</p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 print:hidden">
               <Button variant="outline" size="sm" icon="download" onClick={exportTrusteePackCsv}>Export Excel/CSV</Button>
               <Button variant="primary" size="sm" icon="print" onClick={() => window.print()}>Print / PDF Pack</Button>
             </div>
@@ -315,7 +315,7 @@ export default function AccountantHomePage() {
             </div>
           </div>
 
-          <form onSubmit={scheduleTrusteePack} className="flex flex-wrap items-center gap-2 pt-3 border-t border-border">
+          <form onSubmit={scheduleTrusteePack} className="flex flex-wrap items-center gap-2 pt-3 border-t border-border print:hidden">
             <label htmlFor="trustee-email" className="text-label-md font-label">Scheduled Monthly Email:</label>
             <input
               id="trustee-email"
@@ -323,7 +323,7 @@ export default function AccountantHomePage() {
               placeholder="trustee@temple.org"
               value={schedEmail}
               onChange={(e) => setSchedEmail(e.target.value)}
-              className="w-full sm:w-64 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-sm border border-border bg-surface text-ink"
+              className="w-full sm:w-64 min-h-[44px] px-3 py-1.5 rounded-sm border border-border bg-surface text-ink"
               required
             />
             <Button type="submit" variant="outline" size="sm" icon="schedule_send">Save Schedule</Button>

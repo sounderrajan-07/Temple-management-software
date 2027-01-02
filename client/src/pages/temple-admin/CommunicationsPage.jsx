@@ -179,7 +179,7 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
         messages.length ? (
           <div className="grid grid-cols-1 xl:grid-cols-2 3xl:grid-cols-3 gap-4">
             {messages.map((m) => (
-              <div key={m.id} className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm flex flex-col justify-between">
+              <div key={m.id} className="portal-card p-5 flex flex-col justify-between">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -226,13 +226,13 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
                     placeholder="Write a clear, warm reply to devotee..."
                     value={replyDrafts[m.id] || ''}
                     onChange={(e) => setReplyDrafts({ ...replyDrafts, [m.id]: e.target.value })}
-                    className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                    className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                   />
                   <button
                     type="button"
                     onClick={() => startVoiceDictation(m.id)}
                     className={`min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline inline-flex items-center justify-center gap-1.5 text-label-md ${
-                      listeningId === m.id ? 'bg-error text-white border-error' : 'hover:bg-surface-container-low'
+                      listeningId === m.id ? 'bg-error text-on-error border-error' : 'bg-surface text-ink hover:bg-surface-container-low'
                     }`}
                     title="Dictate reply using microphone"
                   >
@@ -261,14 +261,14 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
       {/* Tab 2: Live Darshan & Queue Status Board */}
       {tab === 'darshan' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <form onSubmit={saveDarshan} className="lg:col-span-7 xl:col-span-8 bg-surface-container-lowest border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-4">
+          <form onSubmit={saveDarshan} className="lg:col-span-7 xl:col-span-8 portal-card p-6 flex flex-col gap-4">
             <h2 className="font-title text-title-lg text-on-surface">Broadcast Live Sanctum &amp; Queue Status</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField label="Darshan Status" className="min-w-0">
                 <select
                   value={darshan.darshan_status}
                   onChange={(e) => setDarshan({ ...darshan, darshan_status: e.target.value })}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 >
                   <option>Sarva Darshan Open</option>
                   <option>Abhishekam Break (Sanctum Curtains Closed)</option>
@@ -282,7 +282,7 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
                   min="0"
                   value={darshan.queue_wait_mins}
                   onChange={(e) => setDarshan({ ...darshan, queue_wait_mins: e.target.value })}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink tabular-nums"
                 />
               </FormField>
               <FormField label="Next Aarti / Deeparadhana" className="min-w-0">
@@ -290,7 +290,7 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
                   type="text"
                   value={darshan.next_aarti_name}
                   onChange={(e) => setDarshan({ ...darshan, next_aarti_name: e.target.value })}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </FormField>
               <FormField label="Next Aarti Time" className="min-w-0">
@@ -298,7 +298,7 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
                   type="text"
                   value={darshan.next_aarti_time}
                   onChange={(e) => setDarshan({ ...darshan, next_aarti_time: e.target.value })}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink tabular-nums"
                 />
               </FormField>
             </div>
@@ -307,7 +307,7 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
                 type="text"
                 value={darshan.prasad_status}
                 onChange={(e) => setDarshan({ ...darshan, prasad_status: e.target.value })}
-                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               />
             </FormField>
             <FormField label="Devotee Advisory Note">
@@ -315,7 +315,7 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
                 rows={2}
                 value={darshan.advisory_note}
                 onChange={(e) => setDarshan({ ...darshan, advisory_note: e.target.value })}
-                className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                className="w-full px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               />
             </FormField>
             <div>
@@ -325,7 +325,7 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
             </div>
           </form>
 
-          <aside className="lg:col-span-5 xl:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm flex flex-col gap-3">
+          <aside className="lg:col-span-5 xl:col-span-4 portal-card p-5 flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-title text-title-md text-on-surface">Live Website &amp; App Preview</h3>
               <StatusBadge status="live" />
@@ -339,7 +339,7 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
               <div className="text-label-md tabular-nums">
                 Queue Wait: ~{darshan.queue_wait_mins || 0} mins • Next: {darshan.next_aarti_name} ({darshan.next_aarti_time})
               </div>
-              <div className="text-label-sm opacity-90 pt-1 border-t border-white/20">{darshan.prasad_status}</div>
+              <div className="text-label-sm opacity-90 pt-1 border-t border-on-secondary/25">{darshan.prasad_status}</div>
             </div>
             {darshan.advisory_note && (
               <div className="p-3 rounded-DEFAULT bg-surface-container-low border border-outline-variant text-body-md">
@@ -353,7 +353,7 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
       {/* Tab 3: Multi-Lingual Broadcast Composer */}
       {tab === 'broadcast' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <form onSubmit={sendBroadcast} className="lg:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm flex flex-col gap-3.5">
+          <form onSubmit={sendBroadcast} className="lg:col-span-7 portal-card p-5 flex flex-col gap-3.5">
             <h2 className="font-title text-title-lg">Compose Multi-Lingual Announcement</h2>
             <div className="flex flex-wrap gap-2">
               {TEMPLATES.map((tpl) => (
@@ -369,7 +369,7 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
                       priority: tpl.priority,
                     })
                   }
-                  className="inline-flex items-center min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded bg-tertiary-container text-on-tertiary-container text-label-sm hover:opacity-80"
+                  className="inline-flex items-center min-h-[44px] px-3 py-1.5 rounded bg-tertiary-container text-on-tertiary-container text-label-sm hover:opacity-85"
                 >
                   Use: {tpl.label}
                 </button>
@@ -380,7 +380,7 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
                 <select
                   value={broadcastForm.language}
                   onChange={(e) => setBroadcastForm({ ...broadcastForm, language: e.target.value })}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 >
                   <option value="en">English</option>
                   <option value="ta">Tamil (தமிழ்)</option>
@@ -392,7 +392,7 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
                 <select
                   value={broadcastForm.audience}
                   onChange={(e) => setBroadcastForm({ ...broadcastForm, audience: e.target.value })}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 >
                   <option value="all_devotees">All Devotees</option>
                   <option value="tag">By Devotee Tag</option>
@@ -404,7 +404,7 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
                 <select
                   value={broadcastForm.channel}
                   onChange={(e) => setBroadcastForm({ ...broadcastForm, channel: e.target.value })}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 >
                   <option value="WhatsApp">WhatsApp</option>
                   <option value="SMS">SMS</option>
@@ -420,7 +420,7 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
                   placeholder="Tag name (e.g. VIP, donor, volunteer)"
                   value={broadcastForm.segment_tag}
                   onChange={(e) => setBroadcastForm({ ...broadcastForm, segment_tag: e.target.value })}
-                  className="w-full min-h-[44px] px-3.5 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </FormField>
             )}
@@ -430,7 +430,7 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
                 placeholder="Announcement Title *"
                 value={broadcastForm.title}
                 onChange={(e) => setBroadcastForm({ ...broadcastForm, title: e.target.value })}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-DEFAULT border border-outline"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 required
               />
             </FormField>
@@ -440,7 +440,7 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
                 placeholder="Message body..."
                 value={broadcastForm.body}
                 onChange={(e) => setBroadcastForm({ ...broadcastForm, body: e.target.value })}
-                className="w-full px-3.5 py-2 rounded-DEFAULT border border-outline"
+                className="w-full px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 required
               />
             </FormField>
@@ -449,7 +449,7 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
             </button>
           </form>
 
-          <section className="lg:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm flex flex-col gap-3">
+          <section className="lg:col-span-5 portal-card p-5 flex flex-col gap-3">
             <h2 className="font-title text-title-lg">Recent Broadcasts</h2>
             {announcements.length ? announcements.map((a) => (
               <div key={a.id} className="p-3.5 rounded-DEFAULT bg-surface-container-low border border-outline-variant">
@@ -472,7 +472,7 @@ export default function CommunicationsPage({ onDarshanUpdated }) {
 
       {/* Tab 4: Delivery Logs */}
       {tab === 'logs' && (
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
+        <section className="portal-card overflow-hidden">
           {logs.length ? (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-left text-body-md">

@@ -58,86 +58,84 @@ export default function PriestsStaffPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-8 flex flex-col gap-6">
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-card overflow-hidden">
-            <h2 className="px-5 py-3.5 border-b border-outline-variant font-title text-title-lg">Duty Roster &amp; Leave Queue</h2>
-            {data.roster.length === 0 ? (
-              <div className="p-4">
-                <EmptyState
-                  icon="badge"
-                  title="No roster shifts logged yet"
-                  description="Add a shift, attendance, or leave entry using the form to build the duty roster."
-                />
-              </div>
-            ) : (
-              <DataTable
-                rows={data.roster}
-                emptyMessage="No roster shifts logged yet."
-                columns={[
-                  { key: 'staff_name', label: 'Staff / Priest', render: (r) => <div><div className="font-medium">{r.staff_name}</div><div className="text-label-sm text-on-surface-variant">{r.department} • {r.role_type}</div></div> },
-                  { key: 'shift_date', label: 'Date', className: 'tabular-nums whitespace-nowrap', render: (r) => new Date(r.shift_date).toLocaleDateString('en-IN') },
-                  { key: 'shift_slot', label: 'Shift', className: 'whitespace-nowrap' },
-                  { key: 'attendance', label: 'Attendance', render: (r) => <StatusBadge status={r.attendance === 'present' ? 'confirmed' : 'pending'} label={r.attendance} /> },
-                  { key: 'leave_status', label: 'Leave', render: (r) => <StatusBadge status={r.leave_status === 'leave_approved' ? 'completed' : r.leave_status === 'leave_pending' ? 'pending' : 'active'} label={r.leave_status.replace('_', ' ')} /> },
-                ]}
-                renderRowActions={(r) =>
-                  r.leave_status === 'leave_pending' && (
-                    <div className="inline-flex gap-1">
-                      <Button size="sm" variant="primary" onClick={() => handleLeaveAction(r.id, 'leave_approved')}>Approve</Button>
-                      <Button size="sm" variant="danger" onClick={() => handleLeaveAction(r.id, 'leave_rejected')}>Reject</Button>
-                    </div>
-                  )
-                }
+        <section className="lg:col-span-12 portal-card overflow-hidden">
+          <h2 className="px-5 py-3.5 border-b border-outline-variant font-title text-title-lg">Duty Roster &amp; Leave Queue</h2>
+          {data.roster.length === 0 ? (
+            <div className="p-4">
+              <EmptyState
+                icon="badge"
+                title="No roster shifts logged yet"
+                description="Add a shift, attendance, or leave entry using the form to build the duty roster."
               />
-            )}
-          </div>
-
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-card overflow-hidden">
-            <h2 className="px-5 py-3.5 border-b border-outline-variant font-title text-title-lg">Assigned Pooja History</h2>
-            {(data.assignedBookings || []).length === 0 ? (
-              <div className="p-4">
-                <EmptyState
-                  icon="assignment"
-                  title="No assigned pooja history yet"
-                  description="Bookings assigned to priests will appear here once poojas are scheduled."
-                />
-              </div>
-            ) : (
-              <DataTable
-                rows={data.assignedBookings || []}
-                columns={[
-                  { key: 'booking_code', label: 'Code', className: 'font-mono text-primary whitespace-nowrap' },
-                  { key: 'service_name', label: 'Pooja' },
-                  { key: 'priest_name', label: 'Priest' },
-                  { key: 'time_slot', label: 'Slot', className: 'tabular-nums whitespace-nowrap' },
-                  { key: 'status', label: 'Status', render: (b) => <StatusBadge status={b.status} /> },
-                ]}
-                pageSize={6}
-              />
-            )}
-          </div>
+            </div>
+          ) : (
+            <DataTable
+              rows={data.roster}
+              emptyMessage="No roster shifts logged yet."
+              columns={[
+                { key: 'staff_name', label: 'Staff / Priest', className: 'min-w-[160px]', render: (r) => <div><div className="font-medium">{r.staff_name}</div><div className="text-label-sm text-on-surface-variant">{r.department} • {r.role_type}</div></div> },
+                { key: 'shift_date', label: 'Date', className: 'tabular-nums whitespace-nowrap', render: (r) => new Date(r.shift_date).toLocaleDateString('en-IN') },
+                { key: 'shift_slot', label: 'Shift', className: 'min-w-[140px]' },
+                { key: 'attendance', label: 'Attendance', className: 'whitespace-nowrap', render: (r) => <StatusBadge status={r.attendance === 'present' ? 'confirmed' : 'pending'} label={r.attendance} /> },
+                { key: 'leave_status', label: 'Leave', className: 'whitespace-nowrap', render: (r) => <StatusBadge status={r.leave_status === 'leave_approved' ? 'completed' : r.leave_status === 'leave_pending' ? 'pending' : 'active'} label={r.leave_status.replace('_', ' ')} /> },
+              ]}
+              renderRowActions={(r) =>
+                r.leave_status === 'leave_pending' && (
+                  <div className="inline-flex flex-wrap justify-end gap-1.5">
+                    <Button size="sm" variant="primary" onClick={() => handleLeaveAction(r.id, 'leave_approved')}>Approve</Button>
+                    <Button size="sm" variant="danger" onClick={() => handleLeaveAction(r.id, 'leave_rejected')}>Reject</Button>
+                  </div>
+                )
+              }
+            />
+          )}
         </section>
 
-        <section className="lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+        <section className="lg:col-span-7 portal-card overflow-hidden">
+          <h2 className="px-5 py-3.5 border-b border-outline-variant font-title text-title-lg">Assigned Pooja History</h2>
+          {(data.assignedBookings || []).length === 0 ? (
+            <div className="p-4">
+              <EmptyState
+                icon="assignment"
+                title="No assigned pooja history yet"
+                description="Bookings assigned to priests will appear here once poojas are scheduled."
+              />
+            </div>
+          ) : (
+            <DataTable
+              rows={data.assignedBookings || []}
+              columns={[
+                { key: 'booking_code', label: 'Code', className: 'font-mono text-primary whitespace-nowrap' },
+                { key: 'service_name', label: 'Pooja' },
+                { key: 'priest_name', label: 'Priest' },
+                { key: 'time_slot', label: 'Slot', className: 'tabular-nums whitespace-nowrap' },
+                { key: 'status', label: 'Status', render: (b) => <StatusBadge status={b.status} /> },
+              ]}
+              pageSize={6}
+            />
+          )}
+        </section>
+
+        <section className="lg:col-span-5 portal-card p-5">
           <h2 className="font-title text-title-lg mb-4">Add Shift / Attendance / Leave</h2>
           <form onSubmit={handleAdd} className="flex flex-col gap-3">
             <FormField label="Staff / Priest Name" required>
-              <input type="text" value={form.staff_name} onChange={(e) => setForm({ ...form, staff_name: e.target.value })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline" required />
+              <input type="text" value={form.staff_name} onChange={(e) => setForm({ ...form, staff_name: e.target.value })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink" required />
             </FormField>
             <div className="grid grid-cols-2 gap-2">
               <FormField label="Role Type">
-                <select value={form.role_type} onChange={(e) => setForm({ ...form, role_type: e.target.value })} className="min-h-[44px] px-2.5 py-1.5 rounded border border-outline">
+                <select value={form.role_type} onChange={(e) => setForm({ ...form, role_type: e.target.value })} className="min-h-[44px] px-2.5 py-1.5 rounded border border-outline bg-surface text-ink">
                   <option value="priest">Priest</option>
                   <option value="staff">Staff</option>
                 </select>
               </FormField>
               <FormField label="Department">
-                <input type="text" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} className="min-h-[44px] px-2.5 py-1.5 rounded border border-outline" />
+                <input type="text" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} className="min-h-[44px] px-2.5 py-1.5 rounded border border-outline bg-surface text-ink" />
               </FormField>
             </div>
             <IstDateInput label="Shift Date" value={form.shift_date} onChange={(e) => setForm({ ...form, shift_date: e.target.value })} />
             <FormField label="Leave / Duty Status">
-              <select value={form.leave_status} onChange={(e) => setForm({ ...form, leave_status: e.target.value })} className="min-h-[44px] px-2.5 py-1.5 rounded border border-outline">
+              <select value={form.leave_status} onChange={(e) => setForm({ ...form, leave_status: e.target.value })} className="min-h-[44px] px-2.5 py-1.5 rounded border border-outline bg-surface text-ink">
                 <option value="on_duty">On Duty</option>
                 <option value="leave_pending">Request Leave</option>
               </select>

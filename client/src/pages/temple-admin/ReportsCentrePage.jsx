@@ -45,13 +45,13 @@ export default function ReportsCentrePage() {
             Cross-module operational &amp; financial reports, saved presets, and scheduled trustee emails
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
           <input
             type="date"
             aria-label="Report from date"
             value={from}
             onChange={(e) => setFrom(e.target.value)}
-            className="min-h-[44px] px-3 py-1.5 rounded border border-outline tabular-nums"
+            className="min-h-[44px] px-3 py-1.5 rounded border border-outline bg-surface text-ink tabular-nums"
           />
           <span className="text-label-md text-on-surface-variant">to</span>
           <input
@@ -59,7 +59,7 @@ export default function ReportsCentrePage() {
             aria-label="Report to date"
             value={to}
             onChange={(e) => setTo(e.target.value)}
-            className="min-h-[44px] px-3 py-1.5 rounded border border-outline tabular-nums"
+            className="min-h-[44px] px-3 py-1.5 rounded border border-outline bg-surface text-ink tabular-nums"
           />
           <Button variant="outline" size="sm" icon="print" onClick={() => window.print()}>Print / PDF</Button>
         </div>
@@ -76,7 +76,7 @@ export default function ReportsCentrePage() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+        <section className="lg:col-span-7 portal-card p-5">
           <h2 className="font-title text-title-lg mb-3">Saved Report Presets &amp; Email Schedules</h2>
           {presets.length ? (
             <DataTable
@@ -97,21 +97,21 @@ export default function ReportsCentrePage() {
           )}
         </section>
 
-        <section className="lg:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+        <section className="lg:col-span-5 portal-card p-5 print:hidden">
           <h2 className="font-title text-title-lg mb-3">Schedule Email Report</h2>
           <form onSubmit={savePreset} className="flex flex-col gap-3">
             <FormField label="Preset Name" required>
-              <input type="text" value={presetForm.name} onChange={(e) => setPresetForm({ ...presetForm, name: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline" required />
+              <input type="text" value={presetForm.name} onChange={(e) => setPresetForm({ ...presetForm, name: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink" required />
             </FormField>
             <FormField label="Frequency">
-              <select value={presetForm.schedule_cron} onChange={(e) => setPresetForm({ ...presetForm, schedule_cron: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline">
+              <select value={presetForm.schedule_cron} onChange={(e) => setPresetForm({ ...presetForm, schedule_cron: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink">
                 <option value="daily">Daily Collection (Trustee)</option>
                 <option value="weekly">Weekly Summary</option>
                 <option value="none">Manual Preset Only</option>
               </select>
             </FormField>
             <FormField label="Recipient Email">
-              <input type="email" value={presetForm.recipient_email} onChange={(e) => setPresetForm({ ...presetForm, recipient_email: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline" />
+              <input type="email" value={presetForm.recipient_email} onChange={(e) => setPresetForm({ ...presetForm, recipient_email: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink" />
             </FormField>
             <Button type="submit" variant="primary" size="md" icon="schedule_send">Save &amp; Schedule</Button>
           </form>

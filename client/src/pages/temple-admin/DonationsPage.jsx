@@ -134,7 +134,7 @@ export default function DonationsPage() {
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-[6px] text-label-md font-label font-semibold ${
+              className={`min-h-[44px] px-3 py-1.5 rounded-[6px] text-label-md font-label font-semibold ${
                 tab === t.id ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
               }`}
             >
@@ -145,7 +145,7 @@ export default function DonationsPage() {
       </div>
 
       {receiptModal && (
-        <div className="p-5 rounded-md bg-status-confirmed-bg border border-status-confirmed/30 shadow-card flex flex-wrap items-center justify-between gap-4">
+        <div className="a4-receipt-print p-5 rounded-md bg-status-confirmed-bg border border-status-confirmed/30 shadow-card flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
               <StatusBadge status="confirmed" label={receiptModal.donation.is_80g ? '80G Receipt' : 'Receipt'} />
@@ -161,7 +161,7 @@ export default function DonationsPage() {
             )}
             <p className="text-label-md text-on-surface-variant mt-1">{receiptModal.notificationPreview}</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 print:hidden">
             <Button variant="outline" size="sm" icon="print" onClick={() => window.print()}>Print 80G</Button>
             <Button variant="ghost" size="sm" onClick={() => setReceiptModal(null)}>Close</Button>
           </div>
@@ -170,7 +170,7 @@ export default function DonationsPage() {
 
       {tab === 'register' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-          <section className="xl:col-span-8 bg-surface-container-lowest border border-outline-variant rounded-md shadow-card overflow-hidden">
+          <section className="xl:col-span-8 portal-card overflow-hidden">
             {donations.length === 0 ? (
               <div className="p-4">
                 <EmptyState
@@ -210,21 +210,21 @@ export default function DonationsPage() {
                               }
                             />
                             {d.status === 'pending' && verifyingId !== d.id && (
-                              <div className="flex gap-1">
+                              <div className="flex flex-wrap gap-1.5">
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setVerifyingId(d.id);
                                     setPaymentRefInput('');
                                   }}
-                                  className="px-2 py-0.5 rounded bg-status-confirmed-bg text-status-confirmed text-label-sm font-label font-semibold"
+                                  className="min-h-[44px] inline-flex items-center px-3 py-1.5 rounded-DEFAULT bg-status-confirmed-bg text-status-confirmed border border-status-confirmed/40 text-label-sm font-label font-semibold whitespace-nowrap hover:opacity-90"
                                 >
                                   Mark Paid
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleDonationStatus(d.id, 'failed')}
-                                  className="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label"
+                                  className="min-h-[44px] inline-flex items-center px-3 py-1.5 rounded-DEFAULT bg-surface border border-outline text-ink text-label-sm font-label whitespace-nowrap hover:bg-surface-container-low"
                                 >
                                   Mark Failed
                                 </button>
@@ -232,19 +232,20 @@ export default function DonationsPage() {
                             )}
                           </div>
                           {d.status === 'pending' && verifyingId === d.id && (
-                            <div className="flex items-center gap-1 flex-wrap">
+                            <div className="flex items-center gap-1.5 flex-wrap pt-1">
                               <input
                                 type="text"
+                                aria-label="Payment UTR or reference"
                                 value={paymentRefInput}
                                 onChange={(e) => setPaymentRefInput(e.target.value)}
                                 placeholder="UTR / Ref (optional)"
                                 maxLength={128}
-                                className="px-2 py-0.5 rounded border border-outline text-label-sm w-36 bg-surface-container-lowest"
+                                className="min-h-[44px] px-3 py-1.5 rounded-DEFAULT border border-outline text-label-sm w-44 bg-surface text-ink tabular-nums"
                               />
                               <button
                                 type="button"
                                 onClick={() => handleDonationStatus(d.id, 'completed', paymentRefInput)}
-                                className="px-2 py-0.5 rounded bg-status-confirmed-bg text-status-confirmed text-label-sm font-label font-semibold"
+                                className="min-h-[44px] inline-flex items-center px-3 py-1.5 rounded-DEFAULT bg-status-confirmed text-on-status-confirmed text-label-sm font-label font-semibold whitespace-nowrap hover:opacity-90"
                               >
                                 Confirm
                               </button>
@@ -254,7 +255,7 @@ export default function DonationsPage() {
                                   setVerifyingId(null);
                                   setPaymentRefInput('');
                                 }}
-                                className="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-label-sm font-label"
+                                className="min-h-[44px] inline-flex items-center px-3 py-1.5 rounded-DEFAULT bg-surface border border-outline text-ink text-label-sm font-label whitespace-nowrap hover:bg-surface-container-low"
                               >
                                 Cancel
                               </button>
@@ -278,7 +279,7 @@ export default function DonationsPage() {
             )}
           </section>
 
-          <section className="xl:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-md shadow-card p-5">
+          <section className="xl:col-span-4 portal-card p-5">
             <h2 className="font-title text-title-lg mb-4">Record Donation</h2>
             <form onSubmit={handleDonate} className="flex flex-col gap-3">
               <label className="flex items-center gap-2 min-h-[44px] text-label-md">
@@ -296,7 +297,7 @@ export default function DonationsPage() {
                     type="text"
                     value={form.donor_name}
                     onChange={(e) => setForm({ ...form, donor_name: e.target.value })}
-                    className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                    className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                     required
                   />
                 </FormField>
@@ -306,14 +307,14 @@ export default function DonationsPage() {
                   type="text"
                   value={form.donor_phone}
                   onChange={(e) => setForm({ ...form, donor_phone: e.target.value })}
-                  className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </FormField>
               <FormField label="Category">
                 <select
                   value={form.cause}
                   onChange={(e) => setForm({ ...form, cause: e.target.value })}
-                  className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                  className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 >
                   {categories.map((c) => (
                     <option key={c} value={c}>{c}</option>
@@ -327,7 +328,7 @@ export default function DonationsPage() {
                     min="1"
                     value={form.amount}
                     onChange={(e) => setForm({ ...form, amount: e.target.value })}
-                    className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums"
+                    className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink tabular-nums"
                     required
                   />
                 </FormField>
@@ -335,7 +336,7 @@ export default function DonationsPage() {
                   <select
                     value={form.payment_method}
                     onChange={(e) => setForm({ ...form, payment_method: e.target.value })}
-                    className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest"
+                    className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                   >
                     <option value="UPI">UPI</option>
                     <option value="Cash">Cash</option>
@@ -359,7 +360,7 @@ export default function DonationsPage() {
 
       {tab === 'recurring' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <section className="lg:col-span-8 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+          <section className="lg:col-span-8 portal-card p-5">
             <div className="flex items-center justify-between mb-3">
               <h2 className="font-title text-title-lg">Recurring Donation Plans</h2>
               <Button size="sm" variant="primary" icon="send" onClick={handleSendDueReminders}>
@@ -385,20 +386,20 @@ export default function DonationsPage() {
               />
             )}
           </section>
-          <section className="lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+          <section className="lg:col-span-4 portal-card p-5">
             <h2 className="font-title text-title-lg mb-3">New Recurring Plan</h2>
             <form onSubmit={handleCreateRecurring} className="flex flex-col gap-3">
               <FormField label="Donor Name" required>
-                <input type="text" value={recForm.donor_name} onChange={(e) => setRecForm({ ...recForm, donor_name: e.target.value })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline" required />
+                <input type="text" value={recForm.donor_name} onChange={(e) => setRecForm({ ...recForm, donor_name: e.target.value })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink" required />
               </FormField>
               <FormField label="Phone">
-                <input type="text" value={recForm.donor_phone} onChange={(e) => setRecForm({ ...recForm, donor_phone: e.target.value })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline" />
+                <input type="text" value={recForm.donor_phone} onChange={(e) => setRecForm({ ...recForm, donor_phone: e.target.value })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink" />
               </FormField>
               <FormField label="Amount (₹)">
-                <input type="number" value={recForm.amount} onChange={(e) => setRecForm({ ...recForm, amount: Number(e.target.value) })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline tabular-nums" required />
+                <input type="number" value={recForm.amount} onChange={(e) => setRecForm({ ...recForm, amount: Number(e.target.value) })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink tabular-nums" required />
               </FormField>
               <FormField label="Frequency">
-                <select value={recForm.frequency} onChange={(e) => setRecForm({ ...recForm, frequency: e.target.value })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline">
+                <select value={recForm.frequency} onChange={(e) => setRecForm({ ...recForm, frequency: e.target.value })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink">
                   <option value="monthly">Monthly</option>
                   <option value="quarterly">Quarterly</option>
                   <option value="yearly">Yearly</option>
@@ -412,7 +413,7 @@ export default function DonationsPage() {
       )}
 
       {tab === 'sponsors' && (
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+        <section className="portal-card p-5">
           <h2 className="font-title text-title-lg mb-3">Annadhanam &amp; Festival Sponsor Calendar</h2>
           {(summary.sponsorCalendar || []).length === 0 ? (
             <EmptyState
@@ -438,7 +439,7 @@ export default function DonationsPage() {
 
       {tab === 'reports' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+          <section className="portal-card p-5">
             <h2 className="font-title text-title-lg mb-3">By Category</h2>
             {(summary.byCategory || []).length === 0 ? (
               <EmptyState
@@ -457,7 +458,7 @@ export default function DonationsPage() {
               />
             )}
           </section>
-          <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+          <section className="portal-card p-5">
             <h2 className="font-title text-title-lg mb-3">By Month</h2>
             {(summary.byMonth || []).length === 0 ? (
               <EmptyState
@@ -480,7 +481,7 @@ export default function DonationsPage() {
       )}
 
       {tab === 'top' && summary.topDonors && (
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+        <section className="portal-card p-5">
           <h2 className="font-title text-title-lg mb-3">Top Donors (Permission-Gated)</h2>
           {(summary.topDonors || []).length === 0 ? (
             <EmptyState

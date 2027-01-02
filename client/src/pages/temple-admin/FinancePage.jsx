@@ -190,7 +190,7 @@ export default function FinancePage() {
             key={t.id}
             type="button"
             onClick={() => setMainTab(t.id)}
-            className={`min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-[6px] text-label-md font-label font-semibold ${
+            className={`min-h-[44px] px-3.5 py-1.5 rounded-[6px] text-label-md font-label font-semibold ${
               mainTab === t.id ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
             }`}
           >
@@ -200,7 +200,7 @@ export default function FinancePage() {
       </div>
 
       {mainTab === 'ledger' && (
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-card overflow-hidden">
+        <section className="portal-card overflow-hidden">
           <div className="p-4 border-b border-outline-variant flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-2">
               {['all', 'income', 'expense'].map((f) => (
@@ -208,7 +208,7 @@ export default function FinancePage() {
                   key={f}
                   type="button"
                   onClick={() => setFilter(f)}
-                  className={`min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded-full text-label-md capitalize ${
+                  className={`min-h-[44px] px-3.5 py-1.5 rounded-full text-label-md capitalize ${
                     filter === f ? 'bg-primary text-on-primary' : 'bg-surface-container-low text-on-surface-variant'
                   }`}
                 >
@@ -222,7 +222,7 @@ export default function FinancePage() {
                 aria-label="Filter ledger by date"
                 value={dateFilter}
                 onChange={(e) => setDateFilter(e.target.value)}
-                className="min-h-[44px] sm:min-h-[36px] px-2.5 py-1 rounded border border-outline tabular-nums text-label-md"
+                className="min-h-[44px] px-2.5 py-1 rounded border border-outline bg-surface text-ink tabular-nums text-label-md"
               />
               <input
                 type="text"
@@ -230,7 +230,7 @@ export default function FinancePage() {
                 placeholder="Search ref, vendor, category..."
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                className="min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded border border-outline text-label-md"
+                className="min-h-[44px] px-3 py-1 rounded border border-outline bg-surface text-ink text-label-md"
               />
             </div>
           </div>
@@ -294,7 +294,7 @@ export default function FinancePage() {
 
       {mainTab === 'cash_bank' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card flex flex-col gap-4">
+          <section className="portal-card p-5 flex flex-col gap-4">
             <h2 className="font-title text-title-lg">Bank Accounts &amp; Mode Summary</h2>
             <div className="grid grid-cols-2 gap-2.5">
               {cashBank.modeSummary.map((m, i) => (
@@ -325,14 +325,14 @@ export default function FinancePage() {
               }}
               className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-outline-variant"
             >
-              <input aria-label="Account name" placeholder="Account Name" value={bankForm.account_name} onChange={(e) => setBankForm({ ...bankForm, account_name: e.target.value })} className="min-h-[44px] px-2.5 py-1.5 rounded border border-outline text-label-md" required />
-              <input aria-label="Bank name" placeholder="Bank Name" value={bankForm.bank_name} onChange={(e) => setBankForm({ ...bankForm, bank_name: e.target.value })} className="min-h-[44px] px-2.5 py-1.5 rounded border border-outline text-label-md" required />
-              <input aria-label="Masked account number" placeholder="Masked Acc No" value={bankForm.account_number_masked} onChange={(e) => setBankForm({ ...bankForm, account_number_masked: e.target.value })} className="min-h-[44px] px-2.5 py-1.5 rounded border border-outline text-label-md font-mono" required />
+              <input aria-label="Account name" placeholder="Account Name" value={bankForm.account_name} onChange={(e) => setBankForm({ ...bankForm, account_name: e.target.value })} className="min-h-[44px] px-2.5 py-1.5 rounded border border-outline bg-surface text-ink text-label-md" required />
+              <input aria-label="Bank name" placeholder="Bank Name" value={bankForm.bank_name} onChange={(e) => setBankForm({ ...bankForm, bank_name: e.target.value })} className="min-h-[44px] px-2.5 py-1.5 rounded border border-outline bg-surface text-ink text-label-md" required />
+              <input aria-label="Masked account number" placeholder="Masked Acc No" value={bankForm.account_number_masked} onChange={(e) => setBankForm({ ...bankForm, account_number_masked: e.target.value })} className="min-h-[44px] px-2.5 py-1.5 rounded border border-outline bg-surface text-ink text-label-md font-mono" required />
               <Button type="submit" size="sm" variant="outline">+ Add Bank</Button>
             </form>
           </section>
 
-          <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card flex flex-col gap-4">
+          <section className="portal-card p-5 flex flex-col gap-4">
             <h2 className="font-title text-title-lg">UPI / Gateway Settlement Reconciliation</h2>
             <form
               onSubmit={async (e) => {
@@ -344,8 +344,8 @@ export default function FinancePage() {
               }}
               className="flex flex-wrap gap-2"
             >
-              <input aria-label="UTR or reference number" placeholder="UTR / Ref No" value={settleForm.utr_ref} onChange={(e) => setSettleForm({ ...settleForm, utr_ref: e.target.value })} className="flex-1 min-w-[140px] min-h-[44px] px-2.5 py-1.5 rounded border border-outline font-mono text-label-md" required />
-              <input type="number" aria-label="Settlement amount (₹)" placeholder="Amount (₹)" value={settleForm.amount} onChange={(e) => setSettleForm({ ...settleForm, amount: e.target.value })} className="w-28 min-h-[44px] px-2.5 py-1.5 rounded border border-outline tabular-nums text-label-md" required />
+              <input aria-label="UTR or reference number" placeholder="UTR / Ref No" value={settleForm.utr_ref} onChange={(e) => setSettleForm({ ...settleForm, utr_ref: e.target.value })} className="flex-1 min-w-[140px] min-h-[44px] px-2.5 py-1.5 rounded border border-outline bg-surface text-ink font-mono text-label-md" required />
+              <input type="number" aria-label="Settlement amount (₹)" placeholder="Amount (₹)" value={settleForm.amount} onChange={(e) => setSettleForm({ ...settleForm, amount: e.target.value })} className="w-28 min-h-[44px] px-2.5 py-1.5 rounded border border-outline bg-surface text-ink tabular-nums text-label-md" required />
               <Button type="submit" size="sm" variant="primary">Reconcile UTR</Button>
             </form>
             {(cashBank.settlements || []).length === 0 ? (
@@ -375,15 +375,15 @@ export default function FinancePage() {
         <div className="flex flex-col gap-5">
           <div className="flex flex-wrap gap-3 items-center">
             <FormField label="Daily Report Date">
-              <input type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} className="min-h-[44px] px-3 py-1.5 rounded border border-outline tabular-nums" />
+              <input type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} className="min-h-[44px] px-3 py-1.5 rounded border border-outline bg-surface text-ink tabular-nums" />
             </FormField>
             <FormField label="Monthly Statement">
-              <input type="month" value={reportMonth} onChange={(e) => setReportMonth(e.target.value)} className="min-h-[44px] px-3 py-1.5 rounded border border-outline tabular-nums" />
+              <input type="month" value={reportMonth} onChange={(e) => setReportMonth(e.target.value)} className="min-h-[44px] px-3 py-1.5 rounded border border-outline bg-surface text-ink tabular-nums" />
             </FormField>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-5 rounded-md bg-surface-container-lowest border border-outline-variant shadow-card">
+            <div className="p-5 portal-card">
               <h3 className="font-title text-title-md mb-2">Daily Collection ({reports.date})</h3>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 tabular-nums">
                 <div><span className="text-label-sm text-on-surface-variant block">Income</span><strong className="text-status-confirmed">{formatINR(reports.dailyCollection.income)}</strong></div>
@@ -391,7 +391,7 @@ export default function FinancePage() {
                 <div><span className="text-label-sm text-on-surface-variant block">Net</span><strong className="text-primary">{formatINR(reports.dailyCollection.net)}</strong></div>
               </div>
             </div>
-            <div className="p-5 rounded-md bg-surface-container-lowest border border-outline-variant shadow-card">
+            <div className="p-5 portal-card">
               <h3 className="font-title text-title-md mb-2">Monthly Statement ({reports.month})</h3>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 tabular-nums">
                 <div><span className="text-label-sm text-on-surface-variant block">Income</span><strong className="text-status-confirmed">{formatINR(reports.monthlyStatement.income)}</strong></div>
@@ -402,7 +402,7 @@ export default function FinancePage() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+            <section className="portal-card p-5">
               <h3 className="font-title text-title-md mb-3">Category-Wise Summary</h3>
               {(reports.byCategory || []).length === 0 ? (
                 <EmptyState
@@ -422,7 +422,7 @@ export default function FinancePage() {
                 />
               )}
             </section>
-            <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+            <section className="portal-card p-5">
               <h3 className="font-title text-title-md mb-3">Service-Wise Revenue</h3>
               {(reports.byService || []).length === 0 ? (
                 <EmptyState
@@ -448,7 +448,7 @@ export default function FinancePage() {
 
       {mainTab === 'controls' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card flex flex-col gap-4">
+          <section className="portal-card p-5 flex flex-col gap-4">
             <h2 className="font-title text-title-lg">Period Lock (Month Close)</h2>
             <form onSubmit={handleLockPeriod} className="flex flex-wrap gap-2">
               <input
@@ -456,7 +456,7 @@ export default function FinancePage() {
                 aria-label="Period month to lock"
                 value={lockMonth}
                 onChange={(e) => setLockMonth(e.target.value)}
-                className="min-h-[44px] px-3 py-1.5 rounded-DEFAULT border border-outline tabular-nums"
+                className="min-h-[44px] px-3 py-1.5 rounded-DEFAULT border border-outline bg-surface text-ink tabular-nums"
                 required
               />
               <Button type="submit" variant="primary" size="md" icon="lock">Lock Month</Button>
@@ -480,7 +480,7 @@ export default function FinancePage() {
             )}
           </section>
 
-          <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+          <section className="portal-card p-5">
             <h2 className="font-title text-title-lg mb-3">Finance Audit Trail</h2>
             {auditLogs.length === 0 ? (
               <EmptyState
@@ -506,25 +506,25 @@ export default function FinancePage() {
       <Modal open={showModal} onClose={() => setShowModal(false)} title="Record Ledger Entry">
         <form onSubmit={handleAddEntry} className="flex flex-col gap-3">
           <FormField label="Entry Type">
-            <select value={form.entry_type} onChange={(e) => setForm({ ...form, entry_type: e.target.value })} className="min-h-[44px] px-3 py-2 rounded border border-outline">
+            <select value={form.entry_type} onChange={(e) => setForm({ ...form, entry_type: e.target.value })} className="min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink">
               <option value="income">Income</option>
               <option value="expense">Expense (Maker-checker if ≥ ₹5,000)</option>
             </select>
           </FormField>
           <FormField label="Category" required>
-            <input type="text" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="min-h-[44px] px-3 py-2 rounded border border-outline" required />
+            <input type="text" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink" required />
           </FormField>
           <FormField label="Vendor / Payee">
-            <input type="text" value={form.vendor_name} onChange={(e) => setForm({ ...form, vendor_name: e.target.value })} className="min-h-[44px] px-3 py-2 rounded border border-outline" />
+            <input type="text" value={form.vendor_name} onChange={(e) => setForm({ ...form, vendor_name: e.target.value })} className="min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink" />
           </FormField>
           <FormField label="Description" required>
-            <input type="text" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="min-h-[44px] px-3 py-2 rounded border border-outline" required />
+            <input type="text" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink" required />
           </FormField>
           <FormField label="Bill Attachment URL">
-            <input type="text" placeholder="https://..." value={form.attachment_url} onChange={(e) => setForm({ ...form, attachment_url: e.target.value })} className="min-h-[44px] px-3 py-2 rounded border border-outline" />
+            <input type="text" placeholder="https://..." value={form.attachment_url} onChange={(e) => setForm({ ...form, attachment_url: e.target.value })} className="min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink" />
           </FormField>
           <FormField label="Amount (₹)" required>
-            <input type="number" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className="min-h-[44px] px-3 py-2 rounded border border-outline tabular-nums" required />
+            <input type="number" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className="min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink tabular-nums" required />
           </FormField>
           <div className="flex justify-end gap-2 mt-2">
             <Button variant="outline" onClick={() => setShowModal(false)}>Cancel</Button>

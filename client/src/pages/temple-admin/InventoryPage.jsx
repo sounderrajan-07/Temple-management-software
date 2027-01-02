@@ -77,7 +77,7 @@ export default function InventoryPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <section className="lg:col-span-8 flex flex-col gap-6">
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-card overflow-hidden">
+          <div className="portal-card overflow-hidden">
             <div className="px-5 py-3.5 border-b border-outline-variant font-title text-title-lg">Stock &amp; Asset Register</div>
             {data.items.length ? (
               <DataTable
@@ -113,7 +113,7 @@ export default function InventoryPage() {
             )}
           </div>
 
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-card overflow-hidden">
+          <div className="portal-card overflow-hidden">
             <div className="px-5 py-3.5 border-b border-outline-variant font-title text-title-lg">Recent Stock Movements</div>
             {data.movements.length ? (
               <DataTable
@@ -137,33 +137,33 @@ export default function InventoryPage() {
           </div>
         </section>
 
-        <section className="lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-card">
+        <section className="lg:col-span-4 portal-card p-5">
           <h2 className="font-title text-title-lg mb-4">Add Inventory / Asset</h2>
           <form onSubmit={handleAdd} className="flex flex-col gap-3">
             <FormField label="Item / Asset Name" required>
-              <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline" required />
+              <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink" required />
             </FormField>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <FormField label="Type" className="min-w-0">
-                <select value={form.item_type} onChange={(e) => setForm({ ...form, item_type: e.target.value })} className="w-full min-h-[44px] px-2.5 py-1.5 rounded border border-outline">
+                <select value={form.item_type} onChange={(e) => setForm({ ...form, item_type: e.target.value })} className="w-full min-h-[44px] px-2.5 py-1.5 rounded border border-outline bg-surface text-ink">
                   <option value="consumable">Consumable</option>
                   <option value="asset">Temple Asset</option>
                 </select>
               </FormField>
               <FormField label="Unit" className="min-w-0">
-                <input type="text" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} className="w-full min-h-[44px] px-2.5 py-1.5 rounded border border-outline" />
+                <input type="text" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} className="w-full min-h-[44px] px-2.5 py-1.5 rounded border border-outline bg-surface text-ink" />
               </FormField>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <FormField label="Initial Qty" className="min-w-0">
-                <input type="number" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })} className="w-full min-h-[44px] px-2.5 py-1.5 rounded border border-outline tabular-nums" />
+                <input type="number" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })} className="w-full min-h-[44px] px-2.5 py-1.5 rounded border border-outline bg-surface text-ink tabular-nums" />
               </FormField>
               <FormField label="Low Threshold" className="min-w-0">
-                <input type="number" value={form.min_threshold} onChange={(e) => setForm({ ...form, min_threshold: Number(e.target.value) })} className="w-full min-h-[44px] px-2.5 py-1.5 rounded border border-outline tabular-nums" />
+                <input type="number" value={form.min_threshold} onChange={(e) => setForm({ ...form, min_threshold: Number(e.target.value) })} className="w-full min-h-[44px] px-2.5 py-1.5 rounded border border-outline bg-surface text-ink tabular-nums" />
               </FormField>
             </div>
             <FormField label="Vendor Name">
-              <input type="text" value={form.vendor_name} onChange={(e) => setForm({ ...form, vendor_name: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline" />
+              <input type="text" value={form.vendor_name} onChange={(e) => setForm({ ...form, vendor_name: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink" />
             </FormField>
             <Button type="submit" variant="primary" size="md">Add Item</Button>
           </form>
@@ -173,17 +173,17 @@ export default function InventoryPage() {
       <Modal open={Boolean(moveItem)} onClose={() => setMoveItem(null)} title={moveItem ? `Stock Adjustment: ${moveItem.name}` : ''}>
         <form onSubmit={handleMove} className="flex flex-col gap-3">
           <FormField label="Movement Type">
-            <select value={moveForm.movement_type} onChange={(e) => setMoveForm({ ...moveForm, movement_type: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline">
+            <select value={moveForm.movement_type} onChange={(e) => setMoveForm({ ...moveForm, movement_type: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink">
               <option value="in">Stock In (+)</option>
               <option value="out">Stock Out (-)</option>
               <option value="adjust">Set Exact Quantity</option>
             </select>
           </FormField>
           <FormField label="Quantity" required>
-            <input type="number" min="0" value={moveForm.quantity} onChange={(e) => setMoveForm({ ...moveForm, quantity: Number(e.target.value) })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline tabular-nums" required />
+            <input type="number" min="0" value={moveForm.quantity} onChange={(e) => setMoveForm({ ...moveForm, quantity: Number(e.target.value) })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink tabular-nums" required />
           </FormField>
           <FormField label="Reason" required>
-            <input type="text" placeholder="Daily Annadhanam / Purchase" value={moveForm.reason} onChange={(e) => setMoveForm({ ...moveForm, reason: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline" required />
+            <input type="text" placeholder="Daily Annadhanam / Purchase" value={moveForm.reason} onChange={(e) => setMoveForm({ ...moveForm, reason: e.target.value })} className="w-full min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink" required />
           </FormField>
           <div className="flex justify-end gap-2 mt-2">
             <Button variant="outline" onClick={() => setMoveItem(null)}>Cancel</Button>
