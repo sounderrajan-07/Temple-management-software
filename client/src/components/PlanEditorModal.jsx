@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { api } from '../api';
 
 const MODULE_OPTIONS = [
@@ -123,9 +123,22 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
     }
   }
 
+  useEffect(() => {
+    function onKeyDown(e) {
+      if (e.key === 'Escape') onClose();
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <form onSubmit={handleSubmit} className="bg-surface-container-lowest border border-outline-variant rounded-md max-w-3xl w-full shadow-xl overflow-hidden my-auto">
+    <div
+      className="fixed inset-0 portal-overlay-backdrop z-50 flex items-center justify-center p-4 overflow-y-auto"
+      role="dialog"
+      aria-modal="true"
+      aria-label={customTemple ? `Custom Plan for ${customTemple.name}` : isEdit ? `Edit Plan ${plan.name}` : 'Create Subscription Plan'}
+    >
+      <form onSubmit={handleSubmit} className="portal-modal-panel rounded-md max-w-3xl w-full shadow-xl overflow-hidden my-auto">
         <div className="px-6 py-4 border-b border-outline-variant flex items-center justify-between bg-surface-container-low">
           <div>
             <h2 className="font-display text-headline-md">
@@ -135,23 +148,23 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
               Editing a plan never silently alters existing temples.
             </p>
           </div>
-          <button type="button" onClick={onClose} className="p-1 rounded hover:bg-surface-container">
+          <button type="button" aria-label="Close plan editor" onClick={onClose} className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded hover:bg-surface-container text-ink">
             <span className="material-symbols-outlined">close</span>
           </button>
         </div>
 
-        <div className="px-6 pt-3 border-b border-outline-variant flex gap-2">
+        <div className="px-6 pt-3 border-b border-outline-variant flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => setTab('details')}
-            className={`px-3.5 py-2 rounded-t text-label-md ${tab === 'details' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'}`}
+            className={`min-h-[44px] px-3.5 py-2 rounded-t text-label-md font-label ${tab === 'details' ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:text-ink'}`}
           >
             1. Pricing &amp; Visibility
           </button>
           <button
             type="button"
             onClick={() => setTab('entitlements')}
-            className={`px-3.5 py-2 rounded-t text-label-md ${tab === 'entitlements' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'}`}
+            className={`min-h-[44px] px-3.5 py-2 rounded-t text-label-md font-label ${tab === 'entitlements' ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:text-ink'}`}
           >
             2. Entitlements Matrix (Modules &amp; Limits)
           </button>
@@ -168,7 +181,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
                   type="text"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                   required
                 />
               </div>
@@ -178,7 +191,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
                   type="text"
                   value={form.tagline}
                   onChange={(e) => setForm({ ...form, tagline: e.target.value })}
-                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -187,7 +200,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
                   rows={2}
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </div>
               <div>
@@ -197,7 +210,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
                   min="0"
                   value={form.price_monthly}
                   onChange={(e) => setForm({ ...form, price_monthly: e.target.value })}
-                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono"
                 />
               </div>
               <div>
@@ -207,7 +220,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
                   min="0"
                   value={form.price_yearly}
                   onChange={(e) => setForm({ ...form, price_yearly: e.target.value })}
-                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono"
                 />
               </div>
               <div>
@@ -217,7 +230,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
                   min="0"
                   value={form.usd_monthly}
                   onChange={(e) => setForm({ ...form, usd_monthly: e.target.value })}
-                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono"
                 />
               </div>
               <div>
@@ -227,7 +240,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
                   min="0"
                   value={form.usd_yearly}
                   onChange={(e) => setForm({ ...form, usd_yearly: e.target.value })}
-                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono"
                 />
               </div>
               <div className="grid grid-cols-3 gap-2 sm:col-span-2">
@@ -238,7 +251,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
                     min="0"
                     value={form.trial_days}
                     onChange={(e) => setForm({ ...form, trial_days: e.target.value })}
-                    className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                   />
                 </div>
                 <div>
@@ -248,7 +261,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
                     min="0"
                     value={form.grace_days}
                     onChange={(e) => setForm({ ...form, grace_days: e.target.value })}
-                    className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                   />
                 </div>
                 <div>
@@ -258,7 +271,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
                     min="0"
                     value={form.setup_fee}
                     onChange={(e) => setForm({ ...form, setup_fee: e.target.value })}
-                    className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                   />
                 </div>
               </div>
@@ -267,7 +280,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
                 <select aria-label="Status"
                   value={form.status}
                   onChange={(e) => setForm({ ...form, status: e.target.value })}
-                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 >
                   <option value="active">Active</option>
                   <option value="archived">Archived</option>
@@ -279,7 +292,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
                   type="number"
                   value={form.sort_order}
                   onChange={(e) => setForm({ ...form, sort_order: e.target.value })}
-                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </div>
               <label className="flex items-center gap-2 text-body-md">
@@ -338,7 +351,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
                             default_limits: { ...form.default_limits, [key]: Number(e.target.value) },
                           })
                         }
-                        className="w-full px-2.5 py-1.5 rounded-DEFAULT border border-outline font-mono text-body-md"
+                        className="w-full min-h-[44px] px-2.5 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono text-body-md"
                       />
                     </div>
                   ))}
@@ -354,7 +367,7 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
                   placeholder="One bullet per line..."
                   value={form.override_bullets_text}
                   onChange={(e) => setForm({ ...form, override_bullets_text: e.target.value })}
-                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline text-body-md"
+                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink text-body-md"
                 />
               </div>
             </div>
@@ -362,10 +375,10 @@ export default function PlanEditorModal({ plan = null, customTemple = null, onCl
         </div>
 
         <div className="px-6 py-4 border-t border-outline-variant flex justify-end gap-2 bg-surface-container-low">
-          <button type="button" onClick={onClose} className="px-4 py-2 rounded-DEFAULT border border-outline text-label-md">
+          <button type="button" onClick={onClose} className="min-h-[44px] px-4 py-2 rounded-DEFAULT border border-outline bg-surface text-ink text-label-md">
             Cancel
           </button>
-          <button type="submit" disabled={saving} className="px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md">
+          <button type="submit" disabled={saving} className="min-h-[44px] px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md">
             {saving ? 'Saving…' : isEdit ? 'Save Plan' : 'Create Plan'}
           </button>
         </div>

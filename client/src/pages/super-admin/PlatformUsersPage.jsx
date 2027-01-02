@@ -107,22 +107,22 @@ export default function PlatformUsersPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {toast && <span className="px-3 py-1.5 rounded bg-status-confirmed-bg text-status-confirmed text-label-md">{toast}</span>}
-          <button onClick={start2FaSetup} className="px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface-container-lowest font-label text-label-md">
+          <button onClick={start2FaSetup} className="min-h-[44px] px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-label text-label-md hover:bg-surface-container-low">
             Setup My 2FA (TOTP)
           </button>
-          <button onClick={() => setShowCreate(true)} className="px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md">
+          <button onClick={() => setShowCreate(true)} className="min-h-[44px] px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md">
             + Invite / Create User
           </button>
         </div>
       </div>
 
       {tempPwdBanner && (
-        <div className="p-4 rounded-md bg-primary-container border border-primary/30 flex items-center justify-between">
-          <div>
+        <div className="p-4 rounded-md bg-primary-container text-on-primary-container border border-primary/30 flex flex-wrap items-center justify-between gap-3">
+          <div className="break-words">
             Temporary password for <strong>{tempPwdBanner.email}</strong> (shown once):{' '}
-            <span className="font-mono font-semibold bg-white px-2 py-0.5 rounded border">{tempPwdBanner.tempPassword}</span>
+            <span className="font-mono font-semibold tabular-nums bg-surface text-ink px-2.5 py-1 rounded border border-outline select-all">{tempPwdBanner.tempPassword}</span>
           </div>
-          <button onClick={() => setTempPwdBanner(null)} className="font-bold">✕</button>
+          <button onClick={() => setTempPwdBanner(null)} aria-label="Dismiss temporary password" className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded hover:bg-surface/40 font-bold">✕</button>
         </div>
       )}
 
@@ -138,8 +138,8 @@ export default function PlatformUsersPage() {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`px-4 py-2 rounded-DEFAULT font-label text-label-md ${
-              tab === t.id ? 'bg-primary-container text-on-primary-container' : 'bg-surface-container-lowest border border-outline-variant'
+            className={`min-h-[44px] px-4 py-2 rounded-DEFAULT font-label text-label-md ${
+              tab === t.id ? 'bg-primary text-on-primary' : 'bg-surface border border-outline-variant text-ink'
             }`}
           >
             {t.label}
@@ -148,7 +148,7 @@ export default function PlatformUsersPage() {
       </div>
 
       {tab === 'users' && (
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
+        <section className="portal-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-body-md">
               <thead className="bg-surface-container-low text-label-md text-on-surface-variant">
@@ -170,23 +170,23 @@ export default function PlatformUsersPage() {
                     </td>
                     <td className="px-4 py-3 capitalize">{u.role.replace(/_/g, ' ')}</td>
                     <td className="px-4 py-3">
-                      <span className={`px-2 py-0.5 rounded-full text-label-sm ${u.two_fa_enabled ? 'bg-status-confirmed-bg text-status-confirmed' : 'bg-status-neutral-bg text-status-neutral'}`}>
+                      <span className={`whitespace-nowrap px-2 py-0.5 rounded-full text-label-sm ${u.two_fa_enabled ? 'bg-status-confirmed-bg text-status-confirmed' : 'bg-status-neutral-bg text-status-neutral'}`}>
                         {u.two_fa_enabled ? 'TOTP On' : 'Off'}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-label-sm text-on-surface-variant">
+                    <td className="px-4 py-3 text-label-sm text-on-surface-variant whitespace-nowrap">
                       {u.last_login_at ? new Date(u.last_login_at).toLocaleString('en-IN') : 'Never'}
                     </td>
                     <td className="px-4 py-3">
-                      <span className={`px-2 py-0.5 rounded-full text-label-sm ${u.is_active ? 'bg-status-confirmed-bg text-status-confirmed' : 'bg-status-cancelled-bg text-status-cancelled'}`}>
+                      <span className={`whitespace-nowrap px-2 py-0.5 rounded-full text-label-sm ${u.is_active ? 'bg-status-confirmed-bg text-status-confirmed' : 'bg-status-cancelled-bg text-status-cancelled'}`}>
                         {u.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex flex-wrap justify-end gap-1.5">
-                        <button onClick={() => resetPwd(u)} className="px-2 py-1 rounded border border-outline text-label-sm">Reset Pwd</button>
-                        <button onClick={() => forceLogout(u)} className="px-2 py-1 rounded border border-outline text-label-sm">Force Logout</button>
-                        <button onClick={() => toggleActive(u)} className="px-2 py-1 rounded border border-outline text-label-sm">
+                        <button onClick={() => resetPwd(u)} className="min-h-[44px] px-2.5 py-1.5 rounded border border-outline bg-surface text-ink text-label-sm hover:bg-surface-container-low">Reset Pwd</button>
+                        <button onClick={() => forceLogout(u)} className="min-h-[44px] px-2.5 py-1.5 rounded border border-outline bg-surface text-ink text-label-sm hover:bg-surface-container-low">Force Logout</button>
+                        <button onClick={() => toggleActive(u)} className="min-h-[44px] px-2.5 py-1.5 rounded border border-outline bg-surface text-ink text-label-sm hover:bg-surface-container-low">
                           {u.is_active ? 'Deactivate' : 'Activate'}
                         </button>
                       </div>
@@ -200,7 +200,7 @@ export default function PlatformUsersPage() {
       )}
 
       {tab === 'matrix' && (
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
+        <section className="portal-card overflow-hidden">
           <div className="overflow-x-auto max-h-[65vh] overflow-y-auto">
             <table className="w-full text-left text-body-md">
               <thead className="bg-surface-container-low text-label-md text-on-surface-variant sticky top-0">
@@ -240,7 +240,7 @@ export default function PlatformUsersPage() {
       )}
 
       {tab === 'sessions' && (
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
+        <section className="portal-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-body-md">
               <thead className="bg-surface-container-low text-label-md text-on-surface-variant">
@@ -259,7 +259,7 @@ export default function PlatformUsersPage() {
                     <td className="px-4 py-3">
                       <div className="font-medium">{s.user_email}</div>
                       {s.is_impersonation && (
-                        <div className="text-label-sm text-secondary">
+                        <div className="text-label-sm text-accent-text">
                           Impersonated by {s.impersonated_by_email} ({s.impersonation_reason})
                         </div>
                       )}
@@ -273,7 +273,7 @@ export default function PlatformUsersPage() {
                     <td className="px-4 py-3 font-mono text-label-sm">{s.ip_address || '—'}</td>
                     <td className="px-4 py-3 tabular-nums text-label-sm">{new Date(s.expires_at).toLocaleString('en-IN')}</td>
                     <td className="px-4 py-3 text-right">
-                      <button onClick={() => revokeSession(s)} className="px-3 py-1 rounded border border-error text-error text-label-sm">
+                      <button onClick={() => revokeSession(s)} className="min-h-[44px] px-3 py-1.5 rounded border border-error text-error text-label-sm hover:bg-status-cancelled-bg">
                         Revoke
                       </button>
                     </td>
@@ -294,10 +294,10 @@ export default function PlatformUsersPage() {
         title="Invite / Create Platform User"
       >
         <form onSubmit={handleCreate} className="flex flex-col gap-3">
-          <input type="text" aria-label="Full name" placeholder="Full Name *" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline" required />
-          <input type="email" aria-label="Email address" placeholder="Email *" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline" required />
-          <input type="text" aria-label="Phone number" placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline" />
-          <select aria-label="Platform role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline">
+          <input type="text" aria-label="Full name" placeholder="Full Name *" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline bg-surface text-ink" required />
+          <input type="email" aria-label="Email address" placeholder="Email *" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline bg-surface text-ink" required />
+          <input type="text" aria-label="Phone number" placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline bg-surface text-ink" />
+          <select aria-label="Platform role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline bg-surface text-ink">
             {PLATFORM_ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
           </select>
           <div className="flex justify-end gap-2 mt-2">
@@ -326,7 +326,7 @@ export default function PlatformUsersPage() {
               placeholder="6-digit TOTP code"
               value={totpCode}
               onChange={(e) => setTotpCode(e.target.value)}
-              className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline font-mono text-center"
+              className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline bg-surface text-ink font-mono text-center"
               required
             />
             <div className="flex justify-end gap-2 mt-2">

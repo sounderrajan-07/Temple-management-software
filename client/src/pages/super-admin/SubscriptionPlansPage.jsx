@@ -98,7 +98,7 @@ export default function SubscriptionPlansPage() {
           )}
           <button
             onClick={() => setEditorTarget({ plan: null })}
-            className="px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md"
+            className="min-h-[44px] px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md"
           >
             + Create Plan
           </button>
@@ -106,13 +106,13 @@ export default function SubscriptionPlansPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-2" role="tablist" aria-label="Plans and coupons">
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Plans and coupons">
         <button
           role="tab"
           aria-selected={tab === 'plans'}
           onClick={() => setTab('plans')}
-          className={`px-4 py-2 rounded-DEFAULT font-label text-label-md ${
-            tab === 'plans' ? 'bg-primary-container text-on-primary-container' : 'bg-surface-container-lowest border border-outline-variant'
+          className={`min-h-[44px] px-4 py-2 rounded-DEFAULT font-label text-label-md ${
+            tab === 'plans' ? 'bg-primary text-on-primary' : 'bg-surface border border-outline-variant text-ink'
           }`}
         >
           Plans ({plans.length})
@@ -121,8 +121,8 @@ export default function SubscriptionPlansPage() {
           role="tab"
           aria-selected={tab === 'coupons'}
           onClick={() => setTab('coupons')}
-          className={`px-4 py-2 rounded-DEFAULT font-label text-label-md ${
-            tab === 'coupons' ? 'bg-primary-container text-on-primary-container' : 'bg-surface-container-lowest border border-outline-variant'
+          className={`min-h-[44px] px-4 py-2 rounded-DEFAULT font-label text-label-md ${
+            tab === 'coupons' ? 'bg-primary text-on-primary' : 'bg-surface border border-outline-variant text-ink'
           }`}
         >
           Coupons &amp; Discounts ({coupons.length})
@@ -134,8 +134,8 @@ export default function SubscriptionPlansPage() {
           {plans.map((p) => (
             <div
               key={p.id}
-              className={`bg-surface-container-lowest rounded-md p-6 shadow-sm flex flex-col justify-between border ${
-                p.is_popular ? 'border-primary ring-2 ring-primary/20' : 'border-outline-variant'
+              className={`portal-card p-6 flex flex-col justify-between ${
+                p.is_popular ? 'border-primary ring-2 ring-primary/25' : ''
               }`}
             >
               <div>
@@ -156,7 +156,7 @@ export default function SubscriptionPlansPage() {
                 </div>
                 <p className="text-body-md text-on-surface-variant mt-1">{p.tagline}</p>
                 {p.custom_temple_name && (
-                  <div className="text-label-sm text-secondary mt-1">Custom for: {p.custom_temple_name}</div>
+                  <div className="text-label-sm text-accent-text font-medium mt-1">Custom for: {p.custom_temple_name}</div>
                 )}
                 <div className="mt-4">
                   <span className="font-display text-display-md text-on-surface tabular-nums">
@@ -180,13 +180,13 @@ export default function SubscriptionPlansPage() {
               <div className="mt-6 flex flex-col gap-2">
                 <button
                   onClick={() => setEditorTarget({ plan: p })}
-                  className="w-full py-2 rounded-DEFAULT border border-outline font-label text-label-md hover:bg-surface-container-low"
+                  className="min-h-[44px] w-full py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-label text-label-md hover:bg-surface-container-low"
                 >
                   Edit Plan &amp; Entitlements
                 </button>
                 <button
                   onClick={() => openApplyPreview(p)}
-                  className="w-full py-2 rounded-DEFAULT bg-surface-container text-on-surface font-label text-label-sm hover:bg-surface-container-high"
+                  className="min-h-[44px] w-full py-2 rounded-DEFAULT bg-surface-container text-on-surface font-label text-label-sm hover:bg-surface-container-high"
                 >
                   Apply to Existing Temples ({p.temples_count || 0})
                 </button>
@@ -198,8 +198,9 @@ export default function SubscriptionPlansPage() {
 
       {tab === 'coupons' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <section className="lg:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
-            <table className="w-full text-left text-body-md">
+          <section className="lg:col-span-7 portal-card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-body-md">
               <thead className="bg-surface-container-low text-label-md text-on-surface-variant">
                 <tr>
                   <th className="px-4 py-3">Code</th>
@@ -221,7 +222,7 @@ export default function SubscriptionPlansPage() {
                     <td className="px-4 py-3 text-right">
                       <button
                         onClick={() => toggleCoupon(c)}
-                        className={`px-2.5 py-0.5 rounded-full text-label-sm ${
+                        className={`min-h-[44px] px-3 py-1 rounded-full text-label-sm ${
                           c.is_active ? 'bg-status-confirmed-bg text-status-confirmed' : 'bg-status-neutral-bg text-status-neutral'
                         }`}
                       >
@@ -237,9 +238,10 @@ export default function SubscriptionPlansPage() {
                 )}
               </tbody>
             </table>
+            </div>
           </section>
 
-          <form onSubmit={createCoupon} className="lg:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm flex flex-col gap-3">
+          <form onSubmit={createCoupon} className="lg:col-span-5 portal-card p-5 flex flex-col gap-3">
             <h2 className="font-title text-title-lg">Create Coupon</h2>
             <input
               type="text"
@@ -247,15 +249,15 @@ export default function SubscriptionPlansPage() {
               placeholder="Coupon Code (e.g. KARTHIGAI20) *"
               value={couponForm.code}
               onChange={(e) => setCouponForm({ ...couponForm, code: e.target.value.toUpperCase() })}
-              className="px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+              className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono"
               required
             />
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <select
                 aria-label="Discount type"
                 value={couponForm.discount_type}
                 onChange={(e) => setCouponForm({ ...couponForm, discount_type: e.target.value })}
-                className="px-3 py-2 rounded-DEFAULT border border-outline"
+                className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               >
                 <option value="percent">Percentage (%)</option>
                 <option value="flat">Flat Amount (₹)</option>
@@ -267,27 +269,27 @@ export default function SubscriptionPlansPage() {
                 placeholder="Value"
                 value={couponForm.discount_value}
                 onChange={(e) => setCouponForm({ ...couponForm, discount_value: e.target.value })}
-                className="px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono"
                 required
               />
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input
                 type="date"
                 aria-label="Coupon valid from date"
                 value={couponForm.valid_from}
                 onChange={(e) => setCouponForm({ ...couponForm, valid_from: e.target.value })}
-                className="px-3 py-2 rounded-DEFAULT border border-outline"
+                className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               />
               <input
                 type="date"
                 aria-label="Coupon valid until date"
                 value={couponForm.valid_until}
                 onChange={(e) => setCouponForm({ ...couponForm, valid_until: e.target.value })}
-                className="px-3 py-2 rounded-DEFAULT border border-outline"
+                className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               />
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input
                 type="number"
                 min="1"
@@ -295,19 +297,19 @@ export default function SubscriptionPlansPage() {
                 placeholder="Max Uses"
                 value={couponForm.max_uses}
                 onChange={(e) => setCouponForm({ ...couponForm, max_uses: e.target.value })}
-                className="px-3 py-2 rounded-DEFAULT border border-outline"
+                className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               />
               <select
                 aria-label="Coupon application scope"
                 value={couponForm.apply_scope}
                 onChange={(e) => setCouponForm({ ...couponForm, apply_scope: e.target.value })}
-                className="px-3 py-2 rounded-DEFAULT border border-outline"
+                className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               >
                 <option value="first_cycle">First Cycle Only</option>
                 <option value="recurring">Recurring</option>
               </select>
             </div>
-            <button type="submit" className="py-2.5 rounded-DEFAULT bg-primary text-on-primary font-label">
+            <button type="submit" className="min-h-[44px] py-2.5 rounded-DEFAULT bg-primary text-on-primary font-label">
               Create Coupon
             </button>
           </form>

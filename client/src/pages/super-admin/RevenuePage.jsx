@@ -35,8 +35,8 @@ export default function RevenuePage() {
           <button
             key={k.label}
             onClick={() => setDrill(k.id)}
-            className={`text-left bg-surface-container-lowest border rounded-md p-4 shadow-sm transition ${
-              drill === k.id ? 'border-primary ring-2 ring-primary/20' : 'border-outline-variant hover:border-primary/50'
+            className={`text-left portal-card p-4 transition ${
+              drill === k.id ? 'border-primary ring-2 ring-primary/25' : 'hover:border-primary/50'
             }`}
           >
             <div className="text-label-md text-on-surface-variant">{k.label}</div>
@@ -47,7 +47,7 @@ export default function RevenuePage() {
       </section>
 
       {/* Drill-down Panel */}
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
+      <section className="portal-card overflow-hidden">
         <div className="px-5 py-4 border-b border-outline-variant flex items-center justify-between">
           <h2 className="font-title text-title-lg">
             {drill === 'mrr' && `MRR Calculation Breakdown (Total: ${formatINR(kpis.mrr)})`}
@@ -157,7 +157,7 @@ export default function RevenuePage() {
 
       {/* Daily Collections Chart + Plan & Country Breakups */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
+        <section className="portal-card p-5">
           <h3 className="font-title text-title-lg mb-3">Daily Collections</h3>
           {dailyCollections.length === 0 ? (
             <div className="p-4 rounded-DEFAULT border border-dashed border-outline-variant bg-surface-container-low/50 text-body-md text-on-surface-variant">No paid invoices in this period. Collections will appear once a payment is recorded.</div>
@@ -176,7 +176,7 @@ export default function RevenuePage() {
           )}
         </section>
 
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
+        <section className="portal-card p-5">
           <h3 className="font-title text-title-lg mb-3">Plan-Wise Breakup</h3>
           <div className="divide-y divide-outline-variant text-body-md">
             {planWise.map((p) => (
@@ -188,7 +188,7 @@ export default function RevenuePage() {
           </div>
         </section>
 
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
+        <section className="portal-card p-5">
           <h3 className="font-title text-title-lg mb-3">Country-Wise Breakup</h3>
           <div className="divide-y divide-outline-variant text-body-md">
             {countryWise.map((c) => (

@@ -99,6 +99,14 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
     }
   }, [initialRegistration]);
 
+  useEffect(() => {
+    function onKeyDown(e) {
+      if (e.key === 'Escape') onClose();
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   function autoSlug(val) {
     return val
       .toLowerCase()
@@ -191,8 +199,13 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
   const steps = ['Temple Details', 'Trustee & Admin', 'Plan & Trial', 'Modules & Limits', 'Branding & Locale', 'Review & Create'];
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-surface-container-lowest border border-outline-variant rounded-md max-w-4xl w-full shadow-xl overflow-hidden my-auto">
+    <div
+      className="fixed inset-0 portal-overlay-backdrop z-50 flex items-center justify-center p-4 overflow-y-auto"
+      role="dialog"
+      aria-modal="true"
+      aria-label={initialRegistration ? `Approve & Onboard ${initialRegistration.name}` : 'Add New Temple'}
+    >
+      <div className="portal-modal-panel rounded-md max-w-4xl w-full shadow-xl overflow-hidden my-auto">
         {/* Header */}
         <div className="px-6 py-4 border-b border-outline-variant flex items-center justify-between bg-surface-container-low">
           <div>
@@ -208,12 +221,12 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
               <button
                 type="button"
                 onClick={handleSaveDraft}
-                className="px-3 py-1.5 rounded-DEFAULT border border-outline text-label-md hover:bg-surface-container"
+                className="min-h-[44px] px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface text-ink text-label-md hover:bg-surface-container"
               >
                 Save Draft
               </button>
             )}
-            <button onClick={onClose} className="p-1.5 rounded hover:bg-surface-container">
+            <button type="button" aria-label="Close wizard" onClick={onClose} className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded hover:bg-surface-container text-ink">
               <span className="material-symbols-outlined">close</span>
             </button>
           </div>
@@ -229,7 +242,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                   key={label}
                   type="button"
                   onClick={() => setStep(sNum)}
-                  className={`px-3 py-1 rounded-full text-label-sm transition ${
+                  className={`min-h-[44px] px-3 py-1.5 rounded-full text-label-sm transition ${
                     step === sNum
                       ? 'bg-primary text-on-primary font-semibold'
                       : step > sNum
@@ -253,7 +266,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                 key={d.id}
                 type="button"
                 onClick={() => loadDraft(d)}
-                className="px-2.5 py-0.5 rounded bg-surface-container-lowest border border-outline hover:bg-primary-container"
+                className="min-h-[44px] px-3 py-1.5 rounded bg-surface text-ink border border-outline hover:bg-primary-container"
               >
                 {d.temple_name} (Step {d.step})
               </button>
@@ -280,8 +293,8 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                 </p>
               </div>
 
-              <div className="p-4 rounded-md bg-primary-container/50 border border-primary/30">
-                <div className="text-label-md font-semibold text-on-primary-container">
+              <div className="p-4 rounded-md bg-primary-container text-on-primary-container border border-primary/30">
+                <div className="text-label-md font-semibold">
                   Temple Admin Credentials (Shown Once)
                 </div>
                 <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 text-body-md">
@@ -294,7 +307,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                     ) : (
                       <span>
                         Temp Password:{' '}
-                        <span className="font-mono font-semibold bg-white px-2 py-0.5 rounded border">
+                        <span className="font-mono font-semibold tabular-nums bg-surface text-ink px-2.5 py-1 rounded border border-outline select-all">
                           {result.adminCredentials.tempPassword}
                         </span>
                       </span>
@@ -311,7 +324,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                       <span className="material-symbols-outlined text-status-confirmed text-[18px]">check_circle</span>
                       {item.label}
                     </span>
-                    <Link to={item.link} onClick={onClose} className="text-label-md text-primary-text hover:underline">
+                    <Link to={item.link} onClick={onClose} className="min-h-[44px] inline-flex items-center text-label-md text-primary-text hover:underline">
                       Open →
                     </Link>
                   </div>
@@ -319,7 +332,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
               </div>
 
               <div className="flex justify-end">
-                <button onClick={onClose} className="px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
+                <button onClick={onClose} className="min-h-[44px] px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label">
                   Done
                 </button>
               </div>
@@ -340,7 +353,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                         setForm({ ...form, name: val, slug: nextSlug });
                       }}
                       onBlur={() => checkDup()}
-                      className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                      className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                       placeholder="e.g. Sri Vadapalani Murugan Temple"
                       required
                     />
@@ -351,7 +364,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                       type="text"
                       value={form.name_local}
                       onChange={(e) => setForm({ ...form, name_local: e.target.value })}
-                      className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                      className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                       placeholder="e.g. ஸ்ரீ வடபழனி முருகன் கோயில்"
                     />
                   </div>
@@ -361,7 +374,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                       type="text"
                       value={form.deity}
                       onChange={(e) => setForm({ ...form, deity: e.target.value })}
-                      className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                      className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                       placeholder="e.g. Lord Murugan"
                     />
                   </div>
@@ -371,7 +384,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                       <select aria-label="Category"
                         value={form.category}
                         onChange={(e) => setForm({ ...form, category: e.target.value })}
-                        className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                        className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                       >
                         {['Shiva', 'Vishnu', 'Devi', 'Murugan', 'Ganesha', 'Multi-Deity'].map((c) => (
                           <option key={c}>{c}</option>
@@ -383,7 +396,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                       <select aria-label="Management Type"
                         value={form.management_type}
                         onChange={(e) => setForm({ ...form, management_type: e.target.value })}
-                        className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                        className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                       >
                         {['Private Trust', 'HRCE / Govt Endowment', 'Society', 'Family Trust'].map((m) => (
                           <option key={m}>{m}</option>
@@ -397,7 +410,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                       type="text"
                       value={form.address}
                       onChange={(e) => setForm({ ...form, address: e.target.value })}
-                      className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                      className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -407,7 +420,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                         type="text"
                         value={form.country}
                         onChange={(e) => setForm({ ...form, country: e.target.value })}
-                        className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                        className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                       />
                     </div>
                     <div>
@@ -416,7 +429,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                         type="text"
                         value={form.state}
                         onChange={(e) => setForm({ ...form, state: e.target.value })}
-                        className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                        className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                       />
                     </div>
                   </div>
@@ -427,7 +440,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                         type="text"
                         value={form.city}
                         onChange={(e) => setForm({ ...form, city: e.target.value })}
-                        className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                        className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                       />
                     </div>
                     <div>
@@ -436,7 +449,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                         type="text"
                         value={form.pincode}
                         onChange={(e) => setForm({ ...form, pincode: e.target.value })}
-                        className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                        className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                       />
                     </div>
                   </div>
@@ -447,7 +460,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                       value={form.phone}
                       onChange={(e) => setForm({ ...form, phone: e.target.value })}
                       onBlur={() => checkDup()}
-                      className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                      className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                     />
                     {!availability.phoneAvailable && (
                       <div className="text-label-sm text-error mt-0.5">Phone already registered to another temple.</div>
@@ -459,7 +472,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                       type="email"
                       value={form.email}
                       onChange={(e) => setForm({ ...form, email: e.target.value })}
-                      className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                      className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                     />
                   </div>
                   <div className="sm:col-span-2">
@@ -471,12 +484,12 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                         value={form.slug}
                         onChange={(e) => setForm({ ...form, slug: autoSlug(e.target.value) })}
                         onBlur={() => checkDup()}
-                        className="flex-1 px-3 py-2 rounded-DEFAULT border border-outline font-mono"
+                        className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-mono"
                       />
                       <button
                         type="button"
                         onClick={() => checkDup()}
-                        className="px-3 py-2 rounded-DEFAULT border border-outline text-label-md"
+                        className="min-h-[44px] px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface text-ink text-label-md"
                       >
                         Check
                       </button>
@@ -499,28 +512,28 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                     placeholder="Trustee / Chairman Name"
                     value={form.trustee_name}
                     onChange={(e) => setForm({ ...form, trustee_name: e.target.value })}
-                    className="px-3 py-2 rounded-DEFAULT border border-outline"
+                    className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                   />
                   <input
                     type="text"
                     placeholder="Trust Registration No."
                     value={form.reg_number}
                     onChange={(e) => setForm({ ...form, reg_number: e.target.value })}
-                    className="px-3 py-2 rounded-DEFAULT border border-outline"
+                    className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                   />
                   <input
                     type="text"
                     placeholder="Trustee Phone"
                     value={form.trustee_phone}
                     onChange={(e) => setForm({ ...form, trustee_phone: e.target.value })}
-                    className="px-3 py-2 rounded-DEFAULT border border-outline"
+                    className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                   />
                   <input
                     type="email"
                     placeholder="Trustee Email"
                     value={form.trustee_email}
                     onChange={(e) => setForm({ ...form, trustee_email: e.target.value })}
-                    className="px-3 py-2 rounded-DEFAULT border border-outline"
+                    className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                   />
 
                   <div className="sm:col-span-2 pt-3 border-t border-outline-variant text-title-md text-on-surface">
@@ -532,7 +545,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                       type="text"
                       value={form.admin_name}
                       onChange={(e) => setForm({ ...form, admin_name: e.target.value })}
-                      className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                      className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                       required
                     />
                   </div>
@@ -543,7 +556,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                       value={form.admin_email}
                       onChange={(e) => setForm({ ...form, admin_email: e.target.value })}
                       onBlur={() => checkDup()}
-                      className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                      className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                       required
                     />
                     {!availability.emailAvailable && (
@@ -556,7 +569,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                       type="text"
                       value={form.admin_phone}
                       onChange={(e) => setForm({ ...form, admin_phone: e.target.value })}
-                      className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                      className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                     />
                   </div>
                   <div className="flex items-center gap-2 pt-6">
@@ -606,7 +619,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                       <select aria-label="Billing Cycle"
                         value={form.billing_cycle}
                         onChange={(e) => setForm({ ...form, billing_cycle: e.target.value })}
-                        className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                        className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                       >
                         <option value="monthly">Monthly</option>
                         <option value="yearly">Annual</option>
@@ -619,7 +632,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                         min="0"
                         value={form.trial_days}
                         onChange={(e) => setForm({ ...form, trial_days: e.target.value })}
-                        className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                        className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                       />
                     </div>
                     <div>
@@ -628,7 +641,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                         type="date"
                         value={form.start_date}
                         onChange={(e) => setForm({ ...form, start_date: e.target.value })}
-                        className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                        className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                       />
                     </div>
                   </div>
@@ -639,14 +652,14 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                       <select aria-label="Payment Status"
                         value={form.payment_mode}
                         onChange={(e) => setForm({ ...form, payment_mode: e.target.value })}
-                        className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                        className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                       >
                         <option value="pay_later">Pay Later (Invoice Pending)</option>
                         <option value="manual_paid">Manual Payment Recorded (Mark Paid)</option>
                       </select>
                     </div>
                     <div className="flex flex-col justify-center gap-2 pt-2">
-                      <label className="inline-flex items-center gap-2 text-body-md">
+                      <label className="min-h-[44px] inline-flex items-center gap-2 text-body-md">
                         <input
                           type="checkbox"
                           checked={form.is_free_pilot}
@@ -660,7 +673,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                           type="date"
                           value={form.pilot_expiry}
                           onChange={(e) => setForm({ ...form, pilot_expiry: e.target.value })}
-                          className="px-3 py-1.5 rounded-DEFAULT border border-outline text-label-md"
+                          className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink text-label-md"
                         />
                       )}
                     </div>
@@ -683,7 +696,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                       onChange={(e) =>
                         setForm({ ...form, limit_overrides: { ...form.limit_overrides, max_staff: e.target.value } })
                       }
-                      className="px-3 py-2 rounded-DEFAULT border border-outline"
+                      className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                     />
                     <input
                       type="number"
@@ -695,7 +708,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                           limit_overrides: { ...form.limit_overrides, max_monthly_bookings: e.target.value },
                         })
                       }
-                      className="px-3 py-2 rounded-DEFAULT border border-outline"
+                      className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                     />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
@@ -722,7 +735,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-label-md text-on-surface-variant mb-1">Temple Logo Upload</label>
-                    <input aria-label="Temple Logo Upload" type="file" accept="image/*" onChange={handleLogoUpload} className="text-body-md" />
+                    <input aria-label="Temple Logo Upload" type="file" accept="image/*" onChange={handleLogoUpload} className="w-full text-body-md text-on-surface-variant file:mr-3 file:min-h-[44px] file:px-3 file:py-2 file:rounded-DEFAULT file:border file:border-outline file:bg-surface-container-low file:text-ink file:text-label-md file:font-semibold hover:file:bg-surface-container file:cursor-pointer" />
                     {form.branding.logo_url && (
                       <img
                         src={form.branding.logo_url}
@@ -740,7 +753,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                         onChange={(e) =>
                           setForm({ ...form, branding: { ...form.branding, primary_color: e.target.value } })
                         }
-                        className="w-12 h-10 rounded border border-outline cursor-pointer"
+                        className="w-12 h-11 rounded border border-outline ring-1 ring-outline/60 ring-offset-2 ring-offset-surface cursor-pointer"
                       />
                       <span className="font-mono text-label-md">{form.branding.primary_color}</span>
                     </div>
@@ -750,7 +763,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                     <select aria-label="Default Language"
                       value={form.branding.language}
                       onChange={(e) => setForm({ ...form, branding: { ...form.branding, language: e.target.value } })}
-                      className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                      className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                     >
                       <option value="en">English (en)</option>
                       <option value="ta">Tamil (ta)</option>
@@ -763,7 +776,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                     <select aria-label="Currency"
                       value={form.branding.currency}
                       onChange={(e) => setForm({ ...form, branding: { ...form.branding, currency: e.target.value } })}
-                      className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                      className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                     >
                       <option value="INR">INR (₹)</option>
                       <option value="USD">USD ($)</option>
@@ -776,7 +789,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                       type="text"
                       value={form.branding.timezone}
                       onChange={(e) => setForm({ ...form, branding: { ...form.branding, timezone: e.target.value } })}
-                      className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                      className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                     />
                   </div>
                   <div>
@@ -784,7 +797,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                     <select aria-label="Date Format"
                       value={form.branding.date_format}
                       onChange={(e) => setForm({ ...form, branding: { ...form.branding, date_format: e.target.value } })}
-                      className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                      className="w-full min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                     >
                       <option value="DD/MM/YYYY">DD/MM/YYYY</option>
                       <option value="MM/DD/YYYY">MM/DD/YYYY</option>
@@ -834,7 +847,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
               type="button"
               disabled={step <= (initialRegistration ? 2 : 1)}
               onClick={() => setStep((s) => s - 1)}
-              className="px-4 py-2 rounded-DEFAULT border border-outline text-label-md disabled:opacity-40"
+              className="min-h-[44px] px-4 py-2 rounded-DEFAULT border border-outline bg-surface text-ink text-label-md disabled:opacity-40"
             >
               Previous
             </button>
@@ -842,7 +855,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
               <button
                 type="button"
                 onClick={() => setStep((s) => s + 1)}
-                className="px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md"
+                className="min-h-[44px] px-5 py-2 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md"
               >
                 Next Step →
               </button>
@@ -851,7 +864,7 @@ export default function AddTempleWizardModal({ onClose, onCreated, initialRegist
                 type="button"
                 disabled={submitting}
                 onClick={handleCreate}
-                className="px-5 py-2 rounded-DEFAULT bg-status-confirmed text-white font-label text-label-md disabled:opacity-50"
+                className="min-h-[44px] px-5 py-2 rounded-DEFAULT bg-status-confirmed text-on-status-confirmed font-label text-label-md disabled:opacity-50"
               >
                 {submitting ? 'Provisioning...' : 'Create Temple & Provision'}
               </button>

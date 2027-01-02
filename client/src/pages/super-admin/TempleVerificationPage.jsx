@@ -53,7 +53,7 @@ export default function TempleVerificationPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm divide-y divide-outline-variant">
+        <section className="lg:col-span-5 portal-card overflow-hidden divide-y divide-outline-variant">
           {temples.map((t) => (
             <button
               key={t.id}
@@ -85,7 +85,7 @@ export default function TempleVerificationPage() {
           ))}
         </section>
 
-        <section className="lg:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm p-6">
+        <section className="lg:col-span-7 portal-card p-6">
           {selected ? (
             <div className="flex flex-col gap-4">
               {error && (
@@ -131,26 +131,26 @@ export default function TempleVerificationPage() {
                   rows={3}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                  className="w-full px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 />
               </div>
 
               <div className="flex flex-wrap gap-3">
                 <button
                   onClick={() => setApproveWizardTarget(selected)}
-                  className="px-4 py-2 rounded-DEFAULT bg-status-confirmed text-white font-label text-label-md"
+                  className="min-h-[44px] px-4 py-2 rounded-DEFAULT bg-status-confirmed text-on-status-confirmed font-label text-label-md"
                 >
                   Approve &amp; Onboard (Wizard)
                 </button>
                 <button
                   onClick={() => handleAction('changes_requested')}
-                  className="px-4 py-2 rounded-DEFAULT bg-status-pending text-white font-label text-label-md"
+                  className="min-h-[44px] px-4 py-2 rounded-DEFAULT bg-status-pending text-on-status-pending font-label text-label-md"
                 >
                   Request Changes
                 </button>
                 <button
                   onClick={() => handleAction('rejected')}
-                  className="px-4 py-2 rounded-DEFAULT border border-error text-error font-label text-label-md"
+                  className="min-h-[44px] px-4 py-2 rounded-DEFAULT border border-error text-error font-label text-label-md"
                 >
                   Reject Application
                 </button>

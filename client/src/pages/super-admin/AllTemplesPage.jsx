@@ -143,7 +143,7 @@ export default function AllTemplesPage() {
           <button
             type="button"
             onClick={exportCsv}
-            className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline bg-surface-container-lowest font-label text-label-md hover:bg-surface-container-low"
+            className="min-h-[44px] px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface text-ink font-label text-label-md hover:bg-surface-container-low"
           >
             Export CSV
           </button>
@@ -151,7 +151,7 @@ export default function AllTemplesPage() {
             <button
               type="button"
               onClick={() => setAnnounceModal(true)}
-              className="px-3.5 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-accent-text text-accent-text font-label text-label-md"
+              className="min-h-[44px] px-3.5 py-2 rounded-DEFAULT border border-accent-text text-accent-text bg-surface font-label text-label-md hover:bg-surface-container-low"
             >
               Send Announcement ({selectedIds.length})
             </button>
@@ -159,7 +159,7 @@ export default function AllTemplesPage() {
           <button
             type="button"
             onClick={() => setShowWizard(true)}
-            className="px-4 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT bg-primary text-on-primary font-label text-label-md hover:opacity-90"
+            className="min-h-[44px] px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md hover:opacity-90"
           >
             + Add Temple
           </button>
@@ -167,20 +167,20 @@ export default function AllTemplesPage() {
       </div>
 
       {/* Filters Bar */}
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+      <section className="portal-card p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
         <input
           type="text"
           aria-label="Search temples by name, city, slug or registration"
           placeholder="Search name, city, slug, reg..."
           value={filters.q}
           onChange={(e) => setFilters({ ...filters, q: e.target.value, page: 1 })}
-          className="lg:col-span-2 px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline text-body-md"
+          className="lg:col-span-2 min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink text-body-md"
         />
         <select
           aria-label="Filter temples by status"
           value={filters.status}
           onChange={(e) => setFilters({ ...filters, status: e.target.value, page: 1 })}
-          className="px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline text-body-md"
+          className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink text-body-md"
         >
           <option value="">All Statuses</option>
           <option value="verified">Active / Verified</option>
@@ -193,7 +193,7 @@ export default function AllTemplesPage() {
           aria-label="Filter temples by plan"
           value={filters.plan_id}
           onChange={(e) => setFilters({ ...filters, plan_id: e.target.value, page: 1 })}
-          className="px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline text-body-md"
+          className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink text-body-md"
         >
           <option value="">All Plans</option>
           {plans.map((p) => (
@@ -208,13 +208,13 @@ export default function AllTemplesPage() {
           placeholder="State (e.g. Tamil Nadu)"
           value={filters.state}
           onChange={(e) => setFilters({ ...filters, state: e.target.value, page: 1 })}
-          className="px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline text-body-md"
+          className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink text-body-md"
         />
         <select
           aria-label="Filter temples by verification status"
           value={filters.verification_status}
           onChange={(e) => setFilters({ ...filters, verification_status: e.target.value, page: 1 })}
-          className="px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-DEFAULT border border-outline text-body-md"
+          className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink text-body-md"
         >
           <option value="">All Verification</option>
           <option value="verified">Verified</option>
@@ -225,7 +225,7 @@ export default function AllTemplesPage() {
       </section>
 
       {/* Table */}
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
+      <section className="portal-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-body-md">
             <thead className="bg-surface-container-low text-label-md text-on-surface-variant">
@@ -265,7 +265,7 @@ export default function AllTemplesPage() {
                     />
                   </td>
                   <td className="px-4 py-3">
-                    <Link to={`/super/temples/${t.id}`} className="font-title text-title-md text-primary-text hover:underline">
+                    <Link to={`/super/temples/${t.id}`} className="min-h-[44px] inline-flex items-center font-title text-title-md text-primary-text hover:underline">
                       {t.name}
                     </Link>
                     <div className="font-mono text-label-sm text-on-surface-variant">/{t.slug}</div>
@@ -277,7 +277,7 @@ export default function AllTemplesPage() {
                   <td className="px-4 py-3">{t.category || '—'}</td>
                   <td className="px-4 py-3">
                     <span
-                      className={`px-2.5 py-0.5 rounded-full text-label-sm capitalize ${
+                      className={`whitespace-nowrap px-2.5 py-0.5 rounded-full text-label-sm capitalize ${
                         t.status === 'verified'
                           ? 'bg-status-confirmed-bg text-status-confirmed'
                           : t.status === 'suspended' || t.status === 'rejected'
@@ -304,14 +304,14 @@ export default function AllTemplesPage() {
                       <button
                         type="button"
                         onClick={() => navigate(`/super/temples/${t.id}`)}
-                        className="px-2 py-1 min-h-[44px] sm:min-h-0 rounded border border-outline text-label-sm hover:bg-surface-container"
+                        className="min-h-[44px] px-2.5 py-1.5 rounded border border-outline bg-surface text-ink text-label-sm hover:bg-surface-container"
                       >
                         View 360
                       </button>
                       <button
                         type="button"
                         onClick={() => navigate(`/super/temples/${t.id}?tab=profile&edit=1`)}
-                        className="px-2 py-1 min-h-[44px] sm:min-h-0 rounded border border-outline text-label-sm hover:bg-surface-container"
+                        className="min-h-[44px] px-2.5 py-1.5 rounded border border-outline bg-surface text-ink text-label-sm hover:bg-surface-container"
                       >
                         Edit
                       </button>
@@ -322,7 +322,7 @@ export default function AllTemplesPage() {
                             setStatusModal({ temple: t, targetStatus: 'verified' });
                             setStatusReason('');
                           }}
-                          className="px-2 py-1 min-h-[44px] sm:min-h-0 rounded border border-status-confirmed/40 bg-status-confirmed-bg text-status-confirmed text-label-sm"
+                          className="min-h-[44px] px-2.5 py-1.5 rounded border border-status-confirmed/40 bg-status-confirmed-bg text-status-confirmed text-label-sm"
                         >
                           Reactivate
                         </button>
@@ -333,7 +333,7 @@ export default function AllTemplesPage() {
                             setStatusModal({ temple: t, targetStatus: 'suspended' });
                             setStatusReason('');
                           }}
-                          className="px-2 py-1 min-h-[44px] sm:min-h-0 rounded border border-status-cancelled/40 bg-status-cancelled-bg text-status-cancelled text-label-sm"
+                          className="min-h-[44px] px-2.5 py-1.5 rounded border border-status-cancelled/40 bg-status-cancelled-bg text-status-cancelled text-label-sm"
                         >
                           Suspend
                         </button>
@@ -344,13 +344,13 @@ export default function AllTemplesPage() {
                           setPlanModal(t);
                           setNewPlanId(String(t.plan_id || 1));
                         }}
-                        className="px-2 py-1 min-h-[44px] sm:min-h-0 rounded border border-outline text-label-sm hover:bg-surface-container"
+                        className="min-h-[44px] px-2.5 py-1.5 rounded border border-outline bg-surface text-ink text-label-sm hover:bg-surface-container"
                       >
                         Plan
                       </button>
                       <Link
                         to={`/website/${t.slug}`}
-                        className="px-2 py-1 min-h-[44px] sm:min-h-0 inline-flex items-center rounded bg-primary-container text-on-primary-container text-label-sm"
+                        className="min-h-[44px] px-2.5 py-1.5 inline-flex items-center rounded bg-primary-container text-on-primary-container text-label-sm"
                       >
                         Website
                       </Link>
@@ -384,7 +384,7 @@ export default function AllTemplesPage() {
               type="button"
               disabled={data.page <= 1}
               onClick={() => setFilters({ ...filters, page: filters.page - 1 })}
-              className="px-3 py-1 min-h-[44px] sm:min-h-0 rounded border border-outline disabled:opacity-40"
+              className="min-h-[44px] px-3.5 py-1.5 rounded border border-outline bg-surface text-ink disabled:opacity-40"
             >
               Prev
             </button>
@@ -392,7 +392,7 @@ export default function AllTemplesPage() {
               type="button"
               disabled={data.page >= data.totalPages}
               onClick={() => setFilters({ ...filters, page: filters.page + 1 })}
-              className="px-3 py-1 min-h-[44px] sm:min-h-0 rounded border border-outline disabled:opacity-40"
+              className="min-h-[44px] px-3.5 py-1.5 rounded border border-outline bg-surface text-ink disabled:opacity-40"
             >
               Next
             </button>
@@ -423,7 +423,7 @@ export default function AllTemplesPage() {
                 rows={3}
                 value={statusReason}
                 onChange={(e) => setStatusReason(e.target.value)}
-                className="px-3 py-2 rounded-DEFAULT border border-outline"
+                className="px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                 required={statusModal.targetStatus === 'suspended'}
               />
             </FormField>
@@ -459,7 +459,7 @@ export default function AllTemplesPage() {
               <select
                 value={newPlanId}
                 onChange={(e) => setNewPlanId(e.target.value)}
-                className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline"
+                className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline bg-surface text-ink"
               >
                 {plans.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -502,7 +502,7 @@ export default function AllTemplesPage() {
               placeholder="Announcement Title *"
               value={announceForm.title}
               onChange={(e) => setAnnounceForm({ ...announceForm, title: e.target.value })}
-              className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline"
+              className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline bg-surface text-ink"
               required
             />
           </FormField>
@@ -512,7 +512,7 @@ export default function AllTemplesPage() {
               placeholder="Message body *"
               value={announceForm.body}
               onChange={(e) => setAnnounceForm({ ...announceForm, body: e.target.value })}
-              className="px-3 py-2 rounded-DEFAULT border border-outline"
+              className="px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
               required
             />
           </FormField>

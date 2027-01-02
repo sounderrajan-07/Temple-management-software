@@ -1137,7 +1137,7 @@ export default function PortalLayout({ children, darshan }) {
                   <span className="w-8 h-8 rounded-full bg-primary text-on-primary text-label-sm font-label font-bold inline-flex items-center justify-center shrink-0">
                     {(user.full_name || 'U').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()}
                   </span>
-                  <span className="hidden sm:flex flex-col items-start leading-none max-w-[128px]">
+                  <span className="hidden sm:flex lg:hidden xl:flex flex-col items-start leading-none max-w-[128px]">
                     <span className="text-label-sm font-label font-semibold text-text-primary truncate max-w-full">
                       {user.full_name}
                     </span>
@@ -1145,7 +1145,7 @@ export default function PortalLayout({ children, darshan }) {
                       {user.role.replace('_', ' ')}
                     </span>
                   </span>
-                  <span className="hidden sm:inline material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">expand_more</span>
+                  <span className="hidden sm:inline lg:hidden xl:inline material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">expand_more</span>
                 </button>
                 {showProfileMenu && (
                   <div role="menu" className="absolute right-0 top-full mt-2 w-60 bg-surface border border-border rounded-lg shadow-popover z-40 py-1.5 overflow-hidden">

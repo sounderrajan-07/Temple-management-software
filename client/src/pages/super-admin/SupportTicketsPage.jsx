@@ -121,18 +121,18 @@ export default function SupportTicketsPage() {
         </div>
         <div className="flex items-center gap-2">
           {toast && <span className="px-3 py-1.5 rounded bg-status-confirmed-bg text-status-confirmed text-label-md">{toast}</span>}
-          <button onClick={() => setShowCreate(true)} className="px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md">
+          <button onClick={() => setShowCreate(true)} className="min-h-[44px] px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md">
             + Create Ticket
           </button>
         </div>
       </div>
 
-      <div className="flex gap-2" role="tablist" aria-label="Support tickets and broadcasts">
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Support tickets and broadcasts">
         <button
           role="tab"
           aria-selected={tab === 'tickets'}
           onClick={() => setTab('tickets')}
-          className={`px-4 py-2 rounded-DEFAULT font-label text-label-md ${tab === 'tickets' ? 'bg-primary-container text-on-primary-container' : 'bg-surface-container-lowest border border-outline-variant'}`}
+          className={`min-h-[44px] px-4 py-2 rounded-DEFAULT font-label text-label-md ${tab === 'tickets' ? 'bg-primary text-on-primary' : 'bg-surface border border-outline-variant text-ink'}`}
         >
           Support Tickets ({ticketsData.items.length})
         </button>
@@ -140,7 +140,7 @@ export default function SupportTicketsPage() {
           role="tab"
           aria-selected={tab === 'broadcast'}
           onClick={() => setTab('broadcast')}
-          className={`px-4 py-2 rounded-DEFAULT font-label text-label-md ${tab === 'broadcast' ? 'bg-primary-container text-on-primary-container' : 'bg-surface-container-lowest border border-outline-variant'}`}
+          className={`min-h-[44px] px-4 py-2 rounded-DEFAULT font-label text-label-md ${tab === 'broadcast' ? 'bg-primary text-on-primary' : 'bg-surface border border-outline-variant text-ink'}`}
         >
           Broadcast to Temples ({broadcasts.length})
         </button>
@@ -148,42 +148,42 @@ export default function SupportTicketsPage() {
 
       {tab === 'tickets' && (
         <>
-          <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-4 shadow-sm grid grid-cols-2 lg:grid-cols-5 gap-3">
-            <select aria-label="Filter tickets by status" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline">
+          <section className="portal-card p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <select aria-label="Filter tickets by status" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink">
               <option value="">All Statuses</option>
               {['open', 'in_progress', 'waiting', 'resolved', 'closed'].map((s) => <option key={s} value={s}>{s.replace('_', ' ')}</option>)}
             </select>
-            <select aria-label="Filter tickets by priority" value={filters.priority} onChange={(e) => setFilters({ ...filters, priority: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline">
+            <select aria-label="Filter tickets by priority" value={filters.priority} onChange={(e) => setFilters({ ...filters, priority: e.target.value })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink">
               <option value="">All Priorities</option>
               {['urgent', 'high', 'medium', 'low'].map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
-            <select aria-label="Filter tickets by temple" value={filters.temple_id} onChange={(e) => setFilters({ ...filters, temple_id: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline">
+            <select aria-label="Filter tickets by temple" value={filters.temple_id} onChange={(e) => setFilters({ ...filters, temple_id: e.target.value })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink">
               <option value="">All Temples</option>
               {temples.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
-            <select aria-label="Filter tickets by assignee" value={filters.assigned_to_user_id} onChange={(e) => setFilters({ ...filters, assigned_to_user_id: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline">
+            <select aria-label="Filter tickets by assignee" value={filters.assigned_to_user_id} onChange={(e) => setFilters({ ...filters, assigned_to_user_id: e.target.value })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink">
               <option value="">All Assignees</option>
               {ticketsData.assignees.map((a) => <option key={a.id} value={a.id}>{a.full_name}</option>)}
             </select>
-            <label className="flex items-center gap-2 text-body-md">
-              <input type="checkbox" checked={filters.sla_breached === 'true'} onChange={(e) => setFilters({ ...filters, sla_breached: e.target.checked ? 'true' : '' })} className="w-4 h-4 accent-error" />
+            <label className="min-h-[44px] flex items-center gap-2 text-body-md">
+              <input type="checkbox" checked={filters.sla_breached === 'true'} onChange={(e) => setFilters({ ...filters, sla_breached: e.target.checked ? 'true' : '' })} className="w-4 h-4 accent-error shrink-0" />
               SLA Breached Only
             </label>
           </section>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <section className="lg:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm divide-y divide-outline-variant max-h-[70vh] overflow-y-auto">
+            <section className="lg:col-span-5 portal-card overflow-hidden divide-y divide-outline-variant max-h-[70vh] overflow-y-auto">
               {ticketsData.items.map((t) => (
                 <button
                   key={t.id}
                   onClick={() => openTicket(t.id)}
                   className={`w-full text-left p-4 hover:bg-surface-container-low ${selected?.ticket.id === t.id ? 'bg-primary-container/40' : ''}`}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono text-label-sm text-primary-text">{t.ticket_code}</span>
-                    <div className="flex gap-1">
+                    <div className="flex flex-wrap gap-1">
                       {t.is_sla_breached && (
-                        <span className="px-2 py-0.5 rounded bg-error text-white text-[10px] font-bold">SLA BREACHED</span>
+                        <span className="px-2 py-0.5 rounded bg-error text-on-error text-[10px] font-bold">SLA BREACHED</span>
                       )}
                       <span className="px-2 py-0.5 rounded-full bg-surface-container text-label-sm capitalize">{t.priority}</span>
                       <span className="px-2 py-0.5 rounded-full bg-status-pending-bg text-status-pending text-label-sm capitalize">{t.status.replace('_', ' ')}</span>
@@ -200,7 +200,7 @@ export default function SupportTicketsPage() {
               )}
             </section>
 
-            <section className="lg:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm p-5">
+            <section className="lg:col-span-7 portal-card p-5">
               {selected ? (
                 <div className="flex flex-col gap-4">
                   <div className="flex flex-wrap justify-between gap-2 border-b border-outline-variant pb-3">
@@ -217,7 +217,7 @@ export default function SupportTicketsPage() {
                         aria-label="Assign ticket to team member"
                         value={selected.ticket.assigned_to_user_id || ''}
                         onChange={(e) => updateTicketMeta({ assigned_to_user_id: e.target.value || null })}
-                        className="px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md"
+                        className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink text-label-md"
                       >
                         <option value="">Unassigned</option>
                         {ticketsData.assignees.map((a) => (
@@ -228,7 +228,7 @@ export default function SupportTicketsPage() {
                         aria-label="Ticket priority"
                         value={selected.ticket.priority}
                         onChange={(e) => updateTicketMeta({ priority: e.target.value })}
-                        className="px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md"
+                        className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink text-label-md"
                       >
                         {['low', 'medium', 'high', 'urgent'].map((p) => <option key={p} value={p}>{p}</option>)}
                       </select>
@@ -236,7 +236,7 @@ export default function SupportTicketsPage() {
                         aria-label="Ticket status"
                         value={selected.ticket.status}
                         onChange={(e) => updateTicketMeta({ status: e.target.value })}
-                        className="px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md"
+                        className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink text-label-md"
                       >
                         {['open', 'in_progress', 'waiting', 'resolved', 'closed'].map((s) => (
                           <option key={s} value={s}>{s.replace('_', ' ')}</option>
@@ -278,7 +278,7 @@ export default function SupportTicketsPage() {
                           key={tpl.label}
                           type="button"
                           onClick={() => setReplyText(tpl.text)}
-                          className="px-2 py-1 rounded bg-tertiary-container/60 text-on-tertiary-container text-label-sm hover:bg-tertiary-container"
+                          className="min-h-[44px] px-3 py-1.5 rounded bg-tertiary-container/60 text-on-tertiary-container text-label-sm hover:bg-tertiary-container"
                         >
                           {tpl.label}
                         </button>
@@ -289,14 +289,14 @@ export default function SupportTicketsPage() {
                         aria-label="Insert canned response"
                         value=""
                         onChange={(e) => e.target.value && setReplyText(e.target.value)}
-                        className="px-2.5 py-1 rounded border border-outline text-label-sm"
+                        className="min-h-[44px] px-3 py-2 rounded border border-outline bg-surface text-ink text-label-sm"
                       >
                         <option value="">Insert Canned Response...</option>
                         {ticketsData.cannedResponses.map((c) => (
                           <option key={c.label} value={c.text}>{c.label}</option>
                         ))}
                       </select>
-                      <label className="flex items-center gap-2 text-label-md">
+                      <label className="min-h-[44px] flex items-center gap-2 text-label-md">
                         <input type="checkbox" checked={isInternal} onChange={(e) => setIsInternal(e.target.checked)} className="w-4 h-4 accent-primary" />
                         Internal Note (hidden from temple)
                       </label>
@@ -307,11 +307,11 @@ export default function SupportTicketsPage() {
                       placeholder={isInternal ? 'Write internal support note...' : 'Reply to temple admin (triggers email notification)...'}
                       value={replyText}
                       onChange={(e) => setReplyText(e.target.value)}
-                      className="w-full px-3 py-2 rounded-DEFAULT border border-outline"
+                      className="w-full px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink"
                       required
                     />
                     <div className="flex justify-end">
-                      <button type="submit" className={`px-4 py-2 rounded-DEFAULT font-label text-label-md ${isInternal ? 'bg-tertiary text-on-tertiary' : 'bg-primary text-on-primary'}`}>
+                      <button type="submit" className={`min-h-[44px] px-4 py-2 rounded-DEFAULT font-label text-label-md ${isInternal ? 'bg-tertiary text-on-tertiary' : 'bg-primary text-on-primary'}`}>
                         {isInternal ? 'Add Internal Note' : 'Send Reply to Temple'}
                       </button>
                     </div>
@@ -327,35 +327,35 @@ export default function SupportTicketsPage() {
 
       {tab === 'broadcast' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <form onSubmit={previewBroadcast} className="lg:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm flex flex-col gap-3">
+          <form onSubmit={previewBroadcast} className="lg:col-span-5 portal-card p-5 flex flex-col gap-3">
             <h2 className="font-title text-title-lg">Broadcast to Temples</h2>
-            <input type="text" aria-label="Broadcast announcement title" placeholder="Announcement Title *" value={bForm.title} onChange={(e) => setBForm({ ...bForm, title: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" required />
-            <textarea aria-label="Broadcast message body" rows={3} placeholder="Message body *" value={bForm.body} onChange={(e) => setBForm({ ...bForm, body: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" required />
-            <select aria-label="Broadcast delivery channel" value={bForm.channel} onChange={(e) => setBForm({ ...bForm, channel: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline">
+            <input type="text" aria-label="Broadcast announcement title" placeholder="Announcement Title *" value={bForm.title} onChange={(e) => setBForm({ ...bForm, title: e.target.value })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink" required />
+            <textarea aria-label="Broadcast message body" rows={3} placeholder="Message body *" value={bForm.body} onChange={(e) => setBForm({ ...bForm, body: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink" required />
+            <select aria-label="Broadcast delivery channel" value={bForm.channel} onChange={(e) => setBForm({ ...bForm, channel: e.target.value })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink">
               <option value="both">Email + In-App</option>
               <option value="in_app">In-App Only</option>
               <option value="email">Email Only</option>
             </select>
             <div className="text-label-md font-semibold pt-2">Target Segment (leave blank for all)</div>
-            <select aria-label="Target segment plan" value={bForm.segment.plan_id} onChange={(e) => setBForm({ ...bForm, segment: { ...bForm.segment, plan_id: e.target.value } })} className="px-3 py-2 rounded-DEFAULT border border-outline">
+            <select aria-label="Target segment plan" value={bForm.segment.plan_id} onChange={(e) => setBForm({ ...bForm, segment: { ...bForm.segment, plan_id: e.target.value } })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink">
               <option value="">All Plans</option>
               {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-            <div className="grid grid-cols-2 gap-2">
-              <input type="text" aria-label="Target segment country" placeholder="Country (e.g. India)" value={bForm.segment.country} onChange={(e) => setBForm({ ...bForm, segment: { ...bForm.segment, country: e.target.value } })} className="px-3 py-2 rounded-DEFAULT border border-outline" />
-              <select aria-label="Target segment temple status" value={bForm.segment.status} onChange={(e) => setBForm({ ...bForm, segment: { ...bForm.segment, status: e.target.value } })} className="px-3 py-2 rounded-DEFAULT border border-outline">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input type="text" aria-label="Target segment country" placeholder="Country (e.g. India)" value={bForm.segment.country} onChange={(e) => setBForm({ ...bForm, segment: { ...bForm.segment, country: e.target.value } })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink" />
+              <select aria-label="Target segment temple status" value={bForm.segment.status} onChange={(e) => setBForm({ ...bForm, segment: { ...bForm.segment, status: e.target.value } })} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink">
                 <option value="">Any Status</option>
                 <option value="verified">Verified</option>
                 <option value="pending">Pending</option>
                 <option value="suspended">Suspended</option>
               </select>
             </div>
-            <button type="submit" className="py-2.5 rounded-DEFAULT bg-primary text-on-primary font-label">
+            <button type="submit" className="min-h-[44px] py-2.5 rounded-DEFAULT bg-primary text-on-primary font-label">
               Preview Recipients &amp; Confirm
             </button>
           </form>
 
-          <section className="lg:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
+          <section className="lg:col-span-7 portal-card overflow-hidden">
             <div className="px-5 py-4 border-b border-outline-variant">
               <h2 className="font-title text-title-lg">Broadcast Delivery Logs</h2>
             </div>
@@ -386,21 +386,21 @@ export default function SupportTicketsPage() {
         title="Create Ticket on Behalf of Temple"
       >
         <form onSubmit={handleCreateTicket} className="flex flex-col gap-3">
-          <select aria-label="Ticket temple" value={createForm.temple_id} onChange={(e) => setCreateForm({ ...createForm, temple_id: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline" required>
+          <select aria-label="Ticket temple" value={createForm.temple_id} onChange={(e) => setCreateForm({ ...createForm, temple_id: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline bg-surface text-ink" required>
             <option value="">Select Temple *</option>
             {temples.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
-          <input type="text" aria-label="Ticket subject" placeholder="Subject *" value={createForm.subject} onChange={(e) => setCreateForm({ ...createForm, subject: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline" required />
-          <div className="grid grid-cols-2 gap-2">
-            <select aria-label="Ticket category" value={createForm.category} onChange={(e) => setCreateForm({ ...createForm, category: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline">
+          <input type="text" aria-label="Ticket subject" placeholder="Subject *" value={createForm.subject} onChange={(e) => setCreateForm({ ...createForm, subject: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline bg-surface text-ink" required />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <select aria-label="Ticket category" value={createForm.category} onChange={(e) => setCreateForm({ ...createForm, category: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline bg-surface text-ink">
               {['General', 'Technical', 'Billing', 'Verification', 'Customization'].map((c) => <option key={c}>{c}</option>)}
             </select>
-            <select aria-label="Ticket priority" value={createForm.priority} onChange={(e) => setCreateForm({ ...createForm, priority: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline">
+            <select aria-label="Ticket priority" value={createForm.priority} onChange={(e) => setCreateForm({ ...createForm, priority: e.target.value })} className="px-3 py-2 min-h-[44px] rounded-DEFAULT border border-outline bg-surface text-ink">
               {['low', 'medium', 'high', 'urgent'].map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
           </div>
-          <textarea aria-label="Ticket description" rows={3} placeholder="Description *" value={createForm.message} onChange={(e) => setCreateForm({ ...createForm, message: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline" required />
-          <input type="file" aria-label="Attach file" onChange={handleAttachment} className="text-label-sm" />
+          <textarea aria-label="Ticket description" rows={3} placeholder="Description *" value={createForm.message} onChange={(e) => setCreateForm({ ...createForm, message: e.target.value })} className="px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink" required />
+          <input type="file" aria-label="Attach file" onChange={handleAttachment} className="w-full text-label-sm text-on-surface-variant file:mr-3 file:min-h-[44px] file:px-3 file:py-2 file:rounded-DEFAULT file:border file:border-outline file:bg-surface-container-low file:text-ink file:font-semibold hover:file:bg-surface-container file:cursor-pointer" />
           <div className="flex justify-end gap-2 mt-2">
             <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 min-h-[44px] rounded-DEFAULT border border-outline">Cancel</button>
             <button type="submit" className="px-4 py-2 min-h-[44px] rounded-DEFAULT bg-primary text-on-primary font-label">Create Ticket</button>

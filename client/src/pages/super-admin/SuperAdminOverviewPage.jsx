@@ -25,7 +25,7 @@ export default function SuperAdminOverviewPage() {
     return (
       <div className="p-6 rounded-md bg-status-cancelled-bg border border-status-cancelled/30 text-status-cancelled flex items-center justify-between gap-4">
         <span>{loadError}</span>
-        <button onClick={load} className="px-3 py-1.5 rounded-DEFAULT border border-current text-label-md">Retry</button>
+        <button onClick={load} className="min-h-[44px] px-3.5 py-2 rounded-DEFAULT border border-current text-label-md">Retry</button>
       </div>
     );
   }
@@ -64,7 +64,7 @@ export default function SuperAdminOverviewPage() {
   return (
     <div className="flex flex-col gap-6">
       {/* Header Strip */}
-      <section className="relative overflow-hidden rounded-md bg-surface-container-lowest border border-outline-variant px-6 py-5 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+      <section className="relative overflow-hidden portal-card px-6 py-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-label-sm font-label text-primary-text uppercase tracking-wider">Global Trust Network</span>
@@ -82,15 +82,15 @@ export default function SuperAdminOverviewPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <input type="date" aria-label="Report start date" value={from} onChange={(e) => setFrom(e.target.value)} className="px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md tabular-nums" />
-          <input type="date" aria-label="Report end date" value={to} onChange={(e) => setTo(e.target.value)} className="px-2.5 py-1.5 rounded-DEFAULT border border-outline text-label-md tabular-nums" />
-          <button onClick={load} className="px-3 py-1.5 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md">
+          <input type="date" aria-label="Report start date" value={from} onChange={(e) => setFrom(e.target.value)} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink text-label-md tabular-nums" />
+          <input type="date" aria-label="Report end date" value={to} onChange={(e) => setTo(e.target.value)} className="min-h-[44px] px-3 py-2 rounded-DEFAULT border border-outline bg-surface text-ink text-label-md tabular-nums" />
+          <button onClick={load} className="min-h-[44px] px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md">
             Apply
           </button>
-          <button onClick={exportSummaryCsv} className="px-3 py-1.5 rounded-DEFAULT border border-outline text-label-md">
+          <button onClick={exportSummaryCsv} className="min-h-[44px] px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface text-ink text-label-md hover:bg-surface-container-low">
             Export CSV
           </button>
-          <button onClick={() => window.print()} className="px-3 py-1.5 rounded-DEFAULT border border-outline text-label-md">
+          <button onClick={() => window.print()} className="min-h-[44px] px-3.5 py-2 rounded-DEFAULT border border-outline bg-surface text-ink text-label-md hover:bg-surface-container-low">
             Print / PDF
           </button>
         </div>
@@ -98,7 +98,7 @@ export default function SuperAdminOverviewPage() {
 
       {/* KPI Row with Exact Definitions + Drill-Through */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Link to="/super/temples" className="bg-surface-container-lowest border border-outline-variant rounded-md p-4 shadow-sm hover:border-primary transition">
+        <Link to="/super/temples" className="portal-card p-4 hover:border-primary transition">
           <div className="text-label-md text-on-surface-variant">Temples (Total / Active / Inactive)</div>
           <div className="font-display text-headline-md text-on-surface mt-1 tabular-nums">
             {kpis.totalTemples} <span className="text-body-md text-status-confirmed">({kpis.activeTemples} active</span> / <span className="text-body-md text-error">{kpis.inactiveTemples} inactive)</span>
@@ -106,7 +106,7 @@ export default function SuperAdminOverviewPage() {
           <div className="text-label-sm text-on-surface-variant mt-1">{definitions.totalTemples}</div>
         </Link>
 
-        <Link to="/super/verification" className="bg-surface-container-lowest border border-outline-variant rounded-md p-4 shadow-sm hover:border-primary transition">
+        <Link to="/super/verification" className="portal-card p-4 hover:border-primary transition">
           <div className="text-label-md text-on-surface-variant">Pending Verifications</div>
           <div className="font-display text-headline-md text-on-surface mt-1 tabular-nums">
             {kpis.pendingVerifications}
@@ -117,7 +117,7 @@ export default function SuperAdminOverviewPage() {
           <div className="text-label-sm text-on-surface-variant mt-1">{definitions.pendingVerifications}</div>
         </Link>
 
-        <Link to="/super/revenue" title={definitions.mrr} className="bg-surface-container-lowest border border-outline-variant rounded-md p-4 shadow-sm hover:border-primary transition">
+        <Link to="/super/revenue" title={definitions.mrr} className="portal-card p-4 hover:border-primary transition">
           <div className="text-label-md text-on-surface-variant flex items-center gap-1">
             <span>MRR &amp; Collections (This Month)</span>
             <span className="material-symbols-outlined text-[15px] text-on-surface-variant" aria-hidden="true" title={definitions.mrr}>info</span>
@@ -130,7 +130,7 @@ export default function SuperAdminOverviewPage() {
           </div>
         </Link>
 
-        <Link to="/super/tickets" className="bg-surface-container-lowest border border-outline-variant rounded-md p-4 shadow-sm hover:border-primary transition">
+        <Link to="/super/tickets" className="portal-card p-4 hover:border-primary transition">
           <div className="text-label-md text-on-surface-variant">Open Tickets &amp; Subscriptions</div>
           <div className="font-display text-headline-md text-on-surface mt-1 tabular-nums">
             {kpis.openTickets} open{' '}
@@ -145,7 +145,7 @@ export default function SuperAdminOverviewPage() {
       </section>
 
       {/* Action Required Queue */}
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
+      <section className="portal-card p-5">
         <h2 className="font-title text-title-lg text-on-surface mb-3">Action Required Queue</h2>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
           {actionQueue.map((item) => (
@@ -165,7 +165,7 @@ export default function SuperAdminOverviewPage() {
 
       {/* Real Data Charts */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
+        <div className="portal-card p-5">
           <h3 className="font-title text-title-lg mb-3">Daily Registrations ({from} to {to})</h3>
           {charts.registrationsSeries.length === 0 ? (
             <div className="text-body-md text-on-surface-variant">0 registrations in selected date range.</div>
@@ -184,7 +184,7 @@ export default function SuperAdminOverviewPage() {
           )}
         </div>
 
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
+        <div className="portal-card p-5">
           <h3 className="font-title text-title-lg mb-3">Monthly Collections &amp; Churn ({charts.churnCount} churned)</h3>
           {charts.collectionsSeries.length === 0 ? (
             <div className="text-body-md text-on-surface-variant">0 paid invoices recorded yet.</div>
@@ -203,7 +203,7 @@ export default function SuperAdminOverviewPage() {
           )}
         </div>
 
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
+        <div className="portal-card p-5">
           <h3 className="font-title text-title-lg mb-3">Plan Distribution</h3>
           <div className="flex flex-col gap-2">
             {charts.planDistribution.map((p) => (
@@ -218,7 +218,7 @@ export default function SuperAdminOverviewPage() {
           </div>
         </div>
 
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
+        <div className="portal-card p-5">
           <h3 className="font-title text-title-lg mb-3">Country-Wise Temples</h3>
           <div className="flex flex-col gap-2">
             {charts.countryDistribution.map((c) => (
@@ -236,7 +236,7 @@ export default function SuperAdminOverviewPage() {
 
       {/* Temple Health Lists */}
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
+        <div className="portal-card p-5">
           <h3 className="font-title text-title-lg mb-3">Top Active Temples</h3>
           <div className="divide-y divide-outline-variant text-body-md">
             {health.topActiveTemples.map((t) => (
@@ -249,7 +249,7 @@ export default function SuperAdminOverviewPage() {
           </div>
         </div>
 
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
+        <div className="portal-card p-5">
           <h3 className="font-title text-title-lg mb-3">Dormant Temples (30+ days)</h3>
           <div className="divide-y divide-outline-variant text-body-md">
             {health.dormantTemples.map((t) => (
@@ -262,7 +262,7 @@ export default function SuperAdminOverviewPage() {
           </div>
         </div>
 
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
+        <div className="portal-card p-5">
           <h3 className="font-title text-title-lg mb-3">Nearing Quota Cap (Upsell)</h3>
           <div className="divide-y divide-outline-variant text-body-md">
             {health.nearingCapTemples.map((t) => (
@@ -282,7 +282,7 @@ export default function SuperAdminOverviewPage() {
       {radar && (
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Temple Health Radar */}
-          <div className="lg:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
+          <div className="lg:col-span-7 portal-card p-5">
             <h3 className="font-title text-title-lg mb-3">Temple Health Radar (Active / Dormant / At-Risk)</h3>
             <div className="divide-y divide-outline-variant">
               {radar.healthRadar.map((t) => (
@@ -309,7 +309,7 @@ export default function SuperAdminOverviewPage() {
 
           {/* Safety Centre + Dunning + Onboarding */}
           <div className="lg:col-span-5 flex flex-col gap-5">
-            <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
+            <div className="portal-card p-5">
               <div className="flex items-center justify-between mb-2">
                 <h3 className="font-title text-title-lg">Safety Centre &amp; Impersonation Audit</h3>
                 <Link to="/super/audit" className="min-h-[44px] inline-flex items-center text-label-sm text-primary-text hover:underline">Full Audit →</Link>
@@ -344,7 +344,7 @@ export default function SuperAdminOverviewPage() {
               )}
             </div>
 
-            <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
+            <div className="portal-card p-5">
               <h3 className="font-title text-title-lg mb-2">Dunning Queue ({radar.dunningQueue.length})</h3>
               {radar.dunningQueue.length === 0 ? (
                 <div className="text-label-sm text-status-confirmed">No failed or grace subscriptions.</div>
@@ -360,7 +360,7 @@ export default function SuperAdminOverviewPage() {
               )}
             </div>
 
-            <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
+            <div className="portal-card p-5">
               <h3 className="font-title text-title-lg mb-2">Onboarding Concierge ({radar.onboardingChecklist.length})</h3>
               {radar.onboardingChecklist.map((o) => (
                 <div key={o.id} className="py-1.5 border-b border-outline-variant last:border-0 text-label-sm flex justify-between">

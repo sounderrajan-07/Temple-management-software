@@ -7,7 +7,7 @@ const TRANSLATIONS = {
     // Portals & Sidebar Groups
     'portal.temple_admin': 'Temple Admin',
     'portal.public_website': 'Public Temple Site',
-    'portal.devotee_mobile': 'Devotee Mobile App',
+    'portal.devotee_mobile': 'Kovil Seva Portal',
     'portal.super_admin': 'Super Admin',
     'nav.group.daily': 'Daily',
     'nav.group.manage': 'Manage',
@@ -132,7 +132,7 @@ const TRANSLATIONS = {
     // Portals & Sidebar Groups
     'portal.temple_admin': 'கோவில் நிர்வாகம்',
     'portal.public_website': 'பொது இணையதளம்',
-    'portal.devotee_mobile': 'பக்தர் செயலி',
+    'portal.devotee_mobile': 'கோவில் சேவா தளம்',
     'portal.super_admin': 'சூப்பர் நிர்வாகி',
     'nav.group.daily': 'தினசரி',
     'nav.group.manage': 'நிர்வாகம்',
