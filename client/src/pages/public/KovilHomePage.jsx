@@ -5,6 +5,7 @@ import { useI18n } from '../../context/I18nContext';
 import { getKovilNavItems } from '../../lib/kovilNav';
 import { createKovilTranslator } from '../../data/kovilTranslations';
 import { getUpcomingFestival, parseTimingsSessions } from '../../lib/kovilFormat';
+import { buildTempleQuery } from '../../lib/kovilBooking';
 import KovilLayout from '../../components/kovil/KovilLayout';
 import Icon from '../../components/kovil/Icon';
 import { CardSkeleton, Skeleton, StatePanel, ThemeToggle } from '../../components/kovil/Bits';
@@ -169,7 +170,8 @@ export default function KovilHomePage() {
     [festivals]
   );
 
-  const bookTo = '/mobile?tab=book';
+  const templeQuery = buildTempleQuery(slug);
+  const bookTo = `/sevas${templeQuery}`;
 
   const maintenanceBanner =
     platformConfig?.maintenance_mode && platformConfig?.maintenance_banner
@@ -297,7 +299,7 @@ export default function KovilHomePage() {
               tk={tk}
             />
 
-            <HomeSevasSection services={services} tk={tk} bookTo={bookTo} />
+            <HomeSevasSection services={services} tk={tk} bookTo={bookTo} templeQuery={templeQuery} />
 
             <HomeHowItWorks tk={tk} />
 

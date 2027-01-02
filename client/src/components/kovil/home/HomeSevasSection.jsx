@@ -5,7 +5,7 @@ import Motif from '../Motif';
 import { AvailabilityBadge, StatePanel } from '../Bits';
 import { formatInr, pickSevaMotif } from '../../../lib/kovilFormat';
 
-export default function HomeSevasSection({ services, tk, bookTo = '/mobile?tab=book' }) {
+export default function HomeSevasSection({ services, tk, bookTo = '/sevas', templeQuery = '' }) {
   const displayServices = services.slice(0, 6);
 
   return (
@@ -78,7 +78,7 @@ export default function HomeSevasSection({ services, tk, bookTo = '/mobile?tab=b
                       </div>
                     ) : null}
                   </div>
-                  <Link to={bookTo} className="btn btn-primary btn-sm btn-pill">
+                  <Link to={`/book/${service.id}${templeQuery}`} className="btn btn-primary btn-sm btn-pill">
                     <span>{tk('home.sevas.book_cta')}</span>
                   </Link>
                 </div>

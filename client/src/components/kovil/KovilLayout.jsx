@@ -29,7 +29,7 @@ export default function KovilLayout({
   temple = null,
   slug = null,
   navItems = null,
-  bookSevaTo = '/sevas',
+  bookSevaTo = null,
   showHeaderCta = true,
   headerExtra = null,
 }) {
@@ -78,6 +78,9 @@ export default function KovilLayout({
     : tk('brand.subtitle');
 
   const homeTo = slug ? `/website/${encodeURIComponent(slug)}` : '/website';
+  const defaultBookSevaTo =
+    slug && slug !== 'kapaleeshwarar' ? `/sevas?temple=${encodeURIComponent(slug)}` : '/sevas';
+  const resolvedBookSevaTo = bookSevaTo || defaultBookSevaTo;
 
   return (
     <div className="kovil-shell">
@@ -124,7 +127,7 @@ export default function KovilLayout({
             {headerExtra}
             <LanguageToggle />
             {showHeaderCta && (
-              <Link to={bookSevaTo} className="btn btn-primary btn-pill app-header-cta">
+              <Link to={resolvedBookSevaTo} className="btn btn-primary btn-pill app-header-cta">
                 <Icon name="flame" size={18} />
                 <span>{tk('header.book_seva')}</span>
               </Link>

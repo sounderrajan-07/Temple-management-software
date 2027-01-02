@@ -1,0 +1,614 @@
+/* Kovil Seva Design System — Scoped Catalog, 3-Step Booking, Auth Dialog & Ticket */
+
+/* ---- Shared App Page Header ---- */
+.kovil-shell .app-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 20px;
+}
+
+.kovil-shell .app-page-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+  font-weight: 600;
+  line-height: 1.16;
+  color: var(--ink);
+  margin: 0;
+  text-wrap: balance;
+}
+
+.kovil-shell .app-page-lead {
+  margin: 6px 0 0;
+  color: var(--muted);
+  max-width: 62ch;
+  font-size: 0.98rem;
+}
+
+/* ---- Sevas Catalog Filter Bar & Grid ---- */
+.kovil-shell .sevas-filter-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.kovil-shell .sevas-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.kovil-shell .sevas-search-wrap {
+  position: relative;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.kovil-shell .sevas-search-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+  display: inline-flex;
+}
+
+.kovil-shell .sevas-search-input {
+  padding-left: 44px;
+}
+
+.kovil-shell .sevas-toggle-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.kovil-shell .sevas-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kovil-shell .sevas-chip {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.kovil-shell .sevas-chip:hover {
+  border-color: var(--primary);
+}
+
+.kovil-shell .sevas-chip[aria-pressed='true'] {
+  background-color: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.kovil-shell .sevas-catalog-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .sevas-catalog-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .kovil-shell .sevas-catalog-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.kovil-shell .seva-app-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+}
+
+.kovil-shell .seva-app-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kovil-shell .seva-app-card-title {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 600;
+  line-height: 1.28;
+  color: var(--ink);
+  margin: 0;
+}
+
+.kovil-shell .seva-app-card-cat {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--primary);
+  margin: 0;
+}
+
+.kovil-shell .seva-app-card-meta {
+  font-size: 0.84rem;
+  color: var(--muted);
+  margin: 0;
+}
+
+.kovil-shell .seva-app-card-desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.55;
+  flex: 1;
+}
+
+.kovil-shell .seva-app-card-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  margin-top: auto;
+}
+
+.kovil-shell .seva-app-card-price {
+  font-family: var(--font-display);
+  font-size: 1.32rem;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.kovil-shell .seva-app-card-dur {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- 3-Step Booking Flow ---- */
+.kovil-shell .booking-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .booking-layout {
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+
+/* ---- Sticky Header Scroll Clearance ---- */
+.kovil-shell .field-input,
+.kovil-shell .phone-input,
+.kovil-shell .booking-stepper-list {
+  scroll-margin-top: calc(var(--header-h) + 28px);
+}
+
+.kovil-shell .booking-stepper-list {
+  list-style: none;
+  margin: 0 0 22px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.kovil-shell .booking-step-item {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 9px 6px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+@media (min-width: 640px) {
+  .kovil-shell .booking-stepper-list {
+    gap: 10px;
+  }
+
+  .kovil-shell .booking-step-item {
+    flex-direction: row;
+    text-align: left;
+    gap: 10px;
+    padding: 10px 12px;
+    font-size: 0.88rem;
+  }
+}
+
+.kovil-shell .booking-step-item.is-current {
+  border-color: var(--primary);
+  background-color: var(--accent-soft);
+  color: var(--ink);
+}
+
+.kovil-shell .booking-step-item.is-done {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.kovil-shell .booking-step-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background-color: var(--surface-2);
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.kovil-shell .booking-step-item.is-current .booking-step-badge {
+  background-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.kovil-shell .booking-step-item.is-done .booking-step-badge {
+  background-color: var(--success);
+  color: var(--on-success);
+}
+
+.kovil-shell .booking-date-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+}
+
+.kovil-shell .date-chip-status {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.kovil-shell .date-chip[aria-pressed='true'] .date-chip-status {
+  color: var(--on-primary);
+  opacity: 0.92;
+}
+
+.kovil-shell .date-chip-status.is-full {
+  color: var(--danger);
+}
+
+.kovil-shell .date-chip[aria-pressed='true'] .date-chip-status.is-full {
+  color: #ffd3c8;
+}
+
+.kovil-shell .booking-slot-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 560px) {
+  .kovil-shell .booking-slot-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.kovil-shell .booking-slot-meta {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.kovil-shell .slot-button[aria-pressed='true'] .booking-slot-meta {
+  color: var(--primary);
+}
+
+.kovil-shell .booking-form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 640px) {
+  .kovil-shell .booking-form-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.kovil-shell .booking-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  margin-top: 6px;
+}
+
+.kovil-shell .booking-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  position: static;
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .booking-summary-card {
+    position: sticky;
+    top: calc(var(--header-h) + 20px);
+  }
+}
+
+.kovil-shell .booking-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 0.92rem;
+}
+
+.kovil-shell .booking-summary-key {
+  color: var(--muted);
+}
+
+.kovil-shell .booking-summary-val {
+  color: var(--ink);
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.kovil-shell .booking-summary-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.kovil-shell .booking-summary-total-amt {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.kovil-shell .booking-review-block {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background-color: var(--surface-2);
+}
+
+/* ---- Reusable Auth Dialog ---- */
+.kovil-shell .auth-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background-color: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.kovil-shell .auth-mode-tab {
+  min-height: 44px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.kovil-shell .auth-mode-tab[aria-selected='true'] {
+  background-color: var(--surface);
+  color: var(--primary);
+  box-shadow: 0 1px 2px rgba(42, 24, 16, 0.08);
+}
+
+/* ---- Printable Ticket Screen ---- */
+.kovil-shell .ticket-card-wrap {
+  padding: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .ticket-card-wrap {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.35fr);
+  }
+}
+
+.kovil-shell .ticket-stub {
+  position: relative;
+  padding: 26px 24px;
+  color: #fff8e7;
+  background:
+    radial-gradient(ellipse 70% 60% at 85% 15%, rgba(255, 180, 0, 0.24), transparent 70%),
+    linear-gradient(145deg, #7a0c1e 0%, #560714 60%, #3d040d 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  border-bottom: 2px dashed rgba(255, 180, 0, 0.55);
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .ticket-stub {
+    border-bottom: 0;
+    border-right: 2px dashed rgba(255, 180, 0, 0.55);
+    padding: 30px 26px;
+  }
+}
+
+.kovil-shell .ticket-stub-category {
+  font-size: 0.78rem;
+  color: #ffe8c2;
+  font-weight: 600;
+}
+
+.kovil-shell .ticket-stub-meta {
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: #ffe8c2;
+}
+
+.kovil-shell .ticket-stub-temple {
+  font-weight: 700;
+  color: #fff8e7;
+}
+
+.kovil-shell .ticket-code-label {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: #ffd36b;
+  font-weight: 700;
+}
+
+.kovil-shell .ticket-code-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: clamp(1.25rem, 2.5vw, 1.65rem);
+  font-weight: 700;
+  color: #fff8e7;
+  margin-top: 4px;
+  word-break: break-all;
+}
+
+.kovil-shell .ticket-copy-btn {
+  margin-top: 10px;
+  background-color: rgba(255, 248, 231, 0.14);
+  color: #fff8e7;
+  border-color: rgba(255, 180, 0, 0.55);
+}
+
+.kovil-shell .ticket-copy-btn:hover:not(:disabled) {
+  background-color: rgba(255, 180, 0, 0.22);
+}
+
+.kovil-shell .ticket-details {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .ticket-details {
+    padding: 30px 28px;
+  }
+}
+
+.kovil-shell .ticket-dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 560px) {
+  .kovil-shell .ticket-dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.kovil-shell .ticket-dl dt {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+
+.kovil-shell .ticket-dl dd {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+
+.kovil-shell .ticket-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.kovil-shell .ticket-toast {
+  margin-top: 12px;
+}
+
+/* ---- Print Enhancements for Ticket Stub ---- */
+@media print {
+  .kovil-shell .ticket-stub {
+    background: #ffffff !important;
+    color: #1a1210 !important;
+    border-color: #7a0c1e !important;
+  }
+
+  .kovil-shell .ticket-code-label,
+  .kovil-shell .ticket-code-value,
+  .kovil-shell .ticket-stub-temple {
+    color: #1a1210 !important;
+  }
+
+  .kovil-shell .ticket-stub-category,
+  .kovil-shell .ticket-stub-meta {
+    color: #4a3529 !important;
+  }
+
+  .kovil-shell .ticket-copy-btn {
+    display: none !important;
+  }
+}

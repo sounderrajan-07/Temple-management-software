@@ -10,7 +10,7 @@ export default function HomeHero({
   upcomingFestival,
   lang,
   tk,
-  bookTo = '/mobile?tab=book',
+  bookTo = '/sevas',
   onJumpTo,
 }) {
   const templeName = getTempleDisplayName(temple, lang);

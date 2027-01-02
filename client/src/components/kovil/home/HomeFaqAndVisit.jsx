@@ -175,7 +175,7 @@ export function HomeFaqSection({ tk }) {
   );
 }
 
-export function HomeClosingCta({ temple, sessions, tk, bookTo = '/mobile?tab=book', onJumpTo }) {
+export function HomeClosingCta({ temple, sessions, tk, bookTo = '/sevas', onJumpTo }) {
   const locationText = formatLocation(temple);
   const timingsText = sessions.length > 0 ? sessions.map((s) => s.range).join(' · ') : '';
   const metaLine = [timingsText, locationText].filter(Boolean).join(' • ');
