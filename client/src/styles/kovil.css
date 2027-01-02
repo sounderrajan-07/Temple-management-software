@@ -1,0 +1,1471 @@
+/* ==========================================================================
+   Kovil Seva Design System — Strictly Scoped Stylesheet
+   Active ONLY under html[data-theme='sandal'], html[data-theme='night'],
+   and .kovil-shell. Zero bleed onto /admin/* or /super/* (sacred-ivory).
+   ========================================================================== */
+
+/* ---- Theme A: Sandal (Light) ---- */
+html[data-theme='sandal'] {
+  color-scheme: light;
+  scroll-behavior: smooth;
+  scroll-padding-top: 92px;
+
+  --bg: #fff8e7;
+  --surface: #fffcf6;
+  --surface-2: #f8edd9;
+  --ink: #2a1810;
+  --muted: #6b4a3a;
+  --primary: #7a0c1e;
+  --primary-hover: #650a19;
+  --on-primary: #fff8e7;
+  --accent: #ffb400;
+  --accent-hover: #ffc22e;
+  --accent-ink: #2a1810;
+  --accent-soft: #fff1cc;
+  --border: #e7d4b8;
+  --border-strong: #a67f4b;
+  --focus: #0b4aa2;
+  --success: #1f5c3a;
+  --success-bg: #e7f3ea;
+  --on-success: #fff8e7;
+  --warning: #7a4d00;
+  --warning-bg: #fff1cc;
+  --danger: #9b1c1c;
+  --danger-bg: #fdecea;
+  --on-danger: #fff8e7;
+
+  --shadow-card: 0 2px 6px rgba(42, 24, 16, 0.05), 0 10px 24px -16px rgba(122, 12, 30, 0.16);
+  --shadow-card-hover: 0 6px 18px -6px rgba(42, 24, 16, 0.12), 0 16px 32px -18px rgba(122, 12, 30, 0.24);
+  --dot-color: rgba(122, 12, 30, 0.07);
+  --backdrop-color: rgba(42, 24, 16, 0.56);
+}
+
+/* ---- Theme B: Temple Night (Dark) ---- */
+html[data-theme='night'] {
+  color-scheme: dark;
+  scroll-behavior: smooth;
+  scroll-padding-top: 92px;
+
+  --bg: #160d0a;
+  --surface: #241610;
+  --surface-2: #2f1d15;
+  --ink: #fff8e7;
+  --muted: #e4cdb4;
+  --primary: #ffb400;
+  --primary-hover: #ffc633;
+  --on-primary: #2a1810;
+  --accent: #ffb400;
+  --accent-hover: #ffc633;
+  --accent-ink: #2a1810;
+  --accent-soft: #3a2712;
+  --border: #5a3a2c;
+  --border-strong: #966b55;
+  --focus: #ffe08a;
+  --success: #8ed6ae;
+  --success-bg: #16301f;
+  --on-success: #102418;
+  --warning: #ffd36b;
+  --warning-bg: #3a2712;
+  --danger: #ff9b8a;
+  --danger-bg: #3a1714;
+  --on-danger: #2a1810;
+
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.32), 0 12px 26px -16px rgba(0, 0, 0, 0.55);
+  --shadow-card-hover: 0 8px 22px -6px rgba(0, 0, 0, 0.48), 0 18px 34px -16px rgba(255, 180, 0, 0.14);
+  --dot-color: rgba(255, 180, 0, 0.065);
+  --backdrop-color: rgba(8, 4, 3, 0.72);
+}
+
+/* ---- Scoped Page Surface & Selection ---- */
+html[data-theme='sandal'] body,
+html[data-theme='night'] body {
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--dot-color) 1.15px, transparent 1.15px);
+  background-size: 26px 26px;
+  color: var(--ink);
+  font-family: 'Anek Tamil Variable', 'Anek Tamil', 'Noto Serif Tamil', system-ui, sans-serif;
+  caret-color: var(--primary);
+}
+
+html[data-theme='sandal'] ::selection,
+html[data-theme='night'] ::selection {
+  background-color: #ffb400;
+  color: #2a1810;
+}
+
+/* ---- Shell Root & Typography ---- */
+.kovil-shell {
+  --font-display: 'Fraunces Variable', 'Fraunces', 'Noto Serif Tamil', Georgia, serif;
+  --font-body: 'Anek Tamil Variable', 'Anek Tamil', 'Noto Serif Tamil', system-ui, sans-serif;
+  --sidebar-w: 72px;
+  --header-h: 64px;
+
+  min-height: 100vh;
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--dot-color) 1.15px, transparent 1.15px);
+  background-size: 26px 26px;
+  color: var(--ink);
+  font-family: var(--font-body);
+  line-height: 1.55;
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+}
+
+@media (min-width: 768px) {
+  .kovil-shell {
+    --sidebar-w: 92px;
+    --header-h: 72px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell {
+    --sidebar-w: 220px;
+    --header-h: 76px;
+  }
+}
+
+.kovil-shell .font-display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+}
+
+.kovil-shell .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Mandatory Tamil Typography Rules ---- */
+html[lang='ta'] .kovil-shell,
+html[lang='ta'] .kovil-shell * {
+  letter-spacing: 0 !important;
+}
+
+html[lang='ta'] .kovil-shell {
+  overflow-wrap: break-word;
+  line-height: 1.62;
+}
+
+html[lang='ta'] .kovil-shell .font-display {
+  line-height: 1.28;
+}
+
+/* ---- Keyboard Focus Ring ---- */
+.kovil-shell :is(a, button, input, select, textarea, summary, [tabindex], .switch):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.kovil-shell :is(.maroon-panel, .site-footer) :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid #fff8e7;
+  outline-offset: 2px;
+}
+
+.kovil-shell #kovil-main:focus,
+.kovil-shell [data-focus-target]:focus {
+  outline: none;
+}
+
+/* ---- Skip Link ---- */
+.kovil-shell .skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 100;
+  min-height: 44px;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  background-color: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  text-decoration: none;
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-160%);
+  transition: transform 180ms ease;
+}
+
+.kovil-shell .skip-link:focus {
+  transform: translateY(0);
+}
+
+/* ---- Persistent Left Sidebar (All Widths: 72 / 92 / 220px) ---- */
+.kovil-shell .app-sidebar {
+  position: fixed;
+  inset-block: 0;
+  left: 0;
+  z-index: 40;
+  width: var(--sidebar-w);
+  background-color: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: 12px 6px;
+  gap: 12px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .app-sidebar {
+    padding: 16px 8px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .app-sidebar {
+    padding: 20px 12px;
+    gap: 20px;
+  }
+}
+
+.kovil-shell .app-sidebar-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 4px;
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .app-sidebar-brand {
+    justify-content: flex-start;
+    padding: 4px 8px;
+  }
+}
+
+.kovil-shell .app-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+
+.kovil-shell .app-sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .app-sidebar-footer {
+    align-items: stretch;
+  }
+}
+
+.kovil-shell .sidebar-link {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 64px;
+  padding: 8px 4px;
+  border-radius: 10px;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 0.68rem;
+  font-weight: 500;
+  line-height: 1.18;
+  text-align: center;
+  overflow-wrap: anywhere;
+  transition: color 180ms ease, background-color 180ms ease;
+}
+
+.kovil-shell .sidebar-link:hover {
+  color: var(--ink);
+  background-color: var(--surface-2);
+}
+
+.kovil-shell .sidebar-link-icon {
+  width: 40px;
+  height: 30px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 180ms ease;
+}
+
+.kovil-shell .sidebar-link-label {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.kovil-shell .sidebar-link.active {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.kovil-shell .sidebar-link.active .sidebar-link-icon {
+  background-color: var(--accent-soft);
+}
+
+.kovil-shell .sidebar-link.active::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 28px;
+  border-radius: 0 3px 3px 0;
+  background-color: var(--accent);
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .sidebar-link.active::before {
+    left: -8px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .sidebar-link {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 0.9375rem;
+    text-align: left;
+    overflow-wrap: break-word;
+  }
+
+  .kovil-shell .sidebar-link-icon {
+    width: 34px;
+    height: 30px;
+  }
+
+  .kovil-shell .sidebar-link-label {
+    display: block;
+    -webkit-line-clamp: unset;
+  }
+
+  .kovil-shell .sidebar-link.active::before {
+    left: -12px;
+    height: 24px;
+  }
+}
+
+/* ---- Main Column Beside Fixed Sidebar ---- */
+.kovil-shell .kovil-body {
+  margin-left: var(--sidebar-w);
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---- Sticky Translucent Top Header (No Nav Links) ---- */
+.kovil-shell .app-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: var(--header-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px;
+  background-color: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .app-header {
+    padding: 0 28px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .app-header {
+    padding: 0 40px;
+  }
+}
+
+.kovil-shell .app-header-brand {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .app-header-brand {
+    visibility: hidden;
+  }
+}
+
+.kovil-shell .app-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.kovil-shell .app-header-cta {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .app-header-cta {
+    display: inline-flex;
+  }
+}
+
+/* ---- Main Content Container ---- */
+.kovil-shell .kovil-main {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+
+.kovil-shell .page-shell {
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding: 1rem;
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .page-shell {
+    padding: 1.75rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .page-shell {
+    padding: 2.5rem;
+  }
+}
+
+/* ---- Desktop-Only Maroon Footer ---- */
+.kovil-shell .site-footer {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .site-footer {
+    display: block;
+    background: linear-gradient(145deg, #7a0c1e 0%, #560714 55%, #40050e 100%);
+    color: #fff8e7;
+    border-top: 4px solid #ffb400;
+    margin-top: auto;
+  }
+}
+
+.kovil-shell .site-footer-inner {
+  max-width: 1240px;
+  margin-inline: auto;
+  padding: 36px 40px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.kovil-shell .site-footer a {
+  color: #ffe8c2;
+  text-decoration: none;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.kovil-shell .site-footer a:hover {
+  color: #ffb400;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* ---- Brand Mark ---- */
+.kovil-shell .kovil-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  text-decoration: none;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.kovil-shell .kovil-brand-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 14px 6px 14px 6px;
+  background: linear-gradient(145deg, #7a0c1e 0%, #560714 100%);
+  border: 1.5px solid #ffb400;
+  color: #ffb400;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+html[data-theme='night'] .kovil-shell .kovil-brand-badge {
+  background: linear-gradient(145deg, #3a1a12 0%, #24100a 100%);
+}
+
+.kovil-shell .kovil-brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.kovil-shell .kovil-brand-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kovil-shell .kovil-brand-sub {
+  font-size: 0.72rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kovil-shell .kovil-brand-wordmark-desktop {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .kovil-brand-wordmark-desktop {
+    display: flex;
+  }
+}
+
+/* ---- Home Marketing Hairline System (Zero Drop Shadows) ---- */
+.kovil-shell .home-marketing {
+  display: flex;
+  flex-direction: column;
+}
+
+.kovil-shell .home-section {
+  padding-block: 40px;
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .home-section {
+    padding-block: 56px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .home-section {
+    padding-block: 72px;
+  }
+}
+
+.kovil-shell .home-anchor {
+  scroll-margin-top: 92px;
+}
+
+.kovil-shell .home-eyebrow {
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--primary);
+  margin: 0 0 8px;
+}
+
+.kovil-shell .home-hero-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(2.1rem, 4.6vw, 3.6rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  margin: 0;
+}
+
+.kovil-shell .home-title-accent {
+  font-style: italic;
+  color: #ffb400;
+}
+
+.kovil-shell .home-section-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.55rem, 2.8vw, 2.25rem);
+  line-height: 1.18;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  color: var(--ink);
+  margin: 0;
+}
+
+.kovil-shell .marketing-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: none;
+  transition: border-color 300ms ease, background-color 300ms ease;
+}
+
+.kovil-shell .marketing-card:hover,
+.kovil-shell .marketing-card:focus-within {
+  border-color: var(--primary);
+}
+
+.kovil-shell .marketing-card-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.18rem;
+  line-height: 1.3;
+  color: var(--ink);
+  margin: 0;
+}
+
+.kovil-shell .quick-access {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 560px) {
+  .kovil-shell .quick-access {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.kovil-shell .quick-access > a,
+.kovil-shell .quick-access > button {
+  min-height: 56px;
+}
+
+.kovil-shell .home-step {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 20px;
+}
+
+.kovil-shell .home-step-num {
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--accent-soft);
+  color: var(--primary);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.95rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.kovil-shell .faq-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+.kovil-shell .faq-list details {
+  border-bottom: 1px solid var(--border);
+}
+
+.kovil-shell .faq-summary {
+  min-height: 56px;
+  padding: 14px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.kovil-shell .faq-summary::-webkit-details-marker {
+  display: none;
+}
+
+.kovil-shell .faq-plus {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--primary);
+  transition: transform 220ms ease;
+}
+
+.kovil-shell details[open] .faq-plus {
+  transform: rotate(45deg);
+}
+
+.kovil-shell .faq-answer {
+  padding: 0 4px 18px;
+  color: var(--muted);
+  max-width: 68ch;
+  line-height: 1.62;
+}
+
+.kovil-shell .closing-cta {
+  border-top: 1px solid var(--border);
+  padding-top: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  align-items: flex-start;
+}
+
+/* ---- Chamfered App Card & Maroon Hero Panel ---- */
+.kovil-shell .temple-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px 8px 22px 8px;
+  padding: 20px;
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 220ms ease, border-color 220ms ease, transform 220ms ease;
+}
+
+.kovil-shell .temple-card:hover {
+  box-shadow: var(--shadow-card-hover);
+}
+
+.kovil-shell .maroon-panel {
+  position: relative;
+  overflow: hidden;
+  border-radius: 30px 10px 30px 10px;
+  padding: 28px 22px;
+  color: #fff8e7;
+  background:
+    radial-gradient(ellipse 60% 55% at 88% 18%, rgba(255, 180, 0, 0.24), transparent 70%),
+    radial-gradient(ellipse 55% 50% at 10% 92%, rgba(255, 180, 0, 0.14), transparent 70%),
+    radial-gradient(rgba(255, 248, 231, 0.08) 1px, transparent 1px),
+    linear-gradient(135deg, #7a0c1e 0%, #560714 58%, #3c040d 100%);
+  background-size: auto, auto, 22px 22px, auto;
+  border: 1px solid rgba(255, 180, 0, 0.28);
+  box-shadow: var(--shadow-card-hover);
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .maroon-panel {
+    padding: 40px 36px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .maroon-panel {
+    padding: 52px 48px;
+  }
+}
+
+/* ---- Buttons & Links (All >= 44px Targets) ---- */
+.kovil-shell .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 140ms ease;
+}
+
+.kovil-shell .btn:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+.kovil-shell .btn-sm {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 0.875rem;
+}
+
+.kovil-shell .btn-lg {
+  min-height: 52px;
+  padding: 0 24px;
+  font-size: 1rem;
+}
+
+.kovil-shell .btn-pill {
+  border-radius: 9999px;
+}
+
+.kovil-shell .btn-primary {
+  background-color: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+
+.kovil-shell .btn-primary:hover:not(:disabled) {
+  background-color: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+.kovil-shell .btn-secondary {
+  background-color: var(--surface);
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+
+.kovil-shell .btn-secondary:hover:not(:disabled) {
+  background-color: var(--surface-2);
+  border-color: var(--primary);
+}
+
+.kovil-shell .btn-gold {
+  background-color: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+.kovil-shell .btn-gold:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.kovil-shell .btn-ghost {
+  background-color: transparent;
+  color: var(--ink);
+  border-color: transparent;
+}
+
+.kovil-shell .btn-ghost:hover:not(:disabled) {
+  background-color: var(--surface-2);
+}
+
+.kovil-shell .btn-danger {
+  background-color: var(--danger);
+  color: var(--on-danger);
+  border-color: var(--danger);
+}
+
+.kovil-shell .btn-danger-outline {
+  background-color: transparent;
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.kovil-shell .btn-danger-outline:hover:not(:disabled) {
+  background-color: var(--danger-bg);
+}
+
+.kovil-shell .text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  background: transparent;
+  border: 0;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.kovil-shell .text-link:hover {
+  color: var(--primary-hover);
+}
+
+/* ---- Status Pills & Badges ---- */
+.kovil-shell .status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.15;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.kovil-shell .status-pill-success {
+  background-color: var(--success-bg);
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 32%, transparent);
+}
+
+.kovil-shell .status-pill-warning {
+  background-color: var(--warning-bg);
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+}
+
+.kovil-shell .status-pill-danger {
+  background-color: var(--danger-bg);
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+}
+
+.kovil-shell .status-pill-primary {
+  background-color: var(--accent-soft);
+  color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 28%, transparent);
+}
+
+.kovil-shell .status-pill-neutral {
+  background-color: var(--surface-2);
+  color: var(--muted);
+  border-color: var(--border);
+}
+
+/* ---- Language Toggle (44x44 Targets) ---- */
+.kovil-shell .lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 9999px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.kovil-shell .lang-option {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.kovil-shell .lang-option[aria-pressed='true'] {
+  background-color: var(--primary);
+  color: var(--on-primary);
+}
+
+/* ---- Darshan Badge, Festival Date & Arch Niche ---- */
+.kovil-shell .darshan-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  background-color: var(--accent-soft);
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.kovil-shell .festival-date {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  padding: 8px 10px;
+  border-radius: 14px 6px 14px 6px;
+  background-color: var(--accent-soft);
+  border: 1px solid var(--border-strong);
+  color: var(--primary);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.kovil-shell .arch-niche {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 76px;
+  border-radius: 34px 34px 10px 10px;
+  background-color: var(--accent-soft);
+  border: 1px solid var(--border-strong);
+  color: var(--primary);
+  flex-shrink: 0;
+}
+
+.kovil-shell .arch-niche-sm {
+  width: 48px;
+  height: 56px;
+  border-radius: 26px 26px 8px 8px;
+}
+
+.kovil-shell .arch-niche-xs {
+  width: 36px;
+  height: 42px;
+  border-radius: 20px 20px 6px 6px;
+}
+
+.kovil-shell .step-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  background-color: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+/* ---- Booking Stepper, Chips, Slots & Forms ---- */
+.kovil-shell .stepper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.kovil-shell .date-chip {
+  min-height: 56px;
+  min-width: 68px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--ink);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.kovil-shell .date-chip[aria-pressed='true'],
+.kovil-shell .date-chip.selected {
+  background-color: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.kovil-shell .slot-button {
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.kovil-shell .slot-button[aria-pressed='true'],
+.kovil-shell .slot-button.selected {
+  border-color: var(--primary);
+  background-color: var(--accent-soft);
+  color: var(--primary);
+}
+
+.kovil-shell .slot-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.kovil-shell .field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+
+.kovil-shell .field-required {
+  color: var(--danger);
+}
+
+.kovil-shell .field-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  transition: border-color 160ms ease;
+}
+
+.kovil-shell .field-input::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+}
+
+.kovil-shell .field-input:hover {
+  border-color: var(--primary);
+}
+
+.kovil-shell .field-hint {
+  margin-top: 4px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.kovil-shell .field-error {
+  margin-top: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.kovil-shell .phone-field {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background-color: var(--surface);
+  overflow: hidden;
+}
+
+.kovil-shell .phone-prefix {
+  min-height: 48px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  background-color: var(--surface-2);
+  color: var(--muted);
+  border-right: 1px solid var(--border);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.kovil-shell .phone-input {
+  flex: 1;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Notices, State Panels & Skeleton ---- */
+.kovil-shell .inline-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background-color: var(--surface-2);
+  color: var(--ink);
+  font-size: 0.92rem;
+}
+
+.kovil-shell .inline-notice-warning {
+  background-color: var(--warning-bg);
+  border-color: color-mix(in srgb, var(--warning) 40%, transparent);
+  color: var(--warning);
+}
+
+.kovil-shell .inline-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--danger) 42%, transparent);
+  background-color: var(--danger-bg);
+  color: var(--danger);
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
+.kovil-shell .state-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 36px 24px;
+  border-radius: 22px 8px 22px 8px;
+  border: 1px dashed var(--border-strong);
+  background-color: var(--surface);
+}
+
+.kovil-shell .state-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 70px;
+  border-radius: 32px 32px 10px 10px;
+  background-color: var(--accent-soft);
+  border: 1px solid var(--border-strong);
+  color: var(--primary);
+}
+
+.kovil-shell .skeleton {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    var(--surface-2) 25%,
+    color-mix(in srgb, var(--surface) 72%, var(--accent-soft)) 50%,
+    var(--surface-2) 75%
+  );
+  background-size: 200% 100%;
+  animation: kovilShimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes kovilShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ---- Native <dialog> Modal ---- */
+.kovil-shell dialog.modal {
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 22px 8px 22px 8px;
+  background-color: var(--surface);
+  color: var(--ink);
+  width: min(calc(100vw - 32px), 460px);
+  max-height: calc(100vh - 40px);
+  box-shadow: var(--shadow-card-hover);
+  margin: auto;
+}
+
+.kovil-shell dialog.modal::backdrop {
+  background-color: var(--backdrop-color);
+  backdrop-filter: blur(4px);
+}
+
+.kovil-shell .modal-body {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.kovil-shell .modal-icon {
+  width: 50px;
+  height: 58px;
+  border-radius: 26px 26px 8px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--accent-soft);
+  border: 1px solid var(--border-strong);
+  color: var(--primary);
+}
+
+/* ---- Settings Fieldsets, Choice Cards & Switch ---- */
+.kovil-shell .setting-fieldset {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px;
+  background-color: var(--surface);
+}
+
+.kovil-shell .choice-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 560px) {
+  .kovil-shell .choice-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.kovil-shell .choice-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.kovil-shell .choice-card[aria-pressed='true'],
+.kovil-shell .choice-card.selected {
+  border-color: var(--primary);
+  background-color: var(--accent-soft);
+}
+
+.kovil-shell .switch[role='switch'] {
+  position: relative;
+  width: 52px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.kovil-shell .switch[role='switch']::before {
+  content: '';
+  width: 52px;
+  height: 30px;
+  border-radius: 9999px;
+  background-color: var(--border-strong);
+  border: 1px solid var(--border-strong);
+  transition: background-color 180ms ease;
+}
+
+.kovil-shell .switch[role='switch']::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background-color: #fff8e7;
+  transition: transform 180ms ease;
+}
+
+.kovil-shell .switch[role='switch'][aria-checked='true']::before {
+  background-color: var(--primary);
+  border-color: var(--primary);
+}
+
+.kovil-shell .switch[role='switch'][aria-checked='true']::after {
+  transform: translateX(22px);
+}
+
+/* ---- Ticket / Receipt Frame ---- */
+.kovil-shell .kovil-ticket {
+  background-color: var(--surface);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 22px 8px 22px 8px;
+  padding: 24px;
+  box-shadow: var(--shadow-card);
+}
+
+/* ---- Reduced Motion (Strictly Scoped) ---- */
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme='sandal'],
+  html[data-theme='night'] {
+    scroll-behavior: auto;
+  }
+
+  .kovil-shell,
+  .kovil-shell *,
+  .kovil-shell *::before,
+  .kovil-shell *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .kovil-shell .skeleton {
+    animation: none !important;
+  }
+
+  .kovil-shell details[open] .faq-plus {
+    transform: none !important;
+  }
+
+  .kovil-shell .temple-card:hover,
+  .kovil-shell .btn:hover {
+    transform: none !important;
+  }
+}
+
+/* ---- Print Styles (Strictly Scoped to .kovil-shell / .kovil-ticket) ---- */
+@media print {
+  html[data-theme='sandal'] body,
+  html[data-theme='night'] body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #1a1210 !important;
+  }
+
+  .kovil-shell {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #1a1210 !important;
+    min-height: auto !important;
+  }
+
+  .kovil-shell .app-sidebar,
+  .kovil-shell .app-header,
+  .kovil-shell .site-footer,
+  .kovil-shell .skip-link,
+  .kovil-shell .no-print {
+    display: none !important;
+  }
+
+  .kovil-shell .kovil-body {
+    margin-left: 0 !important;
+  }
+
+  .kovil-shell .page-shell {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  .kovil-shell .kovil-ticket,
+  .kovil-shell .kovil-ticket-print {
+    background: #ffffff !important;
+    color: #1a1210 !important;
+    border: 1.5px solid #7a0c1e !important;
+    border-radius: 10px !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
