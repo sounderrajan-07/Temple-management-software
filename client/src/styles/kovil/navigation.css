@@ -56,6 +56,12 @@
   transition: color 180ms ease, background-color 180ms ease;
 }
 
+@media (max-width: 359px) {
+  .kovil-shell .sidebar-link {
+    font-size: 0.54rem;
+  }
+}
+
 .kovil-shell .sidebar-link:hover {
   color: var(--ink);
   background-color: var(--surface-2);

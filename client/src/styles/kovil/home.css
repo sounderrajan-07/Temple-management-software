@@ -1,0 +1,728 @@
+/* Kovil Seva Design System — Scoped 7-Section Home Marketing Layout */
+
+/* ---- Optional Header Theme Toggle (>=768px so 360px header stays roomy) ---- */
+.kovil-shell .home-header-theme-toggle {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .home-header-theme-toggle {
+    display: inline-flex;
+  }
+}
+
+/* ---- Platform / Temple Notice Strip (Hairline, Zero Shadow) ---- */
+.kovil-shell .home-notice-strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background-color: var(--accent-soft);
+  color: var(--ink);
+  font-size: 0.92rem;
+  line-height: 1.45;
+  margin-bottom: 20px;
+}
+
+.kovil-shell .home-notice-strip-warning {
+  background-color: var(--warning-bg);
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 42%, transparent);
+}
+
+/* ---- Section 1: Hero ---- */
+.kovil-shell .home-hero {
+  padding-top: 12px;
+  padding-bottom: 40px;
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .home-hero {
+    padding-top: 20px;
+    padding-bottom: 56px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .home-hero {
+    padding-top: 28px;
+    padding-bottom: 68px;
+  }
+}
+
+.kovil-shell .home-hero-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 28px;
+  align-items: center;
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .home-hero-grid {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    gap: 44px;
+  }
+}
+
+.kovil-shell .home-hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.kovil-shell .home-hero-lead {
+  margin: 0;
+  color: var(--muted);
+  font-size: clamp(1rem, 1.4vw, 1.125rem);
+  line-height: 1.62;
+  max-width: 56ch;
+}
+
+.kovil-shell .home-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.kovil-shell .home-quick-tile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 300ms ease, background-color 300ms ease;
+}
+
+.kovil-shell .home-quick-tile:hover,
+.kovil-shell .home-quick-tile:focus-visible {
+  border-color: var(--primary);
+  background-color: var(--surface-2);
+}
+
+.kovil-shell .home-quick-tile-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kovil-shell .home-quick-tile-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--primary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.kovil-shell .home-quick-tile-meta {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: break-word;
+}
+
+.kovil-shell .home-quick-tile-sub {
+  font-size: 0.8rem;
+  color: var(--muted);
+  overflow-wrap: break-word;
+}
+
+.kovil-shell .home-assurance-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.kovil-shell .home-assurance-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.kovil-shell .home-assurance-item svg {
+  color: var(--primary);
+  flex-shrink: 0;
+}
+
+.kovil-shell .hero-art-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 24px 20px;
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .hero-art-panel {
+    padding: 32px 28px;
+  }
+}
+
+.kovil-shell .hero-location-plaque {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 180, 0, 0.42);
+  background-color: rgba(36, 2, 8, 0.55);
+  color: #fff8e7;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-align: center;
+  max-width: 100%;
+}
+
+.kovil-shell .hero-art-svg {
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  display: block;
+}
+
+.kovil-shell .hero-art-caption {
+  margin: 0;
+  color: #ffe8c2;
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+/* ---- Section Headings & Dividers ---- */
+.kovil-shell .home-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 24px;
+}
+
+.kovil-shell .home-section-lead {
+  margin: 8px 0 0;
+  color: var(--muted);
+  max-width: 60ch;
+  font-size: 0.98rem;
+}
+
+.kovil-shell .home-section-divider {
+  border-top: 1px solid var(--border);
+}
+
+/* ---- Section 2: #today (Darshan + Panchangam + Festival + Announcements) ---- */
+.kovil-shell .home-panchangam-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 20px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: var(--surface);
+}
+
+.kovil-shell .home-panchangam-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 8px;
+  border-left: 2px solid var(--accent);
+}
+
+.kovil-shell .home-panchangam-label {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.kovil-shell .home-panchangam-val {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.kovil-shell .home-today-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  align-items: stretch;
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .home-today-grid {
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
+    gap: 24px;
+  }
+}
+
+.kovil-shell .home-darshan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.kovil-shell .home-darshan-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.kovil-shell .home-timings-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kovil-shell .home-timing-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: var(--surface-2);
+}
+
+.kovil-shell .home-timing-label {
+  font-weight: 600;
+  color: var(--ink);
+  font-size: 0.94rem;
+}
+
+.kovil-shell .home-timing-range {
+  font-weight: 600;
+  color: var(--primary);
+  font-size: 0.94rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.kovil-shell .home-darshan-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.kovil-shell .home-darshan-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kovil-shell .home-darshan-meta-key {
+  font-size: 0.76rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+}
+
+.kovil-shell .home-darshan-meta-val {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.kovil-shell .home-advisory {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: var(--bg);
+  color: var(--muted);
+  font-size: 0.88rem;
+  margin: 0;
+}
+
+.kovil-shell .home-festival-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px;
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .home-festival-panel {
+    padding: 28px;
+  }
+}
+
+.kovil-shell .home-festival-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.kovil-shell .home-festival-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  background-color: rgba(255, 180, 0, 0.2);
+  border: 1px solid rgba(255, 180, 0, 0.55);
+  color: #ffe8a3;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.kovil-shell .home-festival-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.3rem, 2vw, 1.65rem);
+  font-weight: 600;
+  line-height: 1.24;
+  color: #fff8e7;
+  margin: 0;
+}
+
+.kovil-shell .home-festival-desc {
+  margin: 0;
+  color: #f5e6cf;
+  font-size: 0.94rem;
+  line-height: 1.55;
+}
+
+.kovil-shell .home-festival-date-line {
+  margin: 0;
+  color: #ffd36b;
+  font-size: 0.88rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Hairline Announcements Bar ---- */
+.kovil-shell .home-announcements {
+  margin-top: 20px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: var(--surface);
+  overflow: hidden;
+}
+
+.kovil-shell .home-announcements-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.kovil-shell .home-announcements-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.kovil-shell .home-announcement-item {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kovil-shell .home-announcement-item:last-child {
+  border-bottom: 0;
+}
+
+.kovil-shell .home-announcement-title {
+  font-weight: 600;
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+
+.kovil-shell .home-announcement-body {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+/* ---- Section 3: Popular Sevas (1 -> 2 -> 3 Hairline Cards) ---- */
+.kovil-shell .home-sevas-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .home-sevas-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .kovil-shell .home-sevas-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.kovil-shell .home-seva-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+}
+
+.kovil-shell .home-seva-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kovil-shell .home-seva-cat {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--primary);
+  margin: 0;
+}
+
+.kovil-shell .home-seva-desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.55;
+  flex: 1;
+}
+
+.kovil-shell .home-seva-footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  margin-top: auto;
+}
+
+.kovil-shell .home-seva-price {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.kovil-shell .home-seva-duration {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Section 4: How It Works (1 -> 3) ---- */
+.kovil-shell .home-steps-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .home-steps-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+
+.kovil-shell .home-step-title {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 0;
+}
+
+.kovil-shell .home-step-body {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+/* ---- Section 5: Visit the Temple (1 -> 4) ---- */
+.kovil-shell .home-visit-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  align-items: stretch;
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .home-visit-grid {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 2.95fr);
+    gap: 24px;
+  }
+}
+
+.kovil-shell .home-visit-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.kovil-shell .home-visit-dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .home-visit-dl {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.kovil-shell .home-visit-dl dt {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.kovil-shell .home-visit-dl dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.92rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.kovil-shell .home-visit-dl .text-link {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+}
+
+/* ---- Section 6: FAQ (1 -> 4) ---- */
+.kovil-shell .home-faq-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .kovil-shell .home-faq-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+    gap: 32px;
+  }
+}
+
+/* ---- Section 7: Closing CTA ---- */
+@media (min-width: 768px) {
+  .kovil-shell .home-closing-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 28px;
+  }
+}
+
+.kovil-shell .home-closing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+/* ---- Mobile Theme Bar (Visible <768px inside Visit/Closing) ---- */
+.kovil-shell .home-mobile-theme-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+@media (min-width: 768px) {
+  .kovil-shell .home-mobile-theme-row {
+    display: none;
+  }
+}
+
+/* ---- Enquiry Dialog Form ---- */
+.kovil-shell .home-enquiry-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.kovil-shell .home-enquiry-textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.kovil-shell .home-enquiry-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kovil-shell .home-enquiry-close {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 9999px;
+}
+
+/* ---- Loading Skeleton Layout ---- */
+.kovil-shell .home-skeleton-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding-block: 24px;
+}

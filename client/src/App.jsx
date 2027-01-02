@@ -44,6 +44,7 @@ const SupportTicketsPage = lazy(() => import('./pages/super-admin/SupportTickets
 const AuditLogsPage = lazy(() => import('./pages/super-admin/AuditLogsPage'));
 
 // Public & Mobile Pages
+const KovilHomePage = lazy(() => import('./pages/public/KovilHomePage'));
 const PublicWebsitePage = lazy(() => import('./pages/public/PublicWebsitePage'));
 const DevoteeMobilePage = lazy(() => import('./pages/public/DevoteeMobilePage'));
 const NotFoundPage = lazy(() => import('./pages/public/NotFoundPage'));
@@ -95,8 +96,11 @@ function AppRoutes() {
     <Suspense fallback={<RouteLoadingFallback />}>
       <Routes>
       <Route path="/" element={<RoleHomeRedirect />} />
-      <Route path="/website" element={<PublicWebsitePage />} />
-      <Route path="/website/:slug" element={<PublicWebsitePage />} />
+      <Route path="/website" element={<KovilHomePage />} />
+      <Route path="/website/:slug" element={<KovilHomePage />} />
+      <Route path="/t/:slug" element={<KovilHomePage />} />
+      <Route path="/website-legacy" element={<PublicWebsitePage />} />
+      <Route path="/website-legacy/:slug" element={<PublicWebsitePage />} />
       <Route path="/mobile" element={<DevoteeMobilePage />} />
       {import.meta.env.DEV && KovilPreviewPage && (
         <Route path="/__kovil-preview" element={<KovilPreviewPage />} />
