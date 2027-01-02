@@ -41,7 +41,7 @@ export function AnimatedNumber({ value, formatter }) {
 
 export function SkeletonCard({ rows = 3 }) {
   return (
-    <div className="rounded-md border border-outline-variant bg-surface-container-lowest p-4 flex flex-col gap-3">
+    <div className="portal-card p-4 flex flex-col gap-3">
       <div className="h-4 w-1/3 rounded skeleton-shimmer" />
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} className="h-8 w-full rounded skeleton-shimmer" />
@@ -59,7 +59,7 @@ export function EmptyState({
   icon = 'temple_hindu',
 }) {
   return (
-    <div className="p-8 text-center flex flex-col items-center gap-3 bg-surface-container-low/50 rounded-md border border-dashed border-outline">
+    <div className="p-8 text-center flex flex-col items-center gap-3 bg-surface-container-low/60 rounded-[22px_8px_22px_8px] border border-dashed border-outline">
       <div className="w-14 h-14 rounded-full bg-primary-container text-primary flex items-center justify-center shadow-sm">
         <span className="material-symbols-outlined text-[28px]">{icon}</span>
       </div>
@@ -108,7 +108,7 @@ export function PageHeader({
 
 export function ChartCard({ title, subtitle, action, children, empty, emptyMessage = 'No data available for this period.', className = '' }) {
   return (
-    <section className={`bg-surface border border-border rounded-md shadow-card p-5 flex flex-col gap-3.5 ${className}`}>
+    <section className={`portal-card p-5 flex flex-col gap-3.5 ${className}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 className="font-display text-title-lg text-text-primary leading-snug">{title}</h2>
@@ -129,7 +129,7 @@ export function ChartCard({ title, subtitle, action, children, empty, emptyMessa
 
 export function FilterBar({ children, className = '' }) {
   return (
-    <div className={`p-3.5 sm:p-4 rounded-md bg-surface-sandstone/60 border border-border flex flex-wrap items-center gap-2.5 ${className}`}>
+    <div className={`p-3.5 sm:p-4 rounded-[16px_8px_16px_8px] bg-surface-sandstone/70 border border-border flex flex-wrap items-center gap-2.5 ${className}`}>
       {children}
     </div>
   );
@@ -153,7 +153,7 @@ export function SupportGrantBanner({
           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">support_agent</span>
           Support Grant Impersonation
         </span>
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-pill bg-status-review text-on-dark font-label text-label-sm font-semibold">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-pill bg-status-review text-on-status-review font-label text-label-sm font-semibold">
           <span className="material-symbols-outlined text-[14px]" aria-hidden="true">lock</span>
           Finance Locked
         </span>
@@ -176,13 +176,13 @@ export function SupportGrantBanner({
         )}
       </div>
       <div className="flex items-center gap-2">
-        <span className="hidden xl:inline text-label-sm text-status-review/85">
+        <span className="hidden xl:inline text-label-sm text-status-review/90">
           Actions are audit-logged; finance mutations remain blocked.
         </span>
         <button
           type="button"
           onClick={onExit}
-          className="px-3.5 py-1.5 rounded-pill bg-status-review text-on-dark font-label text-label-sm font-semibold hover:opacity-90 transition-opacity shrink-0"
+          className="min-h-[44px] px-4 py-1.5 rounded-pill bg-status-review text-on-status-review font-label text-label-sm font-semibold hover:opacity-90 transition-opacity shrink-0"
         >
           Exit Support Session
         </button>
@@ -208,10 +208,10 @@ export function PanchangamCard({ panchangam, compact = false }) {
     );
   }
   return (
-    <div className="rounded-md border border-border bg-surface-sandstone/55 p-4 sm:p-5 shadow-card">
+    <div className="portal-card p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
         <div className="flex items-center gap-2.5">
-          <span className="w-9 h-9 rounded-md bg-sacred-gold/20 border border-sacred-gold/40 text-charcoal flex items-center justify-center shrink-0">
+          <span className="w-9 h-9 rounded-md bg-sacred-gold/20 border border-sacred-gold/40 text-text-primary flex items-center justify-center shrink-0">
             <span className="material-symbols-outlined text-[19px]" aria-hidden="true">wb_twilight</span>
           </span>
           <div>
@@ -255,9 +255,9 @@ const BUTTON_VARIANTS = {
 };
 
 const BUTTON_SIZES = {
-  sm: 'px-3 py-1.5 text-label-md min-h-[44px] sm:min-h-[34px]',
-  md: 'px-4 py-2 text-label-md min-h-[44px] sm:min-h-[40px]',
-  lg: 'px-5 py-2.5 text-label-lg min-h-[44px]',
+  sm: 'px-3.5 py-1.5 text-label-md min-h-[44px]',
+  md: 'px-4 py-2 text-label-md min-h-[44px]',
+  lg: 'px-5 py-2.5 text-label-lg min-h-[48px]',
   touch: 'px-4 py-3 text-label-lg min-h-[48px]',
 };
 
@@ -341,9 +341,9 @@ export function KpiCard({
 
   const content = (
     <div
-      className={`h-full min-h-[132px] rounded-md border p-4 shadow-card transition-[box-shadow,border-color] flex flex-col justify-between gap-2.5 ${
+      className={`h-full min-h-[132px] rounded-[22px_8px_22px_8px] border p-4 shadow-card transition-[box-shadow,border-color] flex flex-col justify-between gap-2.5 ${
         accentStyles[accent] || accentStyles.default
-      } ${to || onClick ? 'hover:shadow-card-hover hover:border-primary/40 cursor-pointer' : ''}`}
+      } ${to || onClick ? 'portal-card-interactive hover:shadow-card-hover hover:border-primary/45 cursor-pointer' : ''}`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-start gap-1.5 min-w-0 flex-1">
@@ -369,7 +369,7 @@ export function KpiCard({
               {showInfo && (
                 <span
                   role="tooltip"
-                  className="absolute left-0 top-6 z-30 w-56 p-2.5 rounded-sm bg-charcoal text-white text-label-sm font-normal shadow-popover leading-snug"
+                  className="absolute left-0 top-6 z-30 w-56 p-2.5 rounded-sm bg-charcoal text-on-dark border border-border text-label-sm font-normal shadow-popover leading-snug"
                 >
                   {info}
                 </span>
@@ -726,7 +726,7 @@ export function Modal({ open, onClose, title, children, footer, maxWidth = 'max-
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 portal-overlay-backdrop flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -735,11 +735,11 @@ export function Modal({ open, onClose, title, children, footer, maxWidth = 'max-
       <div
         ref={panelRef}
         tabIndex={-1}
-        className={`bg-surface-container-lowest border border-outline-variant rounded-lg shadow-popover w-full ${maxWidth} overflow-hidden flex flex-col max-h-[90vh] outline-none`}
+        className={`portal-modal-panel w-full ${maxWidth} overflow-hidden flex flex-col max-h-[90vh] outline-none`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-4 border-b border-outline-variant flex items-center justify-between gap-3">
-          <h3 id={titleId} className="font-title text-title-lg text-on-surface">{title}</h3>
+          <h3 id={titleId} className="font-display text-title-lg text-on-surface">{title}</h3>
           <button
             type="button"
             onClick={onClose}
@@ -763,7 +763,7 @@ export function Drawer({ open, onClose, title, children, footer }) {
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/45 flex justify-end"
+      className="fixed inset-0 z-50 portal-overlay-backdrop flex justify-end"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -772,7 +772,7 @@ export function Drawer({ open, onClose, title, children, footer }) {
       <div
         ref={panelRef}
         tabIndex={-1}
-        className="bg-surface-container-lowest border-l border-outline-variant shadow-popover w-full max-w-md h-full flex flex-col outline-none"
+        className="bg-surface border-l border-outline shadow-popover w-full max-w-md h-full flex flex-col outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-4 border-b border-outline-variant flex items-center justify-between gap-3">

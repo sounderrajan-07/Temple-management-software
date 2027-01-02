@@ -3,6 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 import { useDensity } from '../context/DensityContext';
+import { useKovilTheme } from '../context/KovilThemeContext';
 import { api } from '../api';
 import { SupportGrantBanner } from './ui';
 
@@ -55,6 +56,7 @@ export default function PortalLayout({ children, darshan }) {
   const { user, login, logout, exitImpersonation } = useAuth();
   const { lang, setLang, t } = useI18n();
   const { density, toggleDensity } = useDensity();
+  const { theme, toggleTheme, applyThemeToDocument } = useKovilTheme();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try {
@@ -81,6 +83,7 @@ export default function PortalLayout({ children, darshan }) {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [notifTab, setNotifTab] = useState('alerts');
   const headerMenusRef = useRef(null);
+  const lastModalTriggerRef = useRef(null);
   const [notifData, setNotifData] = useState({ notifications: [], unreadCount: 0, prefs: null });
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [email, setEmail] = useState('');
@@ -119,10 +122,51 @@ export default function PortalLayout({ children, darshan }) {
     }
   }, [user, isSuper, location.pathname]);
 
-  // Portal defaults to Sacred Ivory theme
+  // Save whatever data-theme existed before mount and restore it verbatim on unmount.
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', 'sacred-ivory');
+    if (typeof document === 'undefined') return undefined;
+    const root = document.documentElement;
+    const hadThemeAttr = root.hasAttribute('data-theme');
+    const prevTheme = root.getAttribute('data-theme');
+    return () => {
+      if (hadThemeAttr && prevTheme !== null) {
+        root.setAttribute('data-theme', prevTheme);
+      } else {
+        root.removeAttribute('data-theme');
+      }
+    };
   }, []);
+
+  // Apply Kovil Seva Sandal / Temple Night theme strictly while PortalLayout is mounted.
+  useEffect(() => {
+    applyThemeToDocument(theme);
+  }, [theme, applyThemeToDocument]);
+
+  function openSearchWithFocus() {
+    lastModalTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSearchOpen(true);
+  }
+
+  function closeSearchWithFocus() {
+    setSearchOpen(false);
+    requestAnimationFrame(() => {
+      lastModalTriggerRef.current?.focus?.();
+      lastModalTriggerRef.current = null;
+    });
+  }
+
+  function openAuthWithFocus() {
+    lastModalTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setShowAuthModal(true);
+  }
+
+  function closeAuthWithFocus() {
+    setShowAuthModal(false);
+    requestAnimationFrame(() => {
+      lastModalTriggerRef.current?.focus?.();
+      lastModalTriggerRef.current = null;
+    });
+  }
 
   // Live countdown for active Support Grant impersonation sessions
   useEffect(() => {
@@ -137,13 +181,21 @@ export default function PortalLayout({ children, darshan }) {
     function onKeyDown(e) {
       if (!isSuper && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        lastModalTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setSearchOpen(true);
       } else if (e.key === 'Escape') {
+        const hadModal = searchOpen || showAuthModal;
         setSearchOpen(false);
         setShowQuickActions(false);
         setShowNotifs(false);
         setShowProfileMenu(false);
         setShowAuthModal(false);
+        if (hadModal) {
+          requestAnimationFrame(() => {
+            lastModalTriggerRef.current?.focus?.();
+            lastModalTriggerRef.current = null;
+          });
+        }
       }
     }
     function onPointerDown(e) {
@@ -159,7 +211,7 @@ export default function PortalLayout({ children, darshan }) {
       window.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('mousedown', onPointerDown);
     };
-  }, [isSuper]);
+  }, [isSuper, searchOpen, showAuthModal]);
 
   // Fetch debounced global search results
   useEffect(() => {
@@ -368,11 +420,43 @@ export default function PortalLayout({ children, darshan }) {
 
   if (!canAccessPortal) {
     return (
-      <div className="min-h-screen bg-canvas text-ink flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-surface border border-outline-variant rounded-lg p-7 shadow-card flex flex-col gap-4">
+      <div className="kovil-portal min-h-screen bg-canvas text-ink flex flex-col items-center justify-center p-4 relative">
+        <div className="w-full max-w-md flex justify-end items-center gap-2 mb-3">
+          <div className="inline-flex items-center rounded-pill border border-border bg-surface p-0.5 text-label-sm font-label" role="group" aria-label={t('header.language')}>
+            <button
+              type="button"
+              onClick={() => setLang('en')}
+              aria-pressed={lang === 'en'}
+              className={`min-h-[44px] min-w-[44px] px-2.5 rounded-pill transition-colors ${lang === 'en' ? 'bg-primary text-on-primary font-semibold' : 'text-text-secondary hover:text-text-primary'}`}
+            >
+              EN
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang('ta')}
+              aria-pressed={lang === 'ta'}
+              className={`min-h-[44px] min-w-[44px] px-2.5 rounded-pill transition-colors ${lang === 'ta' ? 'bg-primary text-on-primary font-semibold' : 'text-text-secondary hover:text-text-primary'}`}
+            >
+              தமிழ்
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'night' ? 'Switch to Sandal theme' : 'Switch to Temple Night theme'}
+            aria-pressed={theme === 'night'}
+            title={theme === 'night' ? 'Sandal theme' : 'Temple Night theme'}
+            className="w-11 h-11 inline-flex items-center justify-center rounded-pill border border-border bg-surface text-text-primary hover:border-outline transition-colors"
+          >
+            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+              {theme === 'night' ? 'light_mode' : 'dark_mode'}
+            </span>
+          </button>
+        </div>
+        <div className="max-w-md w-full portal-card p-7 flex flex-col gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-md bg-primary flex items-center justify-center text-accent shadow-sm">
-              <span className="material-symbols-outlined text-[24px]">temple_hindu</span>
+            <div className="w-11 h-11 rounded-md portal-sidebar-logo flex items-center justify-center shadow-sm shrink-0">
+              <span className="material-symbols-outlined text-[24px]" aria-hidden="true">temple_hindu</span>
             </div>
             <div>
               <p className="font-serif text-subheading-accent text-accent-text">Sacred stewardship</p>
@@ -404,7 +488,7 @@ export default function PortalLayout({ children, darshan }) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your email"
-                className="w-full px-3 py-2 rounded-sm border border-outline bg-surface text-ink"
+                className="w-full min-h-[44px] px-3 py-2 rounded-sm border border-outline bg-surface text-ink"
                 required
               />
             </div>
@@ -417,7 +501,7 @@ export default function PortalLayout({ children, darshan }) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter your password"
-                className="w-full px-3 py-2 rounded-sm border border-outline bg-surface text-ink"
+                className="w-full min-h-[44px] px-3 py-2 rounded-sm border border-outline bg-surface text-ink"
                 required
               />
             </div>
@@ -433,14 +517,14 @@ export default function PortalLayout({ children, darshan }) {
                   placeholder="6-digit TOTP"
                   value={totpCode}
                   onChange={(e) => setTotpCode(e.target.value)}
-                  className="w-full px-3 py-2 rounded-sm border border-outline font-mono bg-surface text-ink"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-sm border border-outline font-mono bg-surface text-ink"
                   required
                 />
               </div>
             )}
             <button
               type="submit"
-              className="mt-1 py-2.5 rounded-pill bg-accent-cta text-on-dark font-label text-label-lg hover:bg-primary-hover transition-colors"
+              className="mt-1 min-h-[48px] py-2.5 rounded-pill bg-accent-cta text-on-primary font-label text-label-lg hover:bg-primary-hover transition-colors"
             >
               Sign In
             </button>
@@ -471,42 +555,42 @@ export default function PortalLayout({ children, darshan }) {
                 <button
                   type="button"
                   onClick={() => quickSwitch('admin@kapaleeshwarar.org', '/admin/overview')}
-                  className="min-h-[44px] sm:min-h-0 inline-flex items-center px-3 py-1 rounded-pill bg-primary-container text-on-primary-container text-label-sm hover:bg-primary/10 transition-colors"
+                  className="min-h-[44px] inline-flex items-center px-3 py-1 rounded-pill bg-primary-container text-on-primary-container text-label-sm hover:opacity-90 transition-opacity"
                 >
                   Temple Admin
                 </button>
                 <button
                   type="button"
                   onClick={() => quickSwitch('counter@kapaleeshwarar.org', '/admin/counter-home')}
-                  className="min-h-[44px] sm:min-h-0 inline-flex items-center px-3 py-1 rounded-pill bg-primary-container text-on-primary-container text-label-sm hover:bg-primary/10 transition-colors"
+                  className="min-h-[44px] inline-flex items-center px-3 py-1 rounded-pill bg-primary-container text-on-primary-container text-label-sm hover:opacity-90 transition-opacity"
                 >
                   Counter
                 </button>
                 <button
                   type="button"
                   onClick={() => quickSwitch('priest@kapaleeshwarar.org', '/admin/priest-home')}
-                  className="min-h-[44px] sm:min-h-0 inline-flex items-center px-3 py-1 rounded-pill bg-primary-container text-on-primary-container text-label-sm hover:bg-primary/10 transition-colors"
+                  className="min-h-[44px] inline-flex items-center px-3 py-1 rounded-pill bg-primary-container text-on-primary-container text-label-sm hover:opacity-90 transition-opacity"
                 >
                   Priest
                 </button>
                 <button
                   type="button"
                   onClick={() => quickSwitch('finance@kapaleeshwarar.org', '/admin/accountant-home')}
-                  className="min-h-[44px] sm:min-h-0 inline-flex items-center px-3 py-1 rounded-pill bg-primary-container text-on-primary-container text-label-sm hover:bg-primary/10 transition-colors"
+                  className="min-h-[44px] inline-flex items-center px-3 py-1 rounded-pill bg-primary-container text-on-primary-container text-label-sm hover:opacity-90 transition-opacity"
                 >
                   Accountant
                 </button>
                 <button
                   type="button"
                   onClick={() => quickSwitch('superadmin@templeos.in', '/super/overview')}
-                  className="px-2.5 py-1 rounded-pill bg-secondary-container text-on-secondary-container text-label-sm hover:bg-secondary/20 transition-colors"
+                  className="min-h-[44px] inline-flex items-center px-3 py-1 rounded-pill bg-secondary-container text-on-secondary-container text-label-sm hover:opacity-90 transition-opacity"
                 >
                   Super Admin
                 </button>
                 <button
                   type="button"
                   onClick={() => quickSwitch('devotee@templeos.in', '/website')}
-                  className="px-2.5 py-1 rounded-pill bg-tertiary-container text-on-tertiary-container text-label-sm hover:bg-tertiary/20 transition-colors"
+                  className="min-h-[44px] inline-flex items-center px-3 py-1 rounded-pill bg-tertiary-container text-on-tertiary-container text-label-sm hover:opacity-90 transition-opacity"
                 >
                   Devotee
                 </button>
@@ -519,10 +603,10 @@ export default function PortalLayout({ children, darshan }) {
   }
 
   return (
-    <div className="min-h-screen flex bg-canvas text-ink">
+    <div className="kovil-portal min-h-screen flex bg-canvas text-ink">
       <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-pill focus:bg-primary focus:text-on-dark focus:shadow-popover"
+        href="#portal-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:min-h-[44px] focus:inline-flex focus:items-center focus:rounded-pill focus:bg-primary focus:text-on-primary focus:shadow-popover"
       >
         Skip to main content
       </a>
@@ -531,28 +615,28 @@ export default function PortalLayout({ children, darshan }) {
       {sidebarOpen && (
         <div
           aria-hidden="true"
-          className="fixed inset-0 bg-black/40 z-30 lg:hidden"
+          className="fixed inset-0 portal-overlay-backdrop z-30 lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
-      {/* Left Sidebar — fixed Burgundy rail with Golden Yellow active indicator */}
+      {/* Left Sidebar — Kovil Seva deep maroon / espresso-maroon rail with gold left-edge active bar */}
       <aside
-        className={`fixed lg:sticky lg:top-0 lg:h-screen inset-y-0 left-0 z-40 shrink-0 bg-primary text-on-dark border-r border-white/10 flex flex-col justify-between transition-[width,transform] duration-200 ${
+        className={`portal-sidebar fixed lg:sticky lg:top-0 lg:h-screen inset-y-0 left-0 z-40 shrink-0 flex flex-col justify-between transition-[width,transform,visibility] duration-200 ${
           sidebarCollapsed ? 'w-64 lg:w-[76px]' : 'w-64 lg:w-[244px]'
-        } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
+        } ${sidebarOpen ? 'translate-x-0 visible' : '-translate-x-full invisible lg:visible lg:translate-x-0'}`}
       >
         <div className="overflow-y-auto flex-1">
           <div
             className={`border-b border-white/10 ${
               sidebarCollapsed
                 ? 'px-2 py-2 flex flex-col items-center gap-1.5'
-                : 'h-16 px-4 flex items-center justify-between gap-2'
+                : 'min-h-16 px-4 py-2 flex items-center justify-between gap-2'
             }`}
           >
             <div className={`flex items-center gap-3 min-w-0 ${sidebarCollapsed ? 'justify-center' : ''}`}>
-              <div className="w-9 h-9 rounded-md bg-accent text-primary flex items-center justify-center shrink-0 shadow-sm">
-                <span className="material-symbols-outlined text-[20px]">temple_hindu</span>
+              <div className="w-9 h-9 rounded-md portal-sidebar-logo flex items-center justify-center shrink-0 shadow-sm">
+                <span className="material-symbols-outlined text-[20px]" aria-hidden="true">temple_hindu</span>
               </div>
               {!sidebarCollapsed && (
                 <div className="min-w-0">
@@ -568,9 +652,9 @@ export default function PortalLayout({ children, darshan }) {
               onClick={toggleSidebarCollapse}
               title={sidebarCollapsed ? t('header.expand_sidebar') : t('header.collapse_sidebar')}
               aria-label={sidebarCollapsed ? t('header.expand_sidebar') : t('header.collapse_sidebar')}
-              className="hidden lg:inline-flex p-1.5 rounded-md text-on-dark-muted hover:bg-white/10 hover:text-on-dark shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="hidden lg:inline-flex min-w-[44px] min-h-[44px] items-center justify-center rounded-md text-on-dark-muted hover:bg-white/10 hover:text-on-dark shrink-0 transition-colors"
             >
-              <span className="material-symbols-outlined text-[18px]">
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                 {sidebarCollapsed ? 'left_panel_open' : 'left_panel_close'}
               </span>
             </button>
@@ -586,9 +670,9 @@ export default function PortalLayout({ children, darshan }) {
                     onClick={() => setSidebarOpen(false)}
                     title={sidebarCollapsed ? item.label : undefined}
                     className={({ isActive }) =>
-                      `relative flex items-center ${sidebarCollapsed ? 'lg:justify-center' : 'justify-between'} px-3 py-2.5 lg:py-1.5 min-h-[44px] lg:min-h-0 rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                      `relative flex items-center ${sidebarCollapsed ? 'lg:justify-center' : 'justify-between'} px-3 py-2 min-h-[44px] rounded-md transition-colors ${
                         isActive
-                          ? "bg-white/12 text-on-dark font-label font-semibold after:content-[''] after:absolute after:left-0 after:top-1/2 after:-translate-y-1/2 after:w-1 after:h-5 after:rounded-r-full after:bg-accent"
+                          ? 'portal-nav-active font-label'
                           : 'text-on-dark-muted hover:bg-white/10 hover:text-on-dark'
                       }`
                     }
@@ -597,7 +681,7 @@ export default function PortalLayout({ children, darshan }) {
                       <span className="flex items-center gap-3 min-w-0">
                         <span
                           aria-hidden="true"
-                          className={`material-symbols-outlined text-[18px] shrink-0 ${isActive ? 'material-symbols-filled text-accent' : ''}`}
+                          className={`material-symbols-outlined text-[18px] shrink-0 ${isActive ? 'material-symbols-filled text-sacred-gold' : ''}`}
                         >
                           {item.icon}
                         </span>
@@ -614,7 +698,7 @@ export default function PortalLayout({ children, darshan }) {
                 return (
                   <div key={grp.key} className={`flex flex-col gap-0.5 ${gIdx > 0 ? 'pt-1.5 border-t border-white/10' : ''}`}>
                     {!sidebarCollapsed && (
-                      <div className="px-3 pb-1 text-label-sm font-label font-semibold text-on-dark-muted/80">
+                      <div className="px-3 pb-1 text-label-sm font-label font-semibold text-on-dark-muted/85">
                         {t(grp.labelKey)}
                       </div>
                     )}
@@ -628,9 +712,9 @@ export default function PortalLayout({ children, darshan }) {
                           title={sidebarCollapsed ? label : undefined}
                           aria-label={sidebarCollapsed ? label : undefined}
                           className={({ isActive }) =>
-                            `relative flex items-center ${sidebarCollapsed ? 'lg:justify-center' : 'justify-between'} px-3 py-2.5 lg:py-1.5 min-h-[44px] lg:min-h-0 rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                            `relative flex items-center ${sidebarCollapsed ? 'lg:justify-center' : 'justify-between'} px-3 py-2 min-h-[44px] rounded-md transition-colors ${
                               isActive
-                                ? "bg-white/12 text-on-dark font-label font-semibold after:content-[''] after:absolute after:left-0 after:top-1/2 after:-translate-y-1/2 after:w-1 after:h-5 after:rounded-r-full after:bg-accent"
+                                ? 'portal-nav-active font-label'
                                 : 'text-on-dark-muted hover:bg-white/10 hover:text-on-dark'
                             }`
                           }
@@ -639,7 +723,7 @@ export default function PortalLayout({ children, darshan }) {
                             <span className="flex items-center gap-3 min-w-0">
                               <span
                                 aria-hidden="true"
-                                className={`material-symbols-outlined text-[19px] shrink-0 ${isActive ? 'material-symbols-filled text-accent' : ''}`}
+                                className={`material-symbols-outlined text-[19px] shrink-0 ${isActive ? 'material-symbols-filled text-sacred-gold' : ''}`}
                               >
                                 {item.icon}
                               </span>
@@ -665,33 +749,37 @@ export default function PortalLayout({ children, darshan }) {
               </div>
               <div className="grid grid-cols-1 gap-1.5 text-label-md">
                 <button
+                  type="button"
                   onClick={() => navigate('/admin/overview')}
-                  className={`text-left px-2.5 py-2.5 lg:py-1.5 min-h-[44px] lg:min-h-0 rounded-md flex items-center gap-2 transition-colors ${
-                    !isSuper ? 'bg-accent text-primary font-semibold' : 'text-on-dark-muted hover:bg-white/10 hover:text-on-dark'
+                  className={`text-left px-2.5 py-2 min-h-[44px] rounded-md flex items-center gap-2 transition-colors ${
+                    !isSuper ? 'portal-active-switcher font-semibold' : 'text-on-dark-muted hover:bg-white/10 hover:text-on-dark'
                   }`}
                 >
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">temple_hindu</span>
                   {t('portal.temple_admin')}
                 </button>
                 <button
+                  type="button"
                   onClick={() => navigate('/super/overview')}
-                  className={`text-left px-2.5 py-2.5 lg:py-1.5 min-h-[44px] lg:min-h-0 rounded-md flex items-center gap-2 transition-colors ${
-                    isSuper ? 'bg-accent text-primary font-semibold' : 'text-on-dark-muted hover:bg-white/10 hover:text-on-dark'
+                  className={`text-left px-2.5 py-2 min-h-[44px] rounded-md flex items-center gap-2 transition-colors ${
+                    isSuper ? 'portal-active-switcher font-semibold' : 'text-on-dark-muted hover:bg-white/10 hover:text-on-dark'
                   }`}
                 >
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">shield_person</span>
                   {t('portal.super_admin')}
                 </button>
                 <button
+                  type="button"
                   onClick={() => navigate('/website')}
-                  className="text-left px-2.5 py-2.5 lg:py-1.5 min-h-[44px] lg:min-h-0 rounded-md flex items-center gap-2 text-on-dark-muted hover:bg-white/10 hover:text-on-dark transition-colors"
+                  className="text-left px-2.5 py-2 min-h-[44px] rounded-md flex items-center gap-2 text-on-dark-muted hover:bg-white/10 hover:text-on-dark transition-colors"
                 >
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">public</span>
                   {t('portal.public_website')}
                 </button>
                 <button
+                  type="button"
                   onClick={() => navigate('/bookings')}
-                  className="text-left px-2.5 py-2.5 lg:py-1.5 min-h-[44px] lg:min-h-0 rounded-md flex items-center gap-2 text-on-dark-muted hover:bg-white/10 hover:text-on-dark transition-colors"
+                  className="text-left px-2.5 py-2 min-h-[44px] rounded-md flex items-center gap-2 text-on-dark-muted hover:bg-white/10 hover:text-on-dark transition-colors"
                 >
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">smartphone</span>
                   {t('portal.devotee_mobile')}
@@ -699,21 +787,41 @@ export default function PortalLayout({ children, darshan }) {
               </div>
             </div>
           )}
+
+          {/* Mobile Drawer Language Switcher (<640px) */}
+          <div className="sm:hidden mx-3 mb-3 pt-2 border-t border-white/10 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setLang('en')}
+              aria-pressed={lang === 'en'}
+              className={`flex-1 min-h-[44px] rounded-pill text-label-sm font-label transition-colors ${lang === 'en' ? 'portal-active-switcher font-semibold' : 'text-on-dark-muted border border-white/15 hover:bg-white/10'}`}
+            >
+              EN
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang('ta')}
+              aria-pressed={lang === 'ta'}
+              className={`flex-1 min-h-[44px] rounded-pill text-label-sm font-label transition-colors ${lang === 'ta' ? 'portal-active-switcher font-semibold' : 'text-on-dark-muted border border-white/15 hover:bg-white/10'}`}
+            >
+              தமிழ்
+            </button>
+          </div>
         </div>
 
         {!sidebarCollapsed ? (
-          <div className="px-4 pt-3.5 pb-5 border-t border-white/10 bg-primary-hover/40">
+          <div className="portal-sidebar-footer px-4 pt-3.5 pb-5">
             <div className="text-label-sm font-label text-on-dark-muted">Timezone &amp; Currency</div>
             <div className="text-label-md font-label text-on-dark mt-0.5 tabular-nums">IST (UTC+5:30) • ₹ INR</div>
           </div>
         ) : (
-          <div className="px-2 pt-3 pb-5 border-t border-white/10 flex justify-center">
+          <div className="portal-sidebar-footer px-2 pt-3 pb-5 flex justify-center">
             <button
               type="button"
               onClick={() => navigate(isSuper ? '/super/settings' : '/admin/settings')}
               title="Settings"
               aria-label="Settings"
-              className="w-9 h-9 rounded-md text-on-dark-muted hover:bg-white/10 hover:text-on-dark flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="w-11 h-11 rounded-md text-on-dark-muted hover:bg-white/10 hover:text-on-dark flex items-center justify-center transition-colors"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
             </button>
@@ -723,7 +831,7 @@ export default function PortalLayout({ children, darshan }) {
 
       {/* Main Workspace */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-16 bg-surface/95 backdrop-blur border-b border-border px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sticky top-0 z-20">
+        <header className="portal-header min-h-16 px-3 sm:px-6 lg:px-8 py-1.5 flex items-center justify-between gap-2 sticky top-0 z-20">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <button
               onClick={() => setSidebarOpen(true)}
@@ -753,14 +861,14 @@ export default function PortalLayout({ children, darshan }) {
             {!isSuper && user && (
               <button
                 type="button"
-                onClick={() => setSearchOpen(true)}
+                onClick={openSearchWithFocus}
                 aria-label="Global Search (Ctrl+K)"
-                className="h-11 w-11 lg:h-9 lg:w-auto inline-flex items-center justify-center lg:justify-start gap-2 px-0 lg:px-3 rounded-pill border border-border bg-canvas text-label-md text-text-secondary hover:border-outline hover:text-text-primary shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center lg:justify-start gap-2 px-0 lg:px-3 rounded-pill border border-border bg-surface text-label-md text-text-secondary hover:border-outline hover:text-text-primary shrink-0 transition-colors"
                 title="Global Search (Ctrl+K)"
               >
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">search</span>
                 <span className="hidden 2xl:inline truncate max-w-[120px]">{t('common.search')}…</span>
-                <kbd className="hidden 2xl:inline px-1.5 py-0.5 text-[10px] font-mono bg-surface border border-border rounded">
+                <kbd className="hidden 2xl:inline px-1.5 py-0.5 text-[10px] font-mono bg-surface-sandstone border border-border rounded">
                   Ctrl+K
                 </kbd>
               </button>
@@ -779,7 +887,7 @@ export default function PortalLayout({ children, darshan }) {
                     setShowNotifs(false);
                     setShowProfileMenu(false);
                   }}
-                  className="h-11 w-11 sm:w-auto sm:h-9 inline-flex items-center justify-center gap-1.5 px-0 sm:px-3.5 rounded-pill bg-accent-cta text-on-dark font-label text-label-md font-semibold hover:bg-primary-hover shadow-sm shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                  className="min-h-[44px] min-w-[44px] sm:w-auto inline-flex items-center justify-center gap-1.5 px-0 sm:px-3.5 rounded-pill bg-accent-cta text-on-primary font-label text-label-md font-semibold hover:bg-primary-hover shadow-sm shrink-0 transition-colors"
                 >
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">bolt</span>
                   <span className="hidden sm:inline">{t('header.quick')}</span>
@@ -823,7 +931,7 @@ export default function PortalLayout({ children, darshan }) {
                 title={`${t('header.density')}: ${
                   density === 'compact' ? t('header.density_compact') : t('header.density_comfortable')
                 }`}
-                className="hidden md:inline-flex h-9 items-center gap-1.5 px-3 rounded-pill border border-border bg-canvas text-label-sm font-label text-text-primary hover:border-outline shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="hidden md:inline-flex min-h-[44px] items-center gap-1.5 px-3 rounded-pill border border-border bg-surface text-label-sm font-label text-text-primary hover:border-outline shrink-0 transition-colors"
               >
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                   {density === 'compact' ? 'table_rows' : 'view_agenda'}
@@ -834,34 +942,46 @@ export default function PortalLayout({ children, darshan }) {
               </button>
             )}
 
-            {!isSuper && (
-              <div
-                className="h-auto lg:h-9 inline-flex items-center rounded-pill border border-border bg-canvas p-0.5 text-label-sm font-label shrink-0"
-                role="group"
-                aria-label={t('header.language')}
+            {/* Theme Toggle — visible for ALL portal roles (Temple Admin & Super Admin) */}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'night' ? 'Switch to Sandal theme' : 'Switch to Temple Night theme'}
+              aria-pressed={theme === 'night'}
+              title={theme === 'night' ? 'Sandal theme' : 'Temple Night theme'}
+              className="w-11 h-11 inline-flex items-center justify-center rounded-pill border border-border bg-surface text-text-primary hover:border-outline shrink-0 transition-colors"
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                {theme === 'night' ? 'light_mode' : 'dark_mode'}
+              </span>
+            </button>
+
+            <div
+              className="hidden sm:inline-flex items-center rounded-pill border border-border bg-surface overflow-hidden text-label-sm font-label shrink-0"
+              role="group"
+              aria-label={t('header.language')}
+            >
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                aria-pressed={lang === 'en'}
+                className={`min-h-[44px] min-w-[44px] px-3 rounded-pill transition-colors ${
+                  lang === 'en' ? 'bg-primary text-on-primary font-semibold' : 'text-text-secondary hover:text-text-primary'
+                }`}
               >
-                <button
-                  type="button"
-                  onClick={() => setLang('en')}
-                  aria-pressed={lang === 'en'}
-                  className={`min-h-[44px] lg:min-h-0 h-full min-w-[44px] lg:min-w-[40px] px-2 sm:px-2.5 rounded-pill transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
-                    lang === 'en' ? 'bg-primary text-on-primary font-semibold' : 'text-text-secondary hover:text-text-primary'
-                  }`}
-                >
-                  EN
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLang('ta')}
-                  aria-pressed={lang === 'ta'}
-                  className={`min-h-[44px] lg:min-h-0 h-full min-w-[44px] lg:min-w-[40px] px-2 sm:px-2.5 rounded-pill transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
-                    lang === 'ta' ? 'bg-primary text-on-primary font-semibold' : 'text-text-secondary hover:text-text-primary'
-                  }`}
-                >
-                  தமிழ்
-                </button>
-              </div>
-            )}
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('ta')}
+                aria-pressed={lang === 'ta'}
+                className={`min-h-[44px] min-w-[44px] px-3 rounded-pill transition-colors ${
+                  lang === 'ta' ? 'bg-primary text-on-primary font-semibold' : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                தமிழ்
+              </button>
+            </div>
 
             {!isSuper && user && (
               <div className="relative">
@@ -875,11 +995,11 @@ export default function PortalLayout({ children, darshan }) {
                   aria-expanded={showNotifs}
                   aria-haspopup="dialog"
                   aria-label={t('header.notifications')}
-                  className="relative w-11 h-11 lg:w-9 lg:h-9 inline-flex items-center justify-center rounded-pill border border-border bg-canvas text-text-primary hover:border-outline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  className="relative w-11 h-11 inline-flex items-center justify-center rounded-pill border border-border bg-surface text-text-primary hover:border-outline transition-colors"
                 >
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span>
                   {totalAlerts > 0 && (
-                    <span className="absolute top-0 right-0 translate-x-1/4 min-w-[18px] h-[18px] px-1 rounded-full bg-status-cancelled text-on-dark text-[10px] font-label font-bold tabular-nums flex items-center justify-center shadow-sm ring-2 ring-surface">
+                    <span className="absolute top-0 right-0 translate-x-1/4 min-w-[18px] h-[18px] px-1 rounded-full bg-status-cancelled text-on-status-cancelled text-[10px] font-label font-bold tabular-nums flex items-center justify-center shadow-sm ring-2 ring-surface">
                       {totalAlerts}
                     </span>
                   )}
@@ -891,8 +1011,8 @@ export default function PortalLayout({ children, darshan }) {
                         <button
                           type="button"
                           onClick={() => setNotifTab('alerts')}
-                          className={`px-2.5 py-1 rounded-pill text-label-md font-label font-semibold ${
-                            notifTab === 'alerts' ? 'bg-primary text-on-dark' : 'text-muted hover:text-ink'
+                          className={`min-h-[44px] px-3 py-1 rounded-pill text-label-md font-label font-semibold ${
+                            notifTab === 'alerts' ? 'bg-primary text-on-primary' : 'text-muted hover:text-ink'
                           }`}
                         >
                           {t('header.notifications')} ({totalAlerts})
@@ -900,8 +1020,8 @@ export default function PortalLayout({ children, darshan }) {
                         <button
                           type="button"
                           onClick={() => setNotifTab('prefs')}
-                          className={`px-2.5 py-1 rounded-pill text-label-md font-label font-semibold ${
-                            notifTab === 'prefs' ? 'bg-primary text-on-dark' : 'text-muted hover:text-ink'
+                          className={`min-h-[44px] px-3 py-1 rounded-pill text-label-md font-label font-semibold ${
+                            notifTab === 'prefs' ? 'bg-primary text-on-primary' : 'text-muted hover:text-ink'
                           }`}
                         >
                           Preferences
@@ -988,7 +1108,7 @@ export default function PortalLayout({ children, darshan }) {
               <button
                 type="button"
                 onClick={() => navigate(isSuper ? '/super/overview' : '/admin/communications')}
-                className="hidden lg:inline-flex h-9 items-center gap-1.5 px-3 rounded-pill bg-status-live-bg text-status-live text-label-sm font-label font-semibold border border-status-live/30 hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live/40 shrink-0"
+                className="hidden lg:inline-flex min-h-[44px] items-center gap-1.5 px-3 rounded-pill bg-status-live-bg text-status-live text-label-sm font-label font-semibold border border-status-live/30 hover:opacity-90 transition-opacity shrink-0"
                 title={`${t('status.live')}: ${darshan.darshan_status} (${darshan.queue_wait_mins}m queue wait) — Click to manage`}
                 aria-label={`Live Darshan: ${darshan.darshan_status}, ${darshan.queue_wait_mins} minutes wait`}
               >
@@ -1012,9 +1132,9 @@ export default function PortalLayout({ children, darshan }) {
                   aria-expanded={showProfileMenu}
                   aria-haspopup="menu"
                   aria-label={t('header.account_menu')}
-                  className="h-11 lg:h-9 inline-flex items-center gap-2 pl-1 pr-1.5 sm:pr-2.5 rounded-pill border border-border bg-canvas hover:border-outline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 shrink-0"
+                  className="min-h-[44px] inline-flex items-center gap-2 pl-1 pr-1.5 sm:pr-2.5 rounded-pill border border-border bg-surface hover:border-outline transition-colors shrink-0"
                 >
-                  <span className="w-8 h-8 sm:w-7 sm:h-7 rounded-full bg-primary text-on-dark text-label-sm font-label font-bold inline-flex items-center justify-center shrink-0">
+                  <span className="w-8 h-8 rounded-full bg-primary text-on-primary text-label-sm font-label font-bold inline-flex items-center justify-center shrink-0">
                     {(user.full_name || 'U').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()}
                   </span>
                   <span className="hidden sm:flex flex-col items-start leading-none max-w-[128px]">
@@ -1068,8 +1188,8 @@ export default function PortalLayout({ children, darshan }) {
             ) : (
               <button
                 type="button"
-                onClick={() => setShowAuthModal(true)}
-                className="h-11 sm:h-9 px-4 rounded-pill bg-accent-cta text-on-dark font-label text-label-md hover:bg-primary-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                onClick={openAuthWithFocus}
+                className="min-h-[44px] px-4 rounded-pill bg-accent-cta text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors"
               >
                 {t('header.sign_in')}
               </button>
@@ -1115,10 +1235,10 @@ export default function PortalLayout({ children, darshan }) {
           />
         )}
 
-        <main id="main-content" className="w-full p-4 sm:p-6 lg:p-8 xl:px-10 2xl:px-12 flex-1 flex flex-col">
+        <main id="portal-main" tabIndex={-1} className="w-full p-4 sm:p-6 lg:p-8 xl:px-10 2xl:px-12 flex-1 flex flex-col">
           {!user ? (
             <div className="flex-1 flex items-center justify-center py-8">
-              <div className="max-w-lg w-full bg-surface border border-border rounded-md p-6 sm:p-8 shadow-card text-center flex flex-col items-center gap-3">
+              <div className="max-w-lg w-full portal-card p-6 sm:p-8 text-center flex flex-col items-center gap-3">
               <div className="w-12 h-12 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center">
                 <span className="material-symbols-outlined text-[24px]">lock</span>
               </div>
@@ -1130,8 +1250,8 @@ export default function PortalLayout({ children, darshan }) {
               </p>
               <div className="flex flex-wrap justify-center gap-2 mt-2">
                 <button
-                  onClick={() => setShowAuthModal(true)}
-                  className="px-4 py-2 rounded-pill bg-accent-cta text-on-dark font-label text-label-md hover:bg-primary-hover transition-colors"
+                  onClick={openAuthWithFocus}
+                  className="min-h-[44px] px-4 py-2 rounded-pill bg-accent-cta text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors"
                 >
                   Open Sign In
                 </button>
@@ -1139,7 +1259,7 @@ export default function PortalLayout({ children, darshan }) {
                   onClick={() =>
                     quickSwitch(isSuper ? 'superadmin@templeos.in' : 'admin@kapaleeshwarar.org')
                   }
-                  className="px-4 py-2 rounded-pill border border-outline bg-surface text-ink font-label text-label-md hover:bg-canvas transition-colors"
+                  className="min-h-[44px] px-4 py-2 rounded-pill border border-outline bg-surface text-ink font-label text-label-md hover:bg-canvas transition-colors"
                 >
                   Demo {isSuper ? 'Super Admin' : 'Temple Admin'} Login
                 </button>
@@ -1148,7 +1268,7 @@ export default function PortalLayout({ children, darshan }) {
             </div>
           ) : isSuper && !PLATFORM_ROLES.includes(user.role) ? (
             <div className="flex-1 flex items-center justify-center py-8">
-              <div className="max-w-lg w-full bg-surface border border-status-cancelled/30 rounded-md p-6 sm:p-8 shadow-card text-center flex flex-col items-center gap-3">
+              <div className="max-w-lg w-full portal-card border-status-cancelled/30 p-6 sm:p-8 text-center flex flex-col items-center gap-3">
               <div className="w-12 h-12 rounded-full bg-error-container text-on-error-container flex items-center justify-center">
                 <span className="material-symbols-outlined text-[24px]">gpp_bad</span>
               </div>
@@ -1159,13 +1279,13 @@ export default function PortalLayout({ children, darshan }) {
               <div className="flex gap-2 mt-2">
                 <button
                   onClick={() => navigate('/admin/overview')}
-                  className="px-4 py-2 rounded-pill bg-accent-cta text-on-dark font-label text-label-md hover:bg-primary-hover transition-colors"
+                  className="min-h-[44px] px-4 py-2 rounded-pill bg-accent-cta text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors"
                 >
                   Go to Temple Admin
                 </button>
                 <button
-                  onClick={() => setShowAuthModal(true)}
-                  className="px-4 py-2 rounded-pill border border-outline bg-surface text-ink font-label text-label-md hover:bg-canvas transition-colors"
+                  onClick={openAuthWithFocus}
+                  className="min-h-[44px] px-4 py-2 rounded-pill border border-outline bg-surface text-ink font-label text-label-md hover:bg-canvas transition-colors"
                 >
                   Switch Account
                 </button>
@@ -1174,7 +1294,7 @@ export default function PortalLayout({ children, darshan }) {
             </div>
           ) : isAccountantRestrictedRoute ? (
             <div className="flex-1 flex items-center justify-center py-8">
-              <div className="max-w-lg w-full bg-surface border border-border rounded-md p-6 sm:p-8 shadow-card text-center flex flex-col items-center gap-3">
+              <div className="max-w-lg w-full portal-card p-6 sm:p-8 text-center flex flex-col items-center gap-3">
                 <div className="w-12 h-12 rounded-pill bg-status-pending-bg text-status-pending flex items-center justify-center">
                   <span className="material-symbols-outlined text-[24px]">lock</span>
                 </div>
@@ -1187,7 +1307,7 @@ export default function PortalLayout({ children, darshan }) {
                 </p>
                 <button
                   onClick={() => navigate('/admin/accountant-home')}
-                  className="mt-2 px-4 py-2 rounded-pill bg-accent-cta text-on-dark font-label text-label-md hover:bg-primary-hover transition-colors"
+                  className="mt-2 min-h-[44px] px-4 py-2 rounded-pill bg-accent-cta text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors"
                 >
                   Back to Treasury Home
                 </button>
@@ -1202,21 +1322,21 @@ export default function PortalLayout({ children, darshan }) {
       {/* Sign In Modal */}
       {showAuthModal && (
         <div
-          className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 portal-overlay-backdrop z-50 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Sign In to TempleOS"
-          onClick={() => setShowAuthModal(false)}
+          onClick={closeAuthWithFocus}
         >
           <div
-            className="bg-surface border border-border rounded-lg max-w-md w-full p-6 shadow-popover overscroll-contain max-h-[90vh] overflow-y-auto"
+            className="portal-modal-panel max-w-md w-full p-6 overscroll-contain max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display text-headline-md text-on-surface">Sign In to TempleOS</h2>
               <button
                 type="button"
-                onClick={() => setShowAuthModal(false)}
+                onClick={closeAuthWithFocus}
                 aria-label="Close sign in dialog"
                 className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-pill hover:bg-canvas"
               >
@@ -1238,7 +1358,7 @@ export default function PortalLayout({ children, darshan }) {
                   spellCheck={false}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-3 py-2 rounded-sm border border-outline bg-surface text-ink"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-sm border border-outline bg-surface text-ink"
                   required
                 />
               </div>
@@ -1250,7 +1370,7 @@ export default function PortalLayout({ children, darshan }) {
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-3 py-2 rounded-sm border border-outline bg-surface text-ink"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-sm border border-outline bg-surface text-ink"
                   required
                 />
               </div>
@@ -1266,14 +1386,14 @@ export default function PortalLayout({ children, darshan }) {
                     placeholder="6-digit TOTP"
                     value={totpCode}
                     onChange={(e) => setTotpCode(e.target.value)}
-                    className="w-full px-3 py-2 rounded-sm border border-outline font-mono bg-surface text-ink"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-sm border border-outline font-mono bg-surface text-ink"
                     required
                   />
                 </div>
               )}
               <button
                 type="submit"
-                className="mt-2 py-2.5 rounded-pill bg-accent-cta text-on-dark font-label text-label-lg hover:bg-primary-hover transition-colors"
+                className="mt-2 min-h-[48px] py-2.5 rounded-pill bg-accent-cta text-on-primary font-label text-label-lg hover:bg-primary-hover transition-colors"
               >
                 Sign In
               </button>
@@ -1284,22 +1404,22 @@ export default function PortalLayout({ children, darshan }) {
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => { quickSwitch('admin@kapaleeshwarar.org', '/admin/overview'); setShowAuthModal(false); }}
-                    className="min-h-[44px] sm:min-h-0 inline-flex items-center px-3 py-1 rounded-pill bg-primary-container text-on-primary-container text-label-sm hover:bg-primary/10 transition-colors"
+                    onClick={() => { quickSwitch('admin@kapaleeshwarar.org', '/admin/overview'); closeAuthWithFocus(); }}
+                    className="min-h-[44px] inline-flex items-center px-3 py-1 rounded-pill bg-primary-container text-on-primary-container text-label-sm hover:opacity-90 transition-opacity"
                   >
                     Temple Admin
                   </button>
                   <button
                     type="button"
-                    onClick={() => { quickSwitch('superadmin@templeos.in', '/super/overview'); setShowAuthModal(false); }}
-                    className="px-2.5 py-1 rounded-pill bg-secondary-container text-on-secondary-container text-label-sm hover:bg-secondary/20 transition-colors"
+                    onClick={() => { quickSwitch('superadmin@templeos.in', '/super/overview'); closeAuthWithFocus(); }}
+                    className="min-h-[44px] inline-flex items-center px-3 py-1 rounded-pill bg-secondary-container text-on-secondary-container text-label-sm hover:opacity-90 transition-opacity"
                   >
                     Super Admin
                   </button>
                   <button
                     type="button"
-                    onClick={() => { quickSwitch('devotee@templeos.in', '/website'); setShowAuthModal(false); }}
-                    className="px-2.5 py-1 rounded-pill bg-tertiary-container text-on-tertiary-container text-label-sm hover:bg-tertiary/20 transition-colors"
+                    onClick={() => { quickSwitch('devotee@templeos.in', '/website'); closeAuthWithFocus(); }}
+                    className="min-h-[44px] inline-flex items-center px-3 py-1 rounded-pill bg-tertiary-container text-on-tertiary-container text-label-sm hover:opacity-90 transition-opacity"
                   >
                     Devotee
                   </button>
@@ -1316,15 +1436,15 @@ export default function PortalLayout({ children, darshan }) {
           role="dialog"
           aria-modal="true"
           aria-label="Global search"
-          className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center pt-16 sm:pt-24 p-4"
-          onClick={() => setSearchOpen(false)}
+          className="fixed inset-0 z-50 portal-overlay-backdrop flex items-start justify-center pt-16 sm:pt-24 p-4"
+          onClick={closeSearchWithFocus}
         >
           <div
-            className="bg-surface border border-border rounded-lg shadow-popover w-full max-w-xl overflow-hidden flex flex-col"
+            className="portal-modal-panel w-full max-w-xl overflow-hidden flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3 border-b border-border flex items-center gap-3 focus-within:ring-2 focus-within:ring-inset focus-within:ring-primary/30">
-              <span className="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">search</span>
+            <div className="px-4 py-3 border-b border-border flex items-center gap-3">
+              <span className="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">search</span>
               <input
                 autoFocus
                 type="text"
@@ -1341,17 +1461,17 @@ export default function PortalLayout({ children, darshan }) {
                   } else if (e.key === 'Enter' && flatSearchItems[activeSearchIdx]) {
                     e.preventDefault();
                     navigate(flatSearchItems[activeSearchIdx].to);
-                    setSearchOpen(false);
+                    closeSearchWithFocus();
                     setGlobalSearch('');
                   }
                 }}
                 placeholder={t('header.search_placeholder')}
-                className="flex-1 bg-transparent text-body-lg text-ink focus:outline-none"
+                className="flex-1 min-h-[44px] bg-transparent text-body-lg text-ink focus:outline-none"
               />
               <button
                 type="button"
-                onClick={() => setSearchOpen(false)}
-                className="text-label-sm font-mono px-2 py-0.5 rounded border border-outline-variant text-on-surface-variant"
+                onClick={closeSearchWithFocus}
+                className="min-h-[44px] min-w-[44px] text-label-sm font-mono px-2.5 py-0.5 rounded border border-outline bg-surface-sandstone text-text-secondary"
               >
                 ESC
               </button>

@@ -169,6 +169,38 @@
   --color-on-error-rgb: 255 255 255;
   --color-error-container-rgb: 254 226 226;
   --color-on-error-container-rgb: 127 29 29;
+  --color-status-confirmed-rgb: 21 128 61;
+  --color-status-confirmed-bg-rgb: 220 252 231;
+  --color-status-pending-rgb: 180 83 9;
+  --color-status-pending-bg-rgb: 254 243 199;
+  --color-status-cancelled-rgb: 185 28 28;
+  --color-status-cancelled-bg-rgb: 254 226 226;
+  --color-status-review-rgb: 29 78 216;
+  --color-status-review-bg-rgb: 219 234 254;
+  --color-status-neutral-rgb: 75 85 99;
+  --color-status-neutral-bg-rgb: 243 244 246;
+  --color-status-completed-rgb: 21 128 61;
+  --color-status-completed-bg-rgb: 220 252 231;
+  --color-status-live-rgb: 185 28 28;
+  --color-status-live-bg-rgb: 254 226 226;
+  --color-status-draft-rgb: 75 85 99;
+  --color-status-draft-bg-rgb: 243 244 246;
+  --color-success-rgb: 21 128 61;
+  --color-success-bg-rgb: 220 252 231;
+  --color-warning-rgb: 180 83 9;
+  --color-warning-bg-rgb: 254 243 199;
+  --color-danger-rgb: 185 28 28;
+  --color-danger-bg-rgb: 254 226 226;
+  --color-info-rgb: 29 78 216;
+  --color-info-bg-rgb: 219 234 254;
+  --color-on-success-rgb: 255 255 255;
+  --color-on-warning-rgb: 255 255 255;
+  --color-on-danger-rgb: 255 255 255;
+  --color-on-info-rgb: 255 255 255;
+  --color-on-status-confirmed-rgb: 255 255 255;
+  --color-on-status-pending-rgb: 255 255 255;
+  --color-on-status-cancelled-rgb: 255 255 255;
+  --color-on-status-review-rgb: 255 255 255;
 }
 
 [data-theme="karthigai-deepam"] {
@@ -218,6 +250,38 @@
   --color-on-error-rgb: 255 255 255;
   --color-error-container-rgb: 254 226 226;
   --color-on-error-container-rgb: 127 29 29;
+  --color-status-confirmed-rgb: 21 128 61;
+  --color-status-confirmed-bg-rgb: 220 252 231;
+  --color-status-pending-rgb: 180 83 9;
+  --color-status-pending-bg-rgb: 254 243 199;
+  --color-status-cancelled-rgb: 185 28 28;
+  --color-status-cancelled-bg-rgb: 254 226 226;
+  --color-status-review-rgb: 29 78 216;
+  --color-status-review-bg-rgb: 219 234 254;
+  --color-status-neutral-rgb: 75 85 99;
+  --color-status-neutral-bg-rgb: 243 244 246;
+  --color-status-completed-rgb: 21 128 61;
+  --color-status-completed-bg-rgb: 220 252 231;
+  --color-status-live-rgb: 185 28 28;
+  --color-status-live-bg-rgb: 254 226 226;
+  --color-status-draft-rgb: 75 85 99;
+  --color-status-draft-bg-rgb: 243 244 246;
+  --color-success-rgb: 21 128 61;
+  --color-success-bg-rgb: 220 252 231;
+  --color-warning-rgb: 180 83 9;
+  --color-warning-bg-rgb: 254 243 199;
+  --color-danger-rgb: 185 28 28;
+  --color-danger-bg-rgb: 254 226 226;
+  --color-info-rgb: 29 78 216;
+  --color-info-bg-rgb: 219 234 254;
+  --color-on-success-rgb: 255 255 255;
+  --color-on-warning-rgb: 255 255 255;
+  --color-on-danger-rgb: 255 255 255;
+  --color-on-info-rgb: 255 255 255;
+  --color-on-status-confirmed-rgb: 255 255 255;
+  --color-on-status-pending-rgb: 255 255 255;
+  --color-on-status-cancelled-rgb: 255 255 255;
+  --color-on-status-review-rgb: 255 255 255;
 }
 
 @layer base {

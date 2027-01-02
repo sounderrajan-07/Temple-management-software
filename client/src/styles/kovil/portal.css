@@ -1,0 +1,514 @@
+/* ==========================================================================
+   Kovil Seva Design System — Portal Token Bridge & Shell Styling
+   Strictly scoped under html[data-theme='sandal'], html[data-theme='night'],
+   and .kovil-portal. Zero bleed onto /website-legacy or NotFoundPage.
+   ========================================================================== */
+
+/* ---- Tailwind Token Bridge: Sandal (Light) ---- */
+html[data-theme='sandal'] {
+  --color-primary: #7a0c1e;
+  --color-primary-rgb: 122 12 30;
+  --color-primary-hover: #650a19;
+  --color-primary-hover-rgb: 101 10 25;
+  --color-on-primary: #fff8e7;
+  --color-on-primary-rgb: 255 248 231;
+  --color-primary-container: #fbe8eb;
+  --color-primary-container-rgb: 251 232 235;
+  --color-on-primary-container: #560714;
+  --color-on-primary-container-rgb: 86 7 20;
+
+  --color-accent: #ffb400;
+  --color-accent-rgb: 255 180 0;
+  --color-accent-text: #7a4d00;
+  --color-accent-text-rgb: 122 77 0;
+  --color-accent-cta: #7a0c1e;
+  --color-accent-cta-rgb: 122 12 30;
+
+  --color-secondary: #ffb400;
+  --color-secondary-rgb: 255 180 0;
+  --color-on-secondary: #2a1810;
+  --color-on-secondary-rgb: 42 24 16;
+  --color-secondary-container: #fff1cc;
+  --color-secondary-container-rgb: 255 241 204;
+  --color-on-secondary-container: #5a3800;
+  --color-on-secondary-container-rgb: 90 56 0;
+
+  --color-tertiary: #ffb400;
+  --color-tertiary-rgb: 255 180 0;
+  --color-on-tertiary: #2a1810;
+  --color-on-tertiary-rgb: 42 24 16;
+  --color-tertiary-container: #fff1cc;
+  --color-tertiary-container-rgb: 255 241 204;
+  --color-on-tertiary-container: #5a3800;
+  --color-on-tertiary-container-rgb: 90 56 0;
+
+  --color-bg: #fff8e7;
+  --color-bg-rgb: 255 248 231;
+  --color-bg-ivory: #fff8e7;
+  --color-bg-ivory-rgb: 255 248 231;
+  --color-warm-ivory: #fff8e7;
+  --color-warm-ivory-rgb: 255 248 231;
+  --color-surface: #fffcf6;
+  --color-surface-rgb: 255 252 246;
+  --color-surface-sandstone: #f8edd9;
+  --color-surface-sandstone-rgb: 248 237 217;
+  --color-sandstone: #f8edd9;
+  --color-sandstone-rgb: 248 237 217;
+  --color-surface-container-lowest: #fffcf6;
+  --color-surface-container-lowest-rgb: 255 252 246;
+  --color-surface-container-low: #faf2e3;
+  --color-surface-container-low-rgb: 250 242 227;
+  --color-surface-container: #f8edd9;
+  --color-surface-container-rgb: 248 237 217;
+  --color-surface-container-high: #efe0c6;
+  --color-surface-container-high-rgb: 239 224 198;
+
+  --color-text: #2a1810;
+  --color-text-rgb: 42 24 16;
+  --color-text-primary: #2a1810;
+  --color-text-primary-rgb: 42 24 16;
+  --color-charcoal: #2a1810;
+  --color-charcoal-rgb: 42 24 16;
+  --color-text-muted: #6b4a3a;
+  --color-text-muted-rgb: 107 74 58;
+  --color-text-secondary: #6b4a3a;
+  --color-text-secondary-rgb: 107 74 58;
+  --color-muted-charcoal: #6b4a3a;
+  --color-muted-charcoal-rgb: 107 74 58;
+  --color-text-on-dark: #fff8e7;
+  --color-text-on-dark-rgb: 255 248 231;
+  --color-text-on-dark-muted: #f2d9b8;
+  --color-text-on-dark-muted-rgb: 242 217 184;
+
+  --color-border: #e7d4b8;
+  --color-border-rgb: 231 212 184;
+  --color-outline: #a67f4b;
+  --color-outline-rgb: 166 127 75;
+  --color-outline-variant: #e7d4b8;
+  --color-outline-variant-rgb: 231 212 184;
+
+  --color-temple-maroon: #7a0c1e;
+  --color-temple-maroon-rgb: 122 12 30;
+  --color-sacred-gold: #ffb400;
+  --color-sacred-gold-rgb: 255 180 0;
+
+  --color-error: #9b1c1c;
+  --color-error-rgb: 155 28 28;
+  --color-on-error: #fff8e7;
+  --color-on-error-rgb: 255 248 231;
+  --color-error-container: #fdecea;
+  --color-error-container-rgb: 253 236 234;
+  --color-on-error-container: #7a1414;
+  --color-on-error-container-rgb: 122 20 20;
+
+  --color-status-confirmed: #1f5c3a;
+  --color-status-confirmed-rgb: 31 92 58;
+  --color-status-confirmed-bg: #e7f3ea;
+  --color-status-confirmed-bg-rgb: 231 243 234;
+  --color-on-status-confirmed-rgb: 255 248 231;
+  --color-status-completed-rgb: 31 92 58;
+  --color-status-completed-bg-rgb: 231 243 234;
+
+  --color-status-pending: #7a4d00;
+  --color-status-pending-rgb: 122 77 0;
+  --color-status-pending-bg: #fff1cc;
+  --color-status-pending-bg-rgb: 255 241 204;
+  --color-on-status-pending-rgb: 255 248 231;
+
+  --color-status-cancelled: #9b1c1c;
+  --color-status-cancelled-rgb: 155 28 28;
+  --color-status-cancelled-bg: #fdecea;
+  --color-status-cancelled-bg-rgb: 253 236 234;
+  --color-on-status-cancelled-rgb: 255 248 231;
+  --color-status-live-rgb: 155 28 28;
+  --color-status-live-bg-rgb: 253 236 234;
+
+  --color-status-review: #0b4aa2;
+  --color-status-review-rgb: 11 74 162;
+  --color-status-review-bg: #e8f0fc;
+  --color-status-review-bg-rgb: 232 240 252;
+  --color-on-status-review-rgb: 255 248 231;
+
+  --color-status-neutral-rgb: 92 64 51;
+  --color-status-neutral-bg-rgb: 248 237 217;
+  --color-status-draft-rgb: 92 64 51;
+  --color-status-draft-bg-rgb: 248 237 217;
+
+  --color-status-success: #1f5c3a;
+  --color-status-success-bg: #e7f3ea;
+  --color-success-rgb: 31 92 58;
+  --color-success-bg-rgb: 231 243 234;
+  --color-on-success-rgb: 255 248 231;
+
+  --color-status-warning: #7a4d00;
+  --color-status-warning-bg: #fff1cc;
+  --color-warning-rgb: 122 77 0;
+  --color-warning-bg-rgb: 255 241 204;
+  --color-on-warning-rgb: 255 248 231;
+
+  --color-status-danger: #9b1c1c;
+  --color-status-danger-bg: #fdecea;
+  --color-danger-rgb: 155 28 28;
+  --color-danger-bg-rgb: 253 236 234;
+  --color-on-danger-rgb: 255 248 231;
+
+  --color-status-info: #0b4aa2;
+  --color-status-info-bg: #e8f0fc;
+  --color-info-rgb: 11 74 162;
+  --color-info-bg-rgb: 232 240 252;
+  --color-on-info-rgb: 255 248 231;
+}
+
+/* ---- Tailwind Token Bridge: Temple Night (Dark) ---- */
+html[data-theme='night'] {
+  --color-primary: #ffb400;
+  --color-primary-rgb: 255 180 0;
+  --color-primary-hover: #ffc633;
+  --color-primary-hover-rgb: 255 198 51;
+  --color-on-primary: #2a1810;
+  --color-on-primary-rgb: 42 24 16;
+  --color-primary-container: #3a2712;
+  --color-primary-container-rgb: 58 39 18;
+  --color-on-primary-container: #ffe08a;
+  --color-on-primary-container-rgb: 255 224 138;
+
+  --color-accent: #ffb400;
+  --color-accent-rgb: 255 180 0;
+  --color-accent-text: #ffd36b;
+  --color-accent-text-rgb: 255 211 107;
+  --color-accent-cta: #ffb400;
+  --color-accent-cta-rgb: 255 180 0;
+
+  --color-secondary: #ffb400;
+  --color-secondary-rgb: 255 180 0;
+  --color-on-secondary: #2a1810;
+  --color-on-secondary-rgb: 42 24 16;
+  --color-secondary-container: #3a2712;
+  --color-secondary-container-rgb: 58 39 18;
+  --color-on-secondary-container: #ffe08a;
+  --color-on-secondary-container-rgb: 255 224 138;
+
+  --color-tertiary: #ffb400;
+  --color-tertiary-rgb: 255 180 0;
+  --color-on-tertiary: #2a1810;
+  --color-on-tertiary-rgb: 42 24 16;
+  --color-tertiary-container: #3a2712;
+  --color-tertiary-container-rgb: 58 39 18;
+  --color-on-tertiary-container: #ffe08a;
+  --color-on-tertiary-container-rgb: 255 224 138;
+
+  --color-bg: #160d0a;
+  --color-bg-rgb: 22 13 10;
+  --color-bg-ivory: #160d0a;
+  --color-bg-ivory-rgb: 22 13 10;
+  --color-warm-ivory: #241610;
+  --color-warm-ivory-rgb: 36 22 16;
+  --color-surface: #241610;
+  --color-surface-rgb: 36 22 16;
+  --color-surface-sandstone: #2f1d15;
+  --color-surface-sandstone-rgb: 47 29 21;
+  --color-sandstone: #2f1d15;
+  --color-sandstone-rgb: 47 29 21;
+  --color-surface-container-lowest: #241610;
+  --color-surface-container-lowest-rgb: 36 22 16;
+  --color-surface-container-low: #2b1a13;
+  --color-surface-container-low-rgb: 43 26 19;
+  --color-surface-container: #2f1d15;
+  --color-surface-container-rgb: 47 29 21;
+  --color-surface-container-high: #3b261c;
+  --color-surface-container-high-rgb: 59 38 28;
+
+  --color-text: #fff8e7;
+  --color-text-rgb: 255 248 231;
+  --color-text-primary: #fff8e7;
+  --color-text-primary-rgb: 255 248 231;
+  --color-charcoal: #1e120d;
+  --color-charcoal-rgb: 30 18 13;
+  --color-text-muted: #e4cdb4;
+  --color-text-muted-rgb: 228 205 180;
+  --color-text-secondary: #e4cdb4;
+  --color-text-secondary-rgb: 228 205 180;
+  --color-muted-charcoal: #e4cdb4;
+  --color-muted-charcoal-rgb: 228 205 180;
+  --color-text-on-dark: #fff8e7;
+  --color-text-on-dark-rgb: 255 248 231;
+  --color-text-on-dark-muted: #e4cdb4;
+  --color-text-on-dark-muted-rgb: 228 205 180;
+
+  --color-border: #5a3a2c;
+  --color-border-rgb: 90 58 44;
+  --color-outline: #966b55;
+  --color-outline-rgb: 150 107 85;
+  --color-outline-variant: #5a3a2c;
+  --color-outline-variant-rgb: 90 58 44;
+
+  --color-temple-maroon: #7a0c1e;
+  --color-temple-maroon-rgb: 122 12 30;
+  --color-sacred-gold: #ffb400;
+  --color-sacred-gold-rgb: 255 180 0;
+
+  --color-error: #ff9b8a;
+  --color-error-rgb: 255 155 138;
+  --color-on-error: #2a1810;
+  --color-on-error-rgb: 42 24 16;
+  --color-error-container: #3a1714;
+  --color-error-container-rgb: 58 23 20;
+  --color-on-error-container: #ffcdc4;
+  --color-on-error-container-rgb: 255 205 196;
+
+  --color-status-confirmed: #8ed6ae;
+  --color-status-confirmed-rgb: 142 214 174;
+  --color-status-confirmed-bg: #16301f;
+  --color-status-confirmed-bg-rgb: 22 48 31;
+  --color-on-status-confirmed-rgb: 16 36 24;
+  --color-status-completed-rgb: 142 214 174;
+  --color-status-completed-bg-rgb: 22 48 31;
+
+  --color-status-pending: #ffd36b;
+  --color-status-pending-rgb: 255 211 107;
+  --color-status-pending-bg: #3a2712;
+  --color-status-pending-bg-rgb: 58 39 18;
+  --color-on-status-pending-rgb: 42 24 16;
+
+  --color-status-cancelled: #ff9b8a;
+  --color-status-cancelled-rgb: 255 155 138;
+  --color-status-cancelled-bg: #3a1714;
+  --color-status-cancelled-bg-rgb: 58 23 20;
+  --color-on-status-cancelled-rgb: 42 24 16;
+  --color-status-live-rgb: 255 155 138;
+  --color-status-live-bg-rgb: 58 23 20;
+
+  --color-status-review: #9ec5fe;
+  --color-status-review-rgb: 158 197 254;
+  --color-status-review-bg: #152544;
+  --color-status-review-bg-rgb: 21 37 68;
+  --color-on-status-review-rgb: 16 27 51;
+
+  --color-status-neutral-rgb: 228 205 180;
+  --color-status-neutral-bg-rgb: 47 29 21;
+  --color-status-draft-rgb: 228 205 180;
+  --color-status-draft-bg-rgb: 47 29 21;
+
+  --color-status-success: #8ed6ae;
+  --color-status-success-bg: #16301f;
+  --color-success-rgb: 142 214 174;
+  --color-success-bg-rgb: 22 48 31;
+  --color-on-success-rgb: 16 36 24;
+
+  --color-status-warning: #ffd36b;
+  --color-status-warning-bg: #3a2712;
+  --color-warning-rgb: 255 211 107;
+  --color-warning-bg-rgb: 58 39 18;
+  --color-on-warning-rgb: 42 24 16;
+
+  --color-status-danger: #ff9b8a;
+  --color-status-danger-bg: #3a1714;
+  --color-danger-rgb: 255 155 138;
+  --color-danger-bg-rgb: 58 23 20;
+  --color-on-danger-rgb: 42 24 16;
+
+  --color-status-info: #9ec5fe;
+  --color-status-info-bg: #152544;
+  --color-info-rgb: 158 197 254;
+  --color-info-bg-rgb: 21 37 68;
+  --color-on-info-rgb: 16 27 51;
+}
+
+/* ---- Kovil Portal Root, Typography & Paper Background ---- */
+.kovil-portal {
+  --font-display: 'Fraunces Variable', 'Fraunces', 'Noto Serif Tamil', Georgia, serif;
+  --font-body: 'Anek Tamil Variable', 'Anek Tamil', 'Noto Serif Tamil', system-ui, sans-serif;
+
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--dot-color) 1.15px, transparent 1.15px);
+  background-size: 26px 26px;
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+
+.kovil-portal .font-display,
+.kovil-portal .font-serif {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+}
+
+.kovil-portal .font-body,
+.kovil-portal .font-label,
+.kovil-portal .font-headline,
+.kovil-portal .font-title {
+  font-family: var(--font-body);
+}
+
+/* ---- Mandatory Tamil Typography Rules ---- */
+html[lang='ta'] .kovil-portal,
+html[lang='ta'] .kovil-portal * {
+  letter-spacing: 0 !important;
+}
+
+html[lang='ta'] .kovil-portal {
+  overflow-wrap: break-word;
+  line-height: 1.62;
+}
+
+html[lang='ta'] .kovil-portal .font-display {
+  line-height: 1.28;
+}
+
+/* ---- Deep Maroon / Espresso-Maroon Sidebar Rail ---- */
+.kovil-portal .portal-sidebar {
+  background: linear-gradient(165deg, #7a0c1e 0%, #560714 58%, #3e050e 100%);
+  color: #fff8e7;
+  border-right: 1px solid rgba(255, 180, 0, 0.22);
+}
+
+html[data-theme='night'] .kovil-portal .portal-sidebar {
+  background: linear-gradient(165deg, #2d1410 0%, #210e0a 58%, #150906 100%);
+  border-right: 1px solid var(--border);
+}
+
+.kovil-portal .portal-sidebar-logo,
+.kovil-portal .portal-active-switcher {
+  background-color: #ffb400;
+  color: #2a1810;
+}
+
+.kovil-portal .portal-sidebar-footer {
+  background-color: rgba(0, 0, 0, 0.18);
+  border-top: 1px solid rgba(255, 180, 0, 0.18);
+}
+
+.kovil-portal .portal-nav-active {
+  background-color: rgba(255, 248, 231, 0.14);
+  color: #fff8e7;
+  font-weight: 600;
+}
+
+.kovil-portal .portal-nav-active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 24px;
+  border-radius: 0 3px 3px 0;
+  background-color: #ffb400;
+}
+
+/* ---- Sticky Translucent Header ---- */
+.kovil-portal .portal-header {
+  background-color: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
+}
+
+/* ---- Chamfered Card Accent (Compatible with Dense Data Tables) ---- */
+.kovil-portal .portal-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px 8px 22px 8px;
+  box-shadow: var(--shadow-card);
+}
+
+.kovil-portal .portal-card-interactive:hover {
+  box-shadow: var(--shadow-card-hover);
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+}
+
+.kovil-portal .theme-surface-card {
+  background-color: var(--surface);
+  border-color: var(--border);
+  border-radius: 16px 8px 16px 8px;
+  box-shadow: var(--shadow-card);
+}
+
+/* ---- Opaque Dialogs & Popovers ---- */
+.kovil-portal .portal-overlay-backdrop {
+  background-color: var(--backdrop-color);
+  backdrop-filter: blur(3px);
+}
+
+.kovil-portal .portal-modal-panel {
+  background-color: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-radius: 22px 8px 22px 8px;
+  box-shadow: var(--shadow-card-hover);
+}
+
+/* ---- Focus Rings (3px Accessible Indicator) ---- */
+.kovil-portal :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.kovil-portal .portal-sidebar :is(a, button, [tabindex]):focus-visible {
+  outline: 3px solid #fff8e7;
+  outline-offset: 2px;
+}
+
+.kovil-portal #portal-main:focus {
+  outline: none;
+}
+
+/* ---- Defensive Night Contrast Guards for Untouched P-2–P-5 Pages ---- */
+html[data-theme='night'] .kovil-portal .bg-primary.text-on-dark,
+html[data-theme='night'] .kovil-portal .bg-accent-cta.text-on-dark,
+html[data-theme='night'] .kovil-portal .bg-primary .text-accent {
+  color: #2a1810 !important;
+}
+
+html[data-theme='night'] .kovil-portal .bg-status-confirmed.text-white {
+  color: #102418 !important;
+}
+
+html[data-theme='night'] .kovil-portal .bg-status-pending.text-white,
+html[data-theme='night'] .kovil-portal .bg-status-cancelled.text-white,
+html[data-theme='night'] .kovil-portal .bg-error.text-white {
+  color: #2a1810 !important;
+}
+
+html[data-theme='night'] .kovil-portal .bg-status-review.text-on-dark {
+  color: #101b33 !important;
+}
+
+html[data-theme='night'] .kovil-portal .bg-charcoal.text-white {
+  color: #fff8e7 !important;
+}
+
+/* ---- Reduced Motion ---- */
+@media (prefers-reduced-motion: reduce) {
+  .kovil-portal,
+  .kovil-portal *,
+  .kovil-portal *::before,
+  .kovil-portal *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .kovil-portal .skeleton-shimmer {
+    animation: none !important;
+  }
+
+  .kovil-portal .live-pulse-ring::after {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
+
+/* ---- Neutralize Portal Chrome on Print (P-2 extends thermal receipt rules) ---- */
+@media print {
+  .kovil-portal {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #1a1210 !important;
+  }
+
+  .kovil-portal .portal-sidebar,
+  .kovil-portal .portal-header {
+    display: none !important;
+  }
+}
