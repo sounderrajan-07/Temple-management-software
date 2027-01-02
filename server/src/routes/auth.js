@@ -300,7 +300,15 @@ router.post('/logout', requireAuth, async (req, res, next) => {
 
 router.post('/register', authLimiter, async (req, res, next) => {
   try {
-    const { full_name, email, phone, password, preferred_language = 'en' } = req.body;
+    const {
+      full_name,
+      email,
+      phone,
+      password,
+      preferred_language = 'en',
+      temple_id: rawTempleId,
+      temple_slug: rawTempleSlug,
+    } = req.body || {};
     if (!full_name || !email || !password) {
       return res.status(400).json({ error: 'Name, email, and password are required' });
     }
@@ -311,11 +319,37 @@ router.post('/register', authLimiter, async (req, res, next) => {
       return res.status(409).json({ error: 'Email already registered' });
     }
 
-    const templeId = 1;
-    const tRes = await pool.query('SELECT * FROM public.auth_lookup_temple_status($1)', [templeId]);
+    const hasSlug = rawTempleSlug !== undefined && rawTempleSlug !== null && String(rawTempleSlug).trim() !== '';
+    const hasId = rawTempleId !== undefined && rawTempleId !== null && String(rawTempleId).trim() !== '';
+
+    let resolvedId = 1;
+    if (hasSlug) {
+      const slugRes = await pool.query('SELECT id FROM public.public_lookup_temple_by_slug($1)', [
+        String(rawTempleSlug).trim(),
+      ]);
+      const slugTemple = slugRes.rows[0];
+      if (!slugTemple) {
+        return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
+      }
+      if (hasId) {
+        const parsedId = Number(rawTempleId);
+        if (!Number.isInteger(parsedId) || parsedId <= 0 || parsedId !== slugTemple.id) {
+          return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
+        }
+      }
+      resolvedId = slugTemple.id;
+    } else if (hasId) {
+      const parsedId = Number(rawTempleId);
+      if (!Number.isInteger(parsedId) || parsedId <= 0) {
+        return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
+      }
+      resolvedId = parsedId;
+    }
+
+    const tRes = await pool.query('SELECT * FROM public.auth_lookup_temple_status($1)', [resolvedId]);
     const temple = tRes.rows[0] || null;
-    if (!temple) {
-      return res.status(404).json({ error: 'Temple not found' });
+    if (!temple || ['pending', 'rejected', 'changes_requested'].includes(temple.status)) {
+      return res.status(404).json({ error: 'Resource not found', code: 'RESOURCE_NOT_FOUND' });
     }
     const blockedReason = checkTempleAccessStatus(temple);
     if (blockedReason) {

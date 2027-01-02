@@ -99,10 +99,15 @@ router.get('/home', requireAuth, async (req, res, next) => {
       tenantContextFromReq(req, { roleScope: 'devotee', orgId: meta.organization_id, templeId: meta.id }),
       async (client) => {
         const profileRes = await client.query(`SELECT * FROM devotee_profiles WHERE user_id = $1 LIMIT 1`, [userId]);
-        // Real auth JWTs omit phone; look up the authenticated user's own DB phone inside RLS.
-        const userRowRes = await client.query(`SELECT phone, email FROM users WHERE id = $1 LIMIT 1`, [userId]);
+        // Real auth JWTs omit phone; look up the authenticated user's own DB fields inside RLS.
+        const userRowRes = await client.query(
+          `SELECT phone, email, full_name, preferred_language FROM users WHERE id = $1 LIMIT 1`,
+          [userId]
+        );
         const userPhone = String(userRowRes.rows[0]?.phone ?? req.user.phone ?? '').trim();
         const userEmail = String(userRowRes.rows[0]?.email ?? req.user.email ?? '').trim().toLowerCase();
+        const userFullName = String(userRowRes.rows[0]?.full_name ?? req.user.full_name ?? '').trim();
+        const userPreferredLanguage = userRowRes.rows[0]?.preferred_language === 'ta' ? 'ta' : 'en';
 
         // Prefer explicit verified devotee_user_id ownership; fall back to
         // legacy creator/phone/email matching ONLY when devotee_user_id IS NULL.
@@ -189,7 +194,14 @@ router.get('/home', requireAuth, async (req, res, next) => {
         );
 
         return {
-          profile,
+          profile: { ...profile, preferred_language: userPreferredLanguage },
+          user: {
+            id: userId,
+            full_name: userFullName,
+            email: userEmail,
+            phone: userPhone,
+            preferred_language: userPreferredLanguage,
+          },
           upcomingBooking,
           bookings,
           donations: donationsRes.rows,
@@ -231,13 +243,25 @@ router.put('/profile', requireAuth, async (req, res, next) => {
       preferred_language,
     } = req.body || {};
 
+    let validatedLang = null;
+    if (preferred_language !== undefined && preferred_language !== null) {
+      const normalizedLang = String(preferred_language).trim();
+      if (normalizedLang !== 'en' && normalizedLang !== 'ta') {
+        return res.status(422).json({
+          error: "preferred_language must be 'en' or 'ta'",
+          code: 'INVALID_LANGUAGE',
+        });
+      }
+      validatedLang = normalizedLang;
+    }
+
     const pool = await getPgPool();
     const row = await withTenantContext(
       pool,
       tenantContextFromReq(req, { roleScope: 'devotee', templeId }),
       async (client) => {
-        if (preferred_language) {
-          await client.query(`UPDATE users SET preferred_language = $1 WHERE id = $2`, [preferred_language, userId]);
+        if (validatedLang) {
+          await client.query(`UPDATE users SET preferred_language = $1 WHERE id = $2`, [validatedLang, userId]);
         }
 
         const { rows } = await client.query(
@@ -267,10 +291,158 @@ router.put('/profile', requireAuth, async (req, res, next) => {
             consent ? JSON.stringify(consent) : null,
           ]
         );
-        return rows[0];
+        const uRes = await client.query(`SELECT preferred_language FROM users WHERE id = $1 LIMIT 1`, [userId]);
+        const currentLang = uRes.rows[0]?.preferred_language === 'ta' ? 'ta' : 'en';
+        return { ...rows[0], preferred_language: currentLang };
       }
     );
     res.json(row);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Devotee single-booking ticket lookup by booking_code (own booking only; uniform 404 masking)
+router.get('/bookings/:bookingCode', requireAuth, async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const templeId = parsePositiveInt(req.user.temple_id);
+    if (!templeId) return res.status(403).json(TEMPLE_REQUIRED_BODY);
+
+    const bookingCode = String(req.params.bookingCode || '').trim();
+    if (!bookingCode || bookingCode.length > 40) {
+      return res.status(404).json(NOT_FOUND_BODY);
+    }
+
+    const pool = await getPgPool();
+    const meta = await resolvePublicTemple(pool, templeId);
+    if (!meta) return res.status(404).json(NOT_FOUND_BODY);
+
+    const ticket = await withTenantContext(
+      pool,
+      tenantContextFromReq(req, { roleScope: 'devotee', orgId: meta.organization_id, templeId: meta.id }),
+      async (client) => {
+        const { rows } = await client.query(
+          `SELECT
+             b.id, b.temple_id, b.booking_code, b.service_id, b.service_name,
+             b.devotee_name, b.devotee_phone, b.gotra, b.nakshatra,
+             b.booking_date, b.time_slot, b.priest_name, b.payment_mode,
+             b.amount, b.quantity, b.family_members, b.channel,
+             b.refund_amount, b.refund_reason, b.rescheduled_from,
+             b.payment_expires_at, b.status, b.sanctum_status, b.sankalpa_notes,
+             b.created_at,
+             ps.category AS service_category,
+             ps.duration_mins AS service_duration_mins,
+             ps.deity AS service_deity,
+             t.name AS temple_name,
+             t.name_local AS temple_name_local,
+             t.slug AS temple_slug,
+             t.address AS temple_address,
+             t.city AS temple_city,
+             t.state AS temple_state,
+             t.pincode AS temple_pincode,
+             t.timings AS temple_timings,
+             t.phone AS temple_phone,
+             ld.darshan_status,
+             ld.queue_wait_mins,
+             ld.next_aarti_name,
+             ld.next_aarti_time,
+             ld.prasad_status
+           FROM bookings b
+           JOIN temples t ON t.id = b.temple_id
+           LEFT JOIN poojas_services ps ON ps.id = b.service_id AND ps.temple_id = b.temple_id
+           LEFT JOIN live_darshan_updates ld ON ld.temple_id = b.temple_id
+           WHERE b.temple_id = $1
+             AND UPPER(TRIM(b.booking_code)) = UPPER(TRIM($2))
+             AND (
+               b.devotee_user_id = $3
+               OR (b.devotee_user_id IS NULL AND b.created_by_user_id = $3)
+             )
+           LIMIT 1`,
+          [meta.id, bookingCode, userId]
+        );
+        return rows[0] || null;
+      }
+    );
+
+    if (!ticket) return res.status(404).json(NOT_FOUND_BODY);
+    res.json({ booking: ticket });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Devotee self-service cancellation via narrow SECURITY DEFINER helper (unpaid pending/waitlist only)
+router.post('/bookings/:id/cancel', requireAuth, blockFinanceDuringImpersonation, async (req, res, next) => {
+  try {
+    const bookingId = parsePositiveInt(req.params.id);
+    if (!bookingId) {
+      return res.status(400).json({ error: 'Valid positive integer booking id is required', code: 'INVALID_BOOKING_ID' });
+    }
+
+    const templeId = parsePositiveInt(req.user.temple_id);
+    if (!templeId) return res.status(403).json(TEMPLE_REQUIRED_BODY);
+
+    const reason =
+      typeof req.body?.reason === 'string' && req.body.reason.trim()
+        ? req.body.reason.trim().slice(0, 240)
+        : null;
+
+    const pool = await getPgPool();
+    const meta = await resolvePublicTemple(pool, templeId);
+    if (!meta) return res.status(404).json(NOT_FOUND_BODY);
+
+    const outcome = await withTenantContext(
+      pool,
+      tenantContextFromReq(req, { roleScope: 'devotee', orgId: meta.organization_id, templeId: meta.id }),
+      async (client) => {
+        const { rows } = await client.query(
+          `SELECT public.devotee_cancel_own_booking($1, $2) AS result`,
+          [bookingId, reason]
+        );
+        const resObj = rows[0]?.result;
+        if (!resObj) {
+          return { status: 404, body: NOT_FOUND_BODY };
+        }
+        if (resObj.ok !== true) {
+          return {
+            status: 409,
+            body: {
+              error: resObj.error || 'Booking cannot be cancelled online.',
+              code: resObj.code || 'INVALID_STATUS_TRANSITION',
+            },
+          };
+        }
+
+        const cancelledBooking = resObj.booking;
+        await writeAuditLog(
+          req,
+          {
+            action: 'booking.devotee_cancelled',
+            entityType: 'booking',
+            entityId: String(cancelledBooking.id),
+            templeId: meta.id,
+            oldValue: { status: resObj.previous_status },
+            newValue: {
+              status: cancelledBooking.status,
+              reason,
+              slot_released: Boolean(resObj.slot_released),
+            },
+          },
+          { client, rethrow: true }
+        );
+
+        return {
+          status: 200,
+          body: {
+            booking: cancelledBooking,
+            slotReleased: Boolean(resObj.slot_released),
+          },
+        };
+      }
+    );
+
+    res.status(outcome.status).json(outcome.body);
   } catch (err) {
     next(err);
   }

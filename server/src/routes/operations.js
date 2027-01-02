@@ -881,6 +881,170 @@ router.get('/services', async (req, res, next) => {
   }
 });
 
+function isValidIsoDateString(raw) {
+  const str = String(raw || '').trim();
+  const match = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return false;
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+function addDaysIso(dateStr, offset) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + offset));
+  return dt.toISOString().slice(0, 10);
+}
+
+// Public/devotee live slot availability (zero PII; reads poojas_services + temples + seva_slots only)
+router.get('/services/slot-availability', async (req, res, next) => {
+  try {
+    const rawServiceId = req.query.serviceId;
+    const serviceId = parsePositiveInt(rawServiceId);
+    if (!serviceId) {
+      return res.status(400).json({ error: 'Valid positive integer serviceId is required', code: 'INVALID_SERVICE_ID' });
+    }
+
+    const startDate = String(req.query.date || '').trim();
+    if (!isValidIsoDateString(startDate)) {
+      return res.status(400).json({ error: 'Valid date (YYYY-MM-DD) is required', code: 'INVALID_DATE' });
+    }
+
+    let days = 1;
+    if (req.query.days !== undefined && req.query.days !== null && req.query.days !== '') {
+      const parsedDays = Number(req.query.days);
+      if (!Number.isInteger(parsedDays) || parsedDays < 1 || parsedDays > 7) {
+        return res.status(400).json({ error: 'days must be an integer between 1 and 7', code: 'INVALID_DAYS' });
+      }
+      days = parsedDays;
+    }
+
+    const pool = await getPgPool();
+    const rawTempleId = req.query.templeId;
+    const rawSlug = typeof req.query.slug === 'string' ? req.query.slug.trim() : '';
+
+    let meta = null;
+    if (rawSlug) {
+      const slugRes = await pool.query(`SELECT * FROM public.public_lookup_temple_by_slug($1)`, [rawSlug]);
+      const slugRow = slugRes.rows[0];
+      if (!slugRow) return res.status(404).json(NOT_FOUND_BODY);
+      if (rawTempleId !== undefined && rawTempleId !== null && rawTempleId !== '') {
+        if (parsePositiveInt(rawTempleId) !== slugRow.id) {
+          return res.status(404).json(NOT_FOUND_BODY);
+        }
+      }
+      meta = await resolvePublicTemple(pool, slugRow.id);
+    } else {
+      meta = await resolvePublicTemple(pool, rawTempleId);
+    }
+    if (!meta) return res.status(404).json(NOT_FOUND_BODY);
+
+    const endDate = addDaysIso(startDate, days - 1);
+
+    const payload = await withTenantContext(
+      pool,
+      { roleScope: 'devotee', orgId: meta.organization_id, templeId: meta.id },
+      async (client) => {
+        const svcRes = await client.query(
+          `SELECT id, name, schedule_slots
+           FROM poojas_services
+           WHERE id = $1 AND temple_id = $2 AND is_active = TRUE
+           LIMIT 1`,
+          [serviceId, meta.id]
+        );
+        const svc = svcRes.rows[0];
+        if (!svc) return null;
+
+        const templeRes = await client.query(
+          `SELECT temple_settings FROM temples WHERE id = $1 LIMIT 1`,
+          [meta.id]
+        );
+        const rawCap = templeRes.rows[0]?.temple_settings?.booking_rules?.default_slot_capacity;
+        const defaultCap =
+          typeof rawCap === 'string' || typeof rawCap === 'number'
+            ? /^[0-9]+$/.test(String(rawCap).trim())
+              ? Math.max(1, Number(String(rawCap).trim()))
+              : 10
+            : 10;
+
+        const slotsRes = await client.query(
+          `SELECT slot_date, slot_label, capacity, booked_count
+           FROM seva_slots
+           WHERE temple_id = $1 AND pooja_id = $2
+             AND slot_date BETWEEN $3::date AND $4::date
+           ORDER BY slot_date ASC, slot_label ASC`,
+          [meta.id, serviceId, startDate, endDate]
+        );
+
+        const baseLabels = Array.isArray(svc.schedule_slots)
+          ? [...new Set(svc.schedule_slots.map((s) => String(s || '').trim()).filter(Boolean))]
+          : [];
+        const normalizedBase = baseLabels.length > 0 ? baseLabels : ['default'];
+
+        const byDate = new Map();
+        for (const r of slotsRes.rows) {
+          const dStr = toIsoDateOnly(r.slot_date);
+          if (!byDate.has(dStr)) byDate.set(dStr, new Map());
+          byDate.get(dStr).set(String(r.slot_label || '').trim() || 'default', r);
+        }
+
+        const buildDateSlots = (dStr) => {
+          const rowMap = byDate.get(dStr) || new Map();
+          const orderedLabels = [...normalizedBase];
+          for (const extraLabel of rowMap.keys()) {
+            if (!orderedLabels.includes(extraLabel)) orderedLabels.push(extraLabel);
+          }
+          return orderedLabels.map((label) => {
+            const row = rowMap.get(label);
+            const bookedCount = Number(row?.booked_count || 0);
+            const capacity = row ? Math.max(bookedCount, defaultCap) : defaultCap;
+            const remaining = Math.max(0, capacity - bookedCount);
+            return {
+              slot_label: label,
+              capacity,
+              booked_count: bookedCount,
+              remaining,
+              sold_out: remaining === 0,
+            };
+          });
+        };
+
+        if (days === 1) {
+          return {
+            temple_id: meta.id,
+            service_id: serviceId,
+            date: startDate,
+            default_slot_capacity: defaultCap,
+            slots: buildDateSlots(startDate),
+          };
+        }
+
+        const dates = [];
+        for (let i = 0; i < days; i++) {
+          const dStr = addDaysIso(startDate, i);
+          dates.push({ date: dStr, slots: buildDateSlots(dStr) });
+        }
+        return {
+          temple_id: meta.id,
+          service_id: serviceId,
+          date: startDate,
+          days,
+          default_slot_capacity: defaultCap,
+          dates,
+          slots: dates[0]?.slots || [],
+        };
+      }
+    );
+
+    if (!payload) return res.status(404).json(NOT_FOUND_BODY);
+    res.json(payload);
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post('/services', requireAuth, enforceTenantScope, requireAdminPermission('Poojas & Services', 'create'), async (req, res, next) => {
   try {
     const { name, category = 'Daily Seva', deity, duration_mins = 30, price, description, schedule_slots } = req.body;

@@ -2,11 +2,11 @@
 
 This runbook switches the API server from `neondb_owner` (`BYPASSRLS`) to the least-privilege `app_runtime` (`NOBYPASSRLS`) PostgreSQL role on Neon.
 
-## 1. Current Verified State (Migration `0019`)
+## 1. Current Verified State (Migration `0020`)
 
-- **Migrations applied:** `0001` through `0019` (`applied=0, skipped=19` idempotent).
+- **Migrations applied:** `0001` through `0020` (`applied=0, skipped=20` idempotent).
 - **Schema security:** **48** public tables (**43** with `ENABLE + FORCE ROW LEVEL SECURITY`, **5** global platform/metadata tables non-RLS: `schema_migrations`, `subscription_plans`, `platform_settings`, `platform_role_permissions`, `platform_broadcasts`) and **44** sequences.
-- **`SECURITY DEFINER` helpers:** **14** narrow helpers (migrations `0009`–`0018`), all owned by `neondb_owner` (`BYPASSRLS`), `search_path = public, pg_temp`, `EXECUTE` revoked from `PUBLIC`.
+- **`SECURITY DEFINER` helpers:** **15** narrow helpers (migrations `0009`–`0020`), all owned by `neondb_owner` (`BYPASSRLS`), `search_path = public, pg_temp`, `EXECUTE` revoked from `PUBLIC`.
 - **Boot guard:** `SKIP_INIT_DB=true` skips `initDatabase()` DDL/seeding inside `ensureReady()` so the API boots cleanly with zero DDL privileges.
 - **Note on existing suites:** Temporary-role tests (`wave1*`, `m00*`, `s8*`) execute `CREATE ROLE` / `DROP ROLE` fixtures and therefore require `neondb_owner` during automated test runs, not `app_runtime`.
 
@@ -19,7 +19,7 @@ This runbook switches the API server from `neondb_owner` (`BYPASSRLS`) to the le
    - Revokes `UPDATE, DELETE, TRUNCATE` on `public.audit_logs` and `public.inventory_movements`.
    - Revokes `ALL PRIVILEGES` on `public.schema_migrations`.
    - Sets `ALTER DEFAULT PRIVILEGES FOR ROLE neondb_owner` for future tables/sequences.
-   - Grants `EXECUTE` on all 14 `SECURITY DEFINER` helpers to `app_runtime`.
+   - Grants `EXECUTE` on all 15 `SECURITY DEFINER` helpers to `app_runtime`.
 3. Enable `LOGIN` out-of-band with a strong random password stored in your secret manager (never commit passwords):
    ```sql
    ALTER ROLE app_runtime WITH LOGIN PASSWORD '<STRONG_RANDOM_PASSWORD>';
@@ -40,7 +40,7 @@ This runbook switches the API server from `neondb_owner` (`BYPASSRLS`) to the le
    WHERE n.nspname = 'public' AND p.prosecdef = TRUE
    ORDER BY p.proname;
    ```
-   Confirm all **14** rows show `owner = 'neondb_owner'`, `rolbypassrls = true`, `prosecdef = true`, `pub_exec = false`.
+   Confirm all **15** rows show `owner = 'neondb_owner'`, `rolbypassrls = true`, `prosecdef = true`, `pub_exec = false`.
 
 ## 3. Environment Variables
 
@@ -49,7 +49,7 @@ Configure these in your deployment environment / secret manager (never commit re
 | Variable | Value / Requirement |
 | --- | --- |
 | `DATABASE_URL` | Neon **pooled** (`-pooler`) connection string for `app_runtime` |
-| `DATABASE_MIGRATOR_URL` | Neon **direct** (non-`-pooler`) connection string for `neondb_owner` (preserves `BYPASSRLS` ownership of the 14 `SECURITY DEFINER` helpers and safe `-- no-transaction` / session-lock DDL) |
+| `DATABASE_MIGRATOR_URL` | Neon **direct** (non-`-pooler`) connection string for `neondb_owner` (preserves `BYPASSRLS` ownership of the 15 `SECURITY DEFINER` helpers and safe `-- no-transaction` / session-lock DDL) |
 | `SKIP_INIT_DB` | `true` (mandatory under `app_runtime`) |
 | `AUDIT_HMAC_SECRET` | Strong random secret (recommended separate from `JWT_SECRET` so future JWT rotations preserve failed-login HMAC correlation) |
 | `ALLOW_LEGACY_IMPERSONATION` | Unset or `false` (default) |
@@ -68,7 +68,7 @@ Configure these in your deployment environment / secret manager (never commit re
    ```bash
    cd server && npm run db:migrate
    ```
-   Expected: `applied=0 (none), skipped=19, usedMigratorUrl=true`.
+   Expected: `applied=0 (none), skipped=20, usedMigratorUrl=true`.
 2. **Health & public discovery (no auth):**
    - `GET /api/health` → `200`
    - `GET /api/v1/health` → `200`
@@ -86,7 +86,7 @@ Configure these in your deployment environment / secret manager (never commit re
 
 ## 6. Instant Rollback
 
-All migrations `0001`–`0019` are backward-compatible with `neondb_owner`.
+All migrations `0001`–`0020` are backward-compatible with `neondb_owner`.
 
 1. Restore the previous Neon **pooled** `neondb_owner` URL in `DATABASE_URL`.
 2. Restart the API service.

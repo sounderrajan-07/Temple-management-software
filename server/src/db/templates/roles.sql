@@ -8,9 +8,9 @@
 --      `app_migrator` with strong randomly generated passwords stored in your
 --      secret manager.
 --   2. Run the grants block below as `neondb_owner` (owner of public schema).
---   3. Verify migrations `0009`–`0018` have been applied so all 14 narrow
+--   3. Verify migrations `0009`–`0020` have been applied so all 15 narrow
 --      SECURITY DEFINER helpers exist and remain owned by a BYPASSRLS role
---      (`neondb_owner`). Do NOT transfer ownership of those 14 functions to a
+--      (`neondb_owner`). Do NOT transfer ownership of those 15 functions to a
 --      NOBYPASSRLS `app_migrator`, because FORCE ROW LEVEL SECURITY applies
 --      even to table owners lacking BYPASSRLS. (Migration `0019` adds no new
 --      helpers or grants — existing table grants cover the 3 comms tables.)
@@ -78,8 +78,8 @@ ALTER DEFAULT PRIVILEGES FOR ROLE neondb_owner IN SCHEMA public
 --   ALTER DEFAULT PRIVILEGES FOR ROLE app_migrator IN SCHEMA public
 --     GRANT USAGE, SELECT ON SEQUENCES TO app_runtime;
 
--- 4. Narrow pre-auth & public lookup/audit/registration/slot helpers (from migrations 0009–0018)
---    NOTE: Keep all 14 SECURITY DEFINER helpers owned by a BYPASSRLS role (e.g., neondb_owner)
+-- 4. Narrow pre-auth & public lookup/audit/registration/slot/cancel helpers (from migrations 0009–0020)
+--    NOTE: Keep all 15 SECURITY DEFINER helpers owned by a BYPASSRLS role (e.g., neondb_owner)
 --    because FORCE ROW LEVEL SECURITY applies even to table owners lacking BYPASSRLS.
 REVOKE ALL ON FUNCTION public.auth_lookup_user_by_email(TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.auth_lookup_refresh_token(TEXT) FROM PUBLIC;
@@ -95,6 +95,7 @@ REVOKE ALL ON FUNCTION public.public_register_temple(TEXT, TEXT, TEXT, TEXT, TEX
 REVOKE ALL ON FUNCTION public.increment_festival_registered_count(INT, INT, INT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.reserve_seva_slot(INT, INT, DATE, TEXT, INT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.release_seva_slot(INT, INT, DATE, TEXT, INT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.devotee_cancel_own_booking(INT, TEXT) FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION public.auth_lookup_user_by_email(TEXT) TO app_runtime;
 GRANT EXECUTE ON FUNCTION public.auth_lookup_refresh_token(TEXT) TO app_runtime;
@@ -110,6 +111,7 @@ GRANT EXECUTE ON FUNCTION public.public_register_temple(TEXT, TEXT, TEXT, TEXT, 
 GRANT EXECUTE ON FUNCTION public.increment_festival_registered_count(INT, INT, INT) TO app_runtime;
 GRANT EXECUTE ON FUNCTION public.reserve_seva_slot(INT, INT, DATE, TEXT, INT) TO app_runtime;
 GRANT EXECUTE ON FUNCTION public.release_seva_slot(INT, INT, DATE, TEXT, INT) TO app_runtime;
+GRANT EXECUTE ON FUNCTION public.devotee_cancel_own_booking(INT, TEXT) TO app_runtime;
 
 -- 5. Enable LOGIN out-of-band (replace <STRONG_RANDOM_PASSWORD> via password manager / Neon CLI — NEVER commit):
 --   ALTER ROLE app_runtime WITH LOGIN PASSWORD '<STRONG_RANDOM_PASSWORD>';

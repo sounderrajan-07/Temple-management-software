@@ -31,6 +31,7 @@ const EXPECTED_HELPERS = [
   'increment_festival_registered_count(INT, INT, INT)',
   'reserve_seva_slot(INT, INT, DATE, TEXT, INT)',
   'release_seva_slot(INT, INT, DATE, TEXT, INT)',
+  'devotee_cancel_own_booking(INT, TEXT)',
 ];
 
 const EXPECTED_HELPER_NAMES = EXPECTED_HELPERS.map((s) => s.split('(')[0]);
@@ -98,7 +99,7 @@ describe('Wave 1 — Slice 8d-1: app_runtime cutover readiness & roles.sql parit
     await closeDb();
   });
 
-  it('all 14 SECURITY DEFINER helpers exist, pin search_path, revoke PUBLIC, and are owned by a BYPASSRLS role', async () => {
+  it('all 15 SECURITY DEFINER helpers exist, pin search_path, revoke PUBLIC, and are owned by a BYPASSRLS role', async () => {
     const res = await pool.query(
       `SELECT p.proname,
               p.prosecdef,
@@ -122,7 +123,7 @@ describe('Wave 1 — Slice 8d-1: app_runtime cutover readiness & roles.sql parit
     }
   });
 
-  it('roles.sql references all 14 helpers, locks immutable/metadata tables, and contains no real passwords', () => {
+  it('roles.sql references all 15 helpers, locks immutable/metadata tables, and contains no real passwords', () => {
     const sql = fs.readFileSync(ROLES_SQL_PATH, 'utf8');
     for (const sig of EXPECTED_HELPERS) {
       assert.ok(sql.includes(`GRANT EXECUTE ON FUNCTION public.${sig} TO app_runtime;`), `missing GRANT for ${sig}`);
