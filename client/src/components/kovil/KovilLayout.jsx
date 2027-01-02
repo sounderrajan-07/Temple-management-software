@@ -177,7 +177,6 @@ export default function KovilLayout({
                       {item.label || tk(item.labelKey)}
                     </Link>
                   ))}
-                  <Link to="/mobile">{tk('footer.legacy_mobile')}</Link>
                   <Link to="/admin/overview">{tk('footer.admin_portal')}</Link>
                 </div>
               </div>

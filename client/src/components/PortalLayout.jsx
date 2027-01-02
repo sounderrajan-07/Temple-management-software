@@ -331,7 +331,7 @@ export default function PortalLayout({ children, darshan }) {
   const navItems = isSuper ? SUPER_ADMIN_NAV : filteredAdminNav;
 
   function routeForRole(role) {
-    if (role === 'devotee') return '/mobile';
+    if (role === 'devotee') return '/website';
     if (role === 'counter_staff') return '/admin/counter-home';
     if (role === 'priest') return '/admin/priest-home';
     if (role === 'accountant') return '/admin/accountant-home';
@@ -450,7 +450,7 @@ export default function PortalLayout({ children, darshan }) {
             <div className="flex items-center justify-between gap-2 pt-2 border-t border-outline-variant text-label-md">
               <button
                 type="button"
-                onClick={() => navigate(user.role === 'devotee' ? '/mobile' : '/admin/overview')}
+                onClick={() => navigate(user.role === 'devotee' ? '/website' : '/admin/overview')}
                 className="min-h-[44px] inline-flex items-center text-primary-text hover:underline"
               >
                 Go to My Portal
@@ -505,7 +505,7 @@ export default function PortalLayout({ children, darshan }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => quickSwitch('devotee@templeos.in', '/mobile')}
+                  onClick={() => quickSwitch('devotee@templeos.in', '/website')}
                   className="px-2.5 py-1 rounded-pill bg-tertiary-container text-on-tertiary-container text-label-sm hover:bg-tertiary/20 transition-colors"
                 >
                   Devotee
@@ -690,7 +690,7 @@ export default function PortalLayout({ children, darshan }) {
                   {t('portal.public_website')}
                 </button>
                 <button
-                  onClick={() => navigate('/mobile')}
+                  onClick={() => navigate('/bookings')}
                   className="text-left px-2.5 py-2.5 lg:py-1.5 min-h-[44px] lg:min-h-0 rounded-md flex items-center gap-2 text-on-dark-muted hover:bg-white/10 hover:text-on-dark transition-colors"
                 >
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">smartphone</span>
@@ -1298,7 +1298,7 @@ export default function PortalLayout({ children, darshan }) {
                   </button>
                   <button
                     type="button"
-                    onClick={() => { quickSwitch('devotee@templeos.in', '/mobile'); setShowAuthModal(false); }}
+                    onClick={() => { quickSwitch('devotee@templeos.in', '/website'); setShowAuthModal(false); }}
                     className="px-2.5 py-1 rounded-pill bg-tertiary-container text-on-tertiary-container text-label-sm hover:bg-tertiary/20 transition-colors"
                   >
                     Devotee

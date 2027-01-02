@@ -52,7 +52,6 @@ const KovilMyBookingsPage = lazy(() => import('./pages/public/KovilMyBookingsPag
 const KovilDonatePage = lazy(() => import('./pages/public/KovilDonatePage'));
 const KovilProfilePage = lazy(() => import('./pages/public/KovilProfilePage'));
 const PublicWebsitePage = lazy(() => import('./pages/public/PublicWebsitePage'));
-const DevoteeMobilePage = lazy(() => import('./pages/public/DevoteeMobilePage'));
 const NotFoundPage = lazy(() => import('./pages/public/NotFoundPage'));
 const KovilPreviewPage = import.meta.env.DEV
   ? lazy(() => import('./pages/public/KovilPreviewPage'))
@@ -74,7 +73,7 @@ function RouteLoadingFallback() {
 function RoleHomeRedirect() {
   const { user } = useAuth();
   if (!user) return <Navigate to="/website" replace />;
-  if (user.role === 'devotee') return <Navigate to="/mobile" replace />;
+  if (user.role === 'devotee') return <Navigate to="/website" replace />;
   if (user.role === 'counter_staff') return <Navigate to="/admin/counter-home" replace />;
   if (user.role === 'priest') return <Navigate to="/admin/priest-home" replace />;
   if (user.role === 'accountant') return <Navigate to="/admin/accountant-home" replace />;
@@ -114,7 +113,7 @@ function AppRoutes() {
       <Route path="/profile" element={<KovilProfilePage />} />
       <Route path="/website-legacy" element={<PublicWebsitePage />} />
       <Route path="/website-legacy/:slug" element={<PublicWebsitePage />} />
-      <Route path="/mobile" element={<DevoteeMobilePage />} />
+      <Route path="/mobile" element={<Navigate to="/website" replace />} />
       {import.meta.env.DEV && KovilPreviewPage && (
         <Route path="/__kovil-preview" element={<KovilPreviewPage />} />
       )}

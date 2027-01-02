@@ -13,7 +13,7 @@ const PLATFORM_ROLES = [
 
 function getPortalHomePath(user) {
   if (!user) return null;
-  if (user.role === 'devotee') return '/mobile';
+  if (user.role === 'devotee') return '/website';
   if (user.role === 'counter_staff') return '/admin/counter-home';
   if (user.role === 'priest') return '/admin/priest-home';
   if (user.role === 'accountant') return '/admin/accountant-home';
